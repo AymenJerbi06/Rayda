@@ -10,9 +10,9 @@ vm.runInNewContext(await readFile(path.join(root, "src/catalog.js"), "utf8"), co
 const catalog = context.window.STORE_CATALOG;
 const configContext = { window: {} };
 vm.runInNewContext(await readFile(path.join(root, "src/site-config.js"), "utf8"), configContext);
-test("catalog has twenty-four unique products in eleven browseable collections", () => {
-  assert.equal(catalog.products.length, 24);
-  assert.equal(new Set(catalog.products.map((x) => x.slug)).size, 24);
+test("catalog has twenty-five unique products in eleven browseable collections", () => {
+  assert.equal(catalog.products.length, 25);
+  assert.equal(new Set(catalog.products.map((x) => x.slug)).size, 25);
   assert.equal(catalog.collections.length, 11);
   for (const collection of catalog.collections) {
     for (const id of collection.productIds) assert.ok(catalog.products.some((x) => x.id === id));
@@ -39,11 +39,11 @@ test("every product photo is a local imported asset", async () => {
 test("the active storefront uses Issolatej and the organized catalog", () => {
   assert.equal(configContext.window.STORE_CONFIG.previewStage, false);
   assert.equal(configContext.window.STORE_CONFIG.brand.name, "Issolatej");
-  // 22 lifestyle scenes (one leading each of 22 products) and 85 ChatGPT photos made from Rayda's photos, for 22
+  // 23 lifestyle scenes (one leading each of 23 products) and 89 ChatGPT photos made from Rayda's photos, for 23
   // products. Since 21 November no gallery shows her photos as she sent them (the user's request): they stay in the
   // folder as references. The BaZi necklace and the Arbre de Vie keyring have no scene; the glass bottle and the Fleur
-  // de Vie car pendant have only their scene.
-  assert.equal(catalog.products.reduce((count, product) => count + product.images.length, 0), 107);
+  // de Vie car pendant have only their scene. The book Tajalliyati 2027 (3 December) brought a scene and four photos.
+  assert.equal(catalog.products.reduce((count, product) => count + product.images.length, 0), 112);
   for (const product of catalog.products) for (const image of product.images) assert.match(image.src, /-ugc\.jpg$|-ai-[a-z-]+\.jpg$/, image.src);
 });
 test("the build respects the selected presentation mode and excludes review screenshots", async () => {
@@ -165,7 +165,7 @@ test("price variants, unknown prices and selection totals", async () => {
 test("search and filters distinguish custom from non-custom pieces", async () => {
   const {filterProducts}=await import('../src/commerce-core.js');
   assert.equal(filterProducts(catalog.products,{mode:'custom'}).length,4);
-  assert.equal(filterProducts(catalog.products,{mode:'ready'}).length,20);
+  assert.equal(filterProducts(catalog.products,{mode:'ready'}).length,21);
   assert.equal(filterProducts(catalog.products,{search:'energie amour'}).length,1);
   assert.equal(filterProducts(catalog.products,{search:'no-such-piece'}).length,0);
   const sorted=filterProducts(catalog.products,{sort:'price-asc'});
@@ -386,7 +386,7 @@ test("product photos keep their size and crop: the main photo is shown whole and
 });
 test("AI photos follow each lifestyle scene instead of Rayda's photos, colours show their own photo, and the gallery says so", async () => {
   const ai = catalog.products.filter((p) => p.images.some((image) => image.src.includes('-ai-')));
-  assert.equal(ai.length, 22);
+  assert.equal(ai.length, 23);
   for (const p of ai) {
     // The lifestyle scene first (the BaZi necklace and the Arbre de Vie keyring have none), then only ChatGPT photos.
     const scene = p.images[0].src.endsWith('-ugc.jpg');
@@ -397,7 +397,7 @@ test("AI photos follow each lifestyle scene instead of Rayda's photos, colours s
       assert.ok(image.alt.length > 10);
     }
   }
-  assert.equal(ai.reduce((n, p) => n + p.images.filter((image) => image.src.includes('-ai-')).length, 0), 85);
+  assert.equal(ai.reduce((n, p) => n + p.images.filter((image) => image.src.includes('-ai-')).length, 0), 89);
   // Rayda sells the wallet in green, yellow and red only: no pink photo, and the group photo shows three.
   assert.ok(!catalog.products.find((p) => p.id === 'portefeuille-hafidha').images.some((image) => /rose|ai-couleurs/.test(image.src)));
   // The wallet's colour is chosen from the client's birth date, so it has no colour buttons.
@@ -508,10 +508,10 @@ test("Rayda's book: three editions at 35, 42 and 45 TND, and her baccalaureate t
   assert.match(css, /\.s-story\[hidden\]\{display:none\}/);
   const js = await readFile(path.join(root, 'src/commerce.js'), 'utf8');
   assert.match(js, /data-for-variants/);
-  // Every edition has its price now, so "the price is given when we call you" is gone from the book's page; it still
-  // shows while a choice without a price is picked (the heart model of the Énergie Amour bracelet).
+  // Every printed edition has its price, so "the price is given when we call you" waits, hidden, for the PDF (its
+  // price is still to confirm, 3 December 2026), as it does for the heart model of the Énergie Amour bracelet.
   const fr = await readFile(path.join(root, 'dist/products/livre-excellence/index.html'), 'utf8');
-  assert.doesNotMatch(fr, /Le prix vous est donné/);
+  assert.match(fr, /<p class="s-small s-price-hint" data-price-unknown hidden>Le prix vous est donné/);
   const amour = await readFile(path.join(root, 'dist/products/bracelet-amour/index.html'), 'utf8');
   assert.match(amour, /<p class="s-small s-price-hint" data-price-unknown hidden>Le prix vous est donné/);
   assert.match(js, /\[data-price-unknown\]/);
@@ -524,8 +524,8 @@ test("the learning accessories are prepared from the birth date: 100 TND for the
   assert.equal(priceLabel(piece, 'Collier sur cordon'), '100 TND');
   assert.equal(priceLabel(piece, 'Collier sur chaîne dorée'), '130 TND');
   for (const slug of ['apprentissage', 'bracelets', 'colliers']) assert.ok(catalog.collections.find((c) => c.slug === slug).productIds.includes(piece.id), slug);
-  // The book and the accessories each have their own type (and card), not one shared study collection.
-  assert.deepEqual([...catalog.collections.find((c) => c.slug === 'livres').productIds], ['livre-excellence']);
+  // The books and the accessories each have their own type (and card), not one shared study collection.
+  assert.deepEqual([...catalog.collections.find((c) => c.slug === 'livres').productIds], ['livre-tajalliyati-2027', 'livre-excellence']);
   assert.deepEqual([...catalog.collections.find((c) => c.slug === 'apprentissage').productIds], ['accessoires-apprentissage', 'bouteille-verre']);
   assert.equal(catalog.collections.find((c) => c.slug === 'excellence-scolaire'), undefined);
   if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
@@ -544,7 +544,8 @@ test("the learning accessories are prepared from the birth date: 100 TND for the
     const cards = [...html.matchAll(/<a class="s-category" href="([^"]+)"/g)].map((m) => m[1]);
     assert.equal(cards.length, 8, file);
     assert.match(cards[6], /\/collections\/voiture\/$/, file);
-    assert.match(cards[7], /\/products\/livre-excellence\/$/, file);
+    // Since 3 December 2026 the Livres group holds two books, so it opens its collection.
+    assert.match(cards[7], /\/collections\/livres\/$/, file);
   }
 });
 test("paths: the home page and the Boutique open with Rayda's collections, each door leading to a page with only its pieces", async () => {
@@ -770,7 +771,7 @@ test("the love bottle and the four energy keyrings: her prices, her texts word f
 });
 test("eight groups that show every piece, one photo of each group's pieces together, and a header whose controls read as buttons (21 November 2026)", async () => {
   const { shopGroups } = await import('../src/shop-pages.mjs');
-  // Every one of the 24 pieces is in one of the eight groups the home page, the Boutique, the header panel and the menu show.
+  // Every one of the 25 pieces is in one of the eight groups the home page, the Boutique, the header panel and the menu show.
   assert.deepEqual(shopGroups.map((g) => g.slug), ['bracelets', 'colliers', 'porte-cles', 'portefeuilles', 'objets-dores', 'bouteilles', 'voiture', 'livres']);
   const grouped = new Set(shopGroups.flatMap((g) => g.product ? [g.product] : [...catalog.collections.find((c) => c.slug === g.slug).productIds]));
   assert.deepEqual([...catalog.products.filter((p) => !grouped.has(p.id)).map((p) => p.id)], []);
@@ -923,4 +924,81 @@ test("the leaf moves: the same drawing taken apart, a curtain between pages, loa
   const commerce = await readFile(path.join(root, 'src/commerce.js'), 'utf8');
   assert.match(commerce, /IssolatejLeaf\.go\(checkout/);
   assert.match(commerce, /IssolatejLeaf\?\.bloom\(result\)/);
+});
+test("books come as a printed book or a PDF: the PDF is sent by email after payment, with no delivery fee or address (3 December 2026)", async () => {
+  const core = await import('../src/commerce-core.js');
+  const { priceLabel, priceLabelAr, normalizeSelection, selectionTotalWithDelivery, selectionTotalWithDeliveryAr, needsDelivery, hasDigital } = core;
+  const excellence = catalog.products.find((p) => p.id === 'livre-excellence');
+  const tajalliyati = catalog.products.find((p) => p.id === 'livre-tajalliyati-2027');
+  for (const book of [excellence, tajalliyati]) assert.deepEqual([...book.options.format], ['Livre imprimé', 'PDF'], book.id);
+  // The printed book keeps its price; the PDF's price is still to confirm.
+  assert.equal(priceLabel(excellence, 'Primaire', 'Livre imprimé'), '35 TND');
+  assert.equal(priceLabel(excellence, 'Baccalauréat', 'Livre imprimé'), '45 TND');
+  assert.equal(priceLabel(excellence, 'Primaire', 'PDF'), 'Tarif à confirmer');
+  assert.equal(priceLabelAr(excellence, 'Primaire', 'PDF'), 'السعر يُؤكَّد لاحقًا');
+  assert.equal(priceLabel(tajalliyati, '', 'Livre imprimé'), '60 TND');
+  assert.equal(priceLabel(tajalliyati, '', 'PDF'), 'Tarif à confirmer');
+  // A book saved in a cart before formats existed is the printed book; other pieces have no format.
+  const [old, wrong, other] = normalizeSelection([{ productId: 'livre-excellence', quantity: 1, variant: 'Primaire' }, { productId: 'livre-tajalliyati-2027', format: 'Kindle' }, { productId: 'cle-de-vie' }], catalog.products);
+  assert.equal(old.format, 'Livre imprimé'); assert.equal(wrong.format, 'Livre imprimé'); assert.equal(other.format, '');
+  const printed = { productId: 'livre-tajalliyati-2027', quantity: 1, format: 'Livre imprimé' };
+  const pdf = { productId: 'livre-excellence', quantity: 1, variant: 'Primaire', format: 'PDF' };
+  assert.equal(needsDelivery([pdf]), false); assert.equal(hasDigital([pdf]), true);
+  assert.equal(needsDelivery([printed, pdf]), true); assert.equal(needsDelivery([{ productId: 'cle-de-vie', quantity: 1 }]), true);
+  // The delivery fee only when something is delivered.
+  assert.equal(selectionTotalWithDelivery([printed], catalog.products), '67 TND');
+  assert.equal(selectionTotalWithDelivery([pdf], catalog.products), 'Tarifs à confirmer');
+  assert.equal(selectionTotalWithDelivery([printed, pdf], catalog.products), '67 TND + tarifs à confirmer');
+  assert.equal(selectionTotalWithDeliveryAr([pdf], catalog.products), 'الأسعار تُؤكَّد لاحقًا');
+  assert.equal(selectionTotalWithDelivery([{ ...printed, format: 'PDF' }], catalog.products), 'Tarifs à confirmer');
+  if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
+  const page = (file) => readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
+  for (const [file, legend, printedLabel, pdfLabel] of [['products/livre-excellence', 'Format', 'Livre imprimé', 'PDF par e-mail'], ['products/livre-tajalliyati-2027', 'Format', 'Livre imprimé', 'PDF par e-mail'], ['ar/products/livre-excellence', 'النسخة', 'كتاب ورقي', 'PDF عبر البريد الإلكتروني'], ['ar/products/livre-tajalliyati-2027', 'النسخة', 'كتاب ورقي', 'PDF عبر البريد الإلكتروني']]) {
+    const html = await page(file);
+    assert.ok(html.includes(`<fieldset class="s-choices s-formats"><legend>${legend}</legend><div class="s-choice-list"><label class="s-choice"><input type="radio" name="format" value="Livre imprimé" checked /><span>${printedLabel}</span></label><label class="s-choice"><input type="radio" name="format" value="PDF" /><span>${pdfLabel}</span></label></div></fieldset>`), file);
+    // The delivery lines follow the printed book, the email line the PDF (hidden until it is picked).
+    assert.match(html, /<li data-for-formats="Livre imprimé">/, file);
+    assert.match(html, /<li data-for-formats="PDF" hidden>/, file);
+    assert.match(html, /<p class="s-small s-format-note" data-for-formats="PDF" hidden>/, file);
+  }
+  // Other pieces have no format and keep their delivery lines as they were.
+  assert.doesNotMatch(await page('products/cle-de-vie'), /name="format"|data-for-formats/);
+  for (const file of ['checkout', 'ar/checkout']) {
+    const html = await page(file);
+    assert.match(html, /<div class="s-email" data-email-field hidden><label>[^<]+<input name="email" type="email"[^>]*required disabled/, file);
+    assert.match(html, /<div class="s-delivery" data-delivery-fields><p class="s-form-step"><b>2<\/b>[^<]+<\/p><label>[^<]+<input name="address"[^>]*required/, file);
+    assert.match(html, /<p class="s-total s-total-delivery" data-if-delivery>/, file);
+    assert.match(html, /<p class="s-total s-total-delivery" data-if-digital hidden>/, file);
+  }
+  const js = await readFile(path.join(root, 'src/commerce.js'), 'utf8');
+  for (const hook of ["querySelectorAll('[data-if-digital]')", "querySelectorAll('[data-delivery-fields]')", "querySelectorAll('[data-email-field]')", 'format:form.elements.format?.value', 'needsDelivery(items) ? DELIVERY_FEE : 0']) assert.ok(js.includes(hook), hook);
+  const css = await readFile(path.join(root, 'commerce.css'), 'utf8');
+  assert.ok(css.includes('[data-for-formats][hidden],[data-if-delivery][hidden],[data-if-digital][hidden],[data-delivery-fields][hidden],[data-email-field][hidden]{display:none!important}'));
+  // The admin sees each line's edition and format, and the email a PDF goes to.
+  const admin = await readFile(path.join(root, 'src/admin.js'), 'utf8');
+  assert.ok(admin.includes('[item.variant, item.format]') && admin.includes('PDF par e-mail : '));
+});
+test("Tajalliyati 2027: Rayda's new book at 60 TND printed, her text word for word in Arabic and in French translation, a scene and four photos with her real cover (3 December 2026)", async () => {
+  const book = catalog.products.find((p) => p.id === 'livre-tajalliyati-2027');
+  assert.equal(book.type, 'book'); assert.equal(book.custom, false);
+  assert.equal(book.price.min, 60); assert.equal(book.price.max, 60);
+  assert.deepEqual([...book.collections], ['livres']);
+  assert.deepEqual([...book.images.map((image) => image.src.replace('/assets/products/organized/', ''))], ['livre-tajalliyati-2027-ugc.jpg', 'livre-tajalliyati-2027-ai-mains.jpg', 'livre-tajalliyati-2027-ai-bureau.jpg', 'livre-tajalliyati-2027-ai-ouvert.jpg', 'livre-tajalliyati-2027-ai-chevet.jpg']);
+  if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
+  const page = (file) => readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
+  // Her text as she sent it (her price line apart), every sentence and point on the Arabic page.
+  const hers = ['هذا الكتاب ليس مجرد كلمات تقرؤها، بل هو دليل عملي متكامل صُمم ليأخذ بيدك خطوة بخطوة نحو التغيير الحقيقي.', 'يضم الكتاب مجموعة مختارة من التمارين التطبيقية العميقة التي تهدف إلى:', 'فك الشفرات القديمة وإعادة برمجة عقلك اللاواعي للنجاح.', 'تفعيل قانون الجذب بخطوات تطبيقية بعيداً عن التنظير.', 'التحول إلى النسخة الأقوى والأكثر جاهزية لاستقبال وتحقيق كل ما تطمح إليه في 2027.', 'اجعل عام 2027 نقطة التحول الحقيقية في حياتك، وابدأ رحلة التغيير من الداخل.'];
+  const ar = await page('ar/products/livre-tajalliyati-2027');
+  for (const text of hers) assert.ok(ar.includes(text), text);
+  assert.match(ar, /<h1>كتاب «تجلياتي 2027»<\/h1>/);
+  assert.match(ar, /<p class="s-price" data-price>60 د\.ت<\/p>/);
+  const fr = await page('products/livre-tajalliyati-2027');
+  for (const text of ['Ce livre n’est pas que des mots à lire', 'Activer la loi de l’attraction par des étapes concrètes, loin de la théorie.', 'Faites de 2027 le vrai tournant de votre vie']) assert.ok(fr.includes(text), text);
+  assert.match(fr, /<p class="s-price" data-price>60 TND<\/p>/);
+  // The gallery says its photos are scenes made from Rayda's photos (here, her book's real cover and pages).
+  assert.ok(fr.includes('Les photos sont des mises en scène créées à partir des photos de Rayda.'));
+  // The Livres group lists both books, the new one first, in both languages.
+  for (const file of ['collections/livres', 'ar/collections/livres']) {
+    assert.deepEqual([...(await page(file)).matchAll(/data-product-card="([^"]+)"/g)].map((m) => m[1]), ['livre-tajalliyati-2027', 'livre-excellence'], file);
+  }
 });

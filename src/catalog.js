@@ -14,6 +14,9 @@
   // user's request). Her photos stay in the folder as <id>-<nn>.jpg. On the love bottle, the four energy keyrings and
   // the Feng Shui coins, the writing, print and coins in the new photos are hers: laid in from her photos, or checked
   // against them stroke by stroke.
+  // Books (3 December 2026) come in two formats, options.format: "Livre imprimé" (delivered, with the delivery fee) or
+  // "PDF" (sent by email after payment, no delivery). formatPrices gives a format its own price, the same for every
+  // edition (null: to confirm); a format it doesn't list takes the edition's price. The PDF prices are still to confirm.
   function amount(min, max, confirmationRequired) {
     return min == null ? null : { min: min, max: max == null ? min : max, currency: "TND", confirmationRequired: !!confirmationRequired };
   }
@@ -215,6 +218,27 @@
       priceNote: "Tarif communiqué : 80 TND. Disponibilité à confirmer.",
       missing: ["Matière exacte", "Disponibilité"]
     }),
+    // Rayda's new book for 2027, تجلياتي (Tajalliyati, "my manifestations"), 3 December 2026: her text (product-texts.mjs)
+    // and her price for the printed book, 60 TND ("الثمن 60د"); the PDF's price is to confirm. One edition. The gallery:
+    // a scene and four ChatGPT photos made from the book's real cover and pages, with the real cover (and on the open
+    // book, the real pages 2 and 3) laid onto each photo, so every letter is hers. CreateUGC asked for a paid plan, so the
+    // scene was made in ChatGPT too.
+    make({
+      id: "livre-tajalliyati-2027", name: "Livre « Tajalliyati 2027 »", eyebrow: "Livre · votre année 2027", type: "book", collections: ["livres"],
+      price: amount(60), availability: "quote", custom: false,
+      lifestyle: "Le livre « Tajalliyati 2027 », couverture rouge à la chèvre dorée, posé sur un plateau en bois près d’un café et de dattes",
+      aiPhotos: [["mains", "Le livre « Tajalliyati 2027 » tenu à deux mains, couverture rouge à la chèvre dorée"], ["bureau", "Le livre « Tajalliyati 2027 » posé sur un bureau en chêne clair, près d’un thé à la menthe et d’un stylo doré"], ["ouvert", "Le livre « Tajalliyati 2027 » ouvert sur ses pages 2 et 3 : « والقلم وما يسطرون » sur la page vert forêt, l’espace de libération sur la page beige"], ["chevet", "Le livre « Tajalliyati 2027 » posé debout sur une table de chevet, près d’une lampe allumée"]],
+      description: "Ce livre n’est pas que des mots à lire : c’est un guide pratique complet, conçu pour vous prendre par la main, pas à pas, vers un vrai changement.",
+      benefits: [
+        { icon: "clarity", label: "Des exercices pratiques et profonds, loin de la théorie" },
+        { icon: "abundance", label: "Pour activer la loi de l’attraction, pas à pas" },
+        { icon: "confidence", label: "Pour devenir votre version la plus forte en 2027" }
+      ],
+      details: ["Un livre pour toute l’année 2027 : des pages pour l’année, puis chaque mois, de janvier à décembre", "Des exercices et des espaces pour écrire, dont un tableau de vision pour 2027", "Livre imprimé : 60 TND, plus la livraison en Tunisie", "PDF : envoyé par e-mail après le paiement ; tarif à confirmer", "La démarche appartient à Rayda, sans promesse de résultat"],
+      options: { format: ["Livre imprimé", "PDF"] }, formatPrices: { "PDF": null },
+      priceNote: "Livre imprimé : 60 TND, plus la livraison. PDF : tarif à confirmer, envoyé par e-mail après le paiement.",
+      missing: ["Prix du PDF", "Format et reliure du livre imprimé", "Disponibilité"]
+    }),
     // Rayda's book, sent on 15 November in three editions (primary, middle and high school, baccalaureate), at 35, 42
     // and 45 TND ("35د الابتدائي", "42 الإعدادي و الثانوي", "45 الباكالوريا"). Her own text for the baccalaureate
     // edition is shown only when that edition is picked (product-texts.mjs, variantTexts).
@@ -228,11 +252,12 @@
         { icon: "confidence", label: "Des exercices pratiques pour gagner en confiance et en autonomie" },
         { icon: "chat", label: "Un accompagnement continu tout au long de l’année" }
       ],
-      details: ["Trois éditions : primaire, collège et lycée, baccalauréat", "Primaire : 35 TND ; collège et lycée : 42 TND ; baccalauréat : 45 TND", "Exercices et applications pratiques, avec des conseils de Feng Shui pour l’espace d’étude", "Édition baccalauréat : un accompagnement organisé par trimestre", "Reliure à spirale pour le primaire et le collège-lycée, livre broché pour le baccalauréat"],
-      options: { variant: ["Primaire", "Collège et lycée", "Baccalauréat"] }, variantPrices: { "Primaire": 35, "Collège et lycée": 42, "Baccalauréat": 45 },
+      details: ["Trois éditions : primaire, collège et lycée, baccalauréat", "Livre imprimé : primaire 35 TND ; collège et lycée 42 TND ; baccalauréat 45 TND, plus la livraison", "Chaque édition existe aussi en PDF, envoyé par e-mail après le paiement : tarif à confirmer", "Exercices et applications pratiques, avec des conseils de Feng Shui pour l’espace d’étude", "Édition baccalauréat : un accompagnement organisé par trimestre", "Reliure à spirale pour le primaire et le collège-lycée, livre broché pour le baccalauréat"],
+      options: { variant: ["Primaire", "Collège et lycée", "Baccalauréat"], format: ["Livre imprimé", "PDF"] }, variantPrices: { "Primaire": 35, "Collège et lycée": 42, "Baccalauréat": 45 },
+      formatPrices: { "PDF": null },
       variantImageIndex: { "Primaire": 0, "Collège et lycée": 1, "Baccalauréat": 2 },
-      priceNote: "Prix selon l’édition : primaire 35 TND, collège et lycée 42 TND, baccalauréat 45 TND. Disponibilité à confirmer.",
-      missing: ["Disponibilité"]
+      priceNote: "Livre imprimé selon l’édition : primaire 35 TND, collège et lycée 42 TND, baccalauréat 45 TND. PDF : tarif à confirmer. Disponibilité à confirmer.",
+      missing: ["Prix du PDF", "Disponibilité"]
     }),
     // Her learning accessories, sent the same day: a bracelet, a necklace on a cord and a necklace on a gold chain,
     // each prepared from the client's birth date (so custom, like the BaZi pieces). She priced the bracelet and the
@@ -433,7 +458,7 @@
       { slug: "objets-dores", name: "Objets dorés", description: "Objets décoratifs dorés, symboles Feng Shui et Trophée d’Amour.", productIds: ["decor-abondance", "cle-de-vie", "fleur-de-vie", "pieces-feng-shui", "grenouille-fortune", "trophee-amour"] },
       { slug: "bouteilles", name: "Bouteilles", description: "Deux bouteilles d’eau en verre d’un litre, imprimées de versets du Coran : l’une pour accompagner les études, l’autre pour l’amour.", productIds: ["bouteille-verre", "bouteille-amour"] },
       { slug: "voiture", name: "Pendentifs voiture", description: "Pendentifs décoratifs à suspendre dans la voiture.", productIds: ["pendentif-voiture-fleur", "pendentif-voiture-ankh"] },
-      { slug: "livres", name: "Livres", description: "Le livre « Votre excellence est votre choix », en trois éditions : primaire, collège et lycée, baccalauréat.", productIds: ["livre-excellence"] },
+      { slug: "livres", name: "Livres", description: "Les livres de Rayda : « Tajalliyati 2027 », pour toute votre année 2027, et « Votre excellence est votre choix » en trois éditions, du primaire au baccalauréat. Chacun existe en livre imprimé ou en PDF.", productIds: ["livre-tajalliyati-2027", "livre-excellence"] },
       { slug: "apprentissage", name: "Accessoires d’étude", description: "Bracelet et colliers Énergie d’apprentissage, préparés à partir de votre date de naissance, et la bouteille d’eau en verre aux versets et affirmations.", productIds: ["accessoires-apprentissage", "bouteille-verre"] }
     ],
     // Paths ("chemins"): the first choice on the home page and in the Boutique; each opens /parcours/<slug>/ with only

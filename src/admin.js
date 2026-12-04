@@ -9,6 +9,7 @@
   var SESSION_TTL = 12 * 60 * 60 * 1000;
 
   function money(value) { return new Intl.NumberFormat("fr-TN", { maximumFractionDigits: 0 }).format(value) + " TND"; }
+  function esc(value) { return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function uid(prefix) { return prefix + "-" + Math.random().toString(36).slice(2, 9); }
   function getStore(key, fallback) { try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; } }
   function setStore(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
@@ -23,7 +24,7 @@
     "bracelet-amour": 14, "porte-cles-pierre": 9, "porte-cles-arbre-vie": 11,
     "portefeuille-hafidha": 6, "carte-million-dollar": 20, "decor-abondance": 8,
     "cle-de-vie": 10, "fleur-de-vie": 0, "pendentif-voiture-fleur": 15, "pendentif-voiture-ankh": 15,
-    "livre-excellence": null, "accessoires-apprentissage": null,
+    "livre-excellence": null, "livre-tajalliyati-2027": null, "accessoires-apprentissage": null,
     "bouteille-verre": null, "collier-cle": null, "pieces-feng-shui": null
   };
 
@@ -316,8 +317,13 @@
     function renderTable() {
       var list = orders().slice().sort(function (a, b) { return new Date(b.date) - new Date(a.date); });
       document.querySelector("[data-orders-table]").innerHTML = list.map(function (o) {
-        var itemsLabel = o.items.map(function (item) { return item.qty + "× " + productName(item.productId); }).join(", ");
-        var addressLabel = [o.address, o.city, o.postalCode].filter(Boolean).join(", ") || "—";
+        // Each line says its edition and, for a book, whether it is the printed book or the PDF (sent by email).
+        var itemsLabel = o.items.map(function (item) {
+          var choice = [item.variant, item.format].filter(Boolean).join(" · ");
+          return item.qty + "× " + productName(item.productId) + (choice ? " (" + esc(choice) + ")" : "");
+        }).join(", ");
+        var addressLabel = esc([o.address, o.city, o.postalCode].filter(Boolean).join(", ")) || "—";
+        if (o.email) addressLabel += "<br>PDF par e-mail : " + esc(o.email);
         var options = statuses.map(function (s) { return '<option value="' + s + '" ' + (s === o.status ? "selected" : "") + ">" + s + "</option>"; }).join("");
         return "<tr><td>" + o.name + "</td><td>" + o.phone + "</td><td>" + addressLabel + "</td><td>" + itemsLabel + "</td><td>" + money(o.total) + '</td><td><select class="a-field" style="padding:7px 10px" data-order-status="' + o.id + '">' + options + "</select></td><td>" + formatDate(new Date(o.date)) + "</td></tr>";
       }).join("");

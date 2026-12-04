@@ -626,6 +626,39 @@ const livreExcellenceBac = {
     ]
   }
 };
+// Her text for تجلياتي 2027 (3 December 2026), word for word in Arabic; the French is a translation. Its first sentence is
+// the product description (catalog.js, catalog-ar.mjs). Her sentence before the three points ("…التي تهدف إلى:") heads
+// them, and her last line closes the text; the title is the book's name. Her price line ("الثمن 60د") went into the price.
+const livreTajalliyati = {
+  fr: {
+    "title": "« Tajalliyati 2027 » (تجلياتي)",
+    "sections": [
+      {
+        "title": "Le livre réunit une sélection d’exercices pratiques et profonds, qui visent à :",
+        "items": [
+          { "text": "Décrypter les anciens codes et reprogrammer votre subconscient pour la réussite." },
+          { "text": "Activer la loi de l’attraction par des étapes concrètes, loin de la théorie." },
+          { "text": "Devenir votre version la plus forte, la plus prête à accueillir et à réaliser tout ce à quoi vous aspirez en 2027." }
+        ]
+      }
+    ],
+    "closing": "Faites de 2027 le vrai tournant de votre vie, et commencez le voyage du changement de l’intérieur."
+  },
+  ar: {
+    "title": "«تجلياتي 2027»",
+    "sections": [
+      {
+        "title": "يضم الكتاب مجموعة مختارة من التمارين التطبيقية العميقة التي تهدف إلى:",
+        "items": [
+          { "text": "فك الشفرات القديمة وإعادة برمجة عقلك اللاواعي للنجاح." },
+          { "text": "تفعيل قانون الجذب بخطوات تطبيقية بعيداً عن التنظير." },
+          { "text": "التحول إلى النسخة الأقوى والأكثر جاهزية لاستقبال وتحقيق كل ما تطمح إليه في 2027." }
+        ]
+      }
+    ],
+    "closing": "اجعل عام 2027 نقطة التحول الحقيقية في حياتك، وابدأ رحلة التغيير من الداخل."
+  }
+};
 // Her accessories text. Its first sentence is the product description (catalog.js, catalog-ar.mjs); the price line
 // that ended her message ("ثمن السوار و القلادة بالخيط 100د") went into the prices.
 const accessoiresApprentissage = {
@@ -839,6 +872,7 @@ export const productTexts = {
   'pendentif-voiture-fleur': pendentifVoitureFleur,
   'pendentif-voiture-ankh': pendentifVoitureAnkh,
   'livre-excellence': livreExcellence,
+  'livre-tajalliyati-2027': livreTajalliyati,
   'accessoires-apprentissage': accessoiresApprentissage,
   'bouteille-verre': bouteilleVerre,
   'collier-cle': collierCle,

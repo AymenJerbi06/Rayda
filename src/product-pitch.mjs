@@ -58,6 +58,10 @@ export const productPitch = {
     fr: 'Un recueil d’exercices et d’applications pour réussir à l’école, du primaire au baccalauréat, avec un accompagnement tout au long de l’année.',
     ar: 'مجموعة تمارين وتطبيقات للتألق في الدراسة، من الابتدائي إلى الباكالوريا، مع متابعة متواصلة لمدة سنة كاملة.'
   },
+  'livre-tajalliyati-2027': {
+    fr: 'Un guide pratique pour toute l’année 2027 : des exercices pour reprogrammer votre subconscient et activer la loi de l’attraction, mois après mois.',
+    ar: 'دليل عملي لعام 2027 كاملًا: تمارين تطبيقية لإعادة برمجة العقل اللاواعي وتفعيل قانون الجذب، شهرًا بعد شهر.'
+  },
   'accessoires-apprentissage': {
     fr: 'Un bracelet ou un collier en pierres pour accompagner les études, préparé par Rayda à partir de votre date de naissance.',
     ar: 'سوار أو قلادة من الأحجار لمرافقة الدراسة، تحضّرها رايدا انطلاقًا من تاريخ ميلادكم.'
@@ -119,6 +123,12 @@ export const orderSteps = {
       ['Vous commandez', 'Sans rien payer en ligne.'],
       ['Nous vous contactons', 'Pour confirmer la pièce, le prix et votre adresse.'],
       ['Vous recevez votre pièce', 'Livraison en Tunisie, paiement à la livraison.']
+    ],
+    // Books: the printed book is delivered; the PDF is sent by email after payment.
+    book: [
+      ['Vous commandez', 'Le livre imprimé ou le PDF, sans rien payer en ligne.'],
+      ['Nous vous contactons', 'Pour confirmer la commande, le prix et, pour le livre imprimé, votre adresse.'],
+      ['Vous recevez votre livre', 'Imprimé : livré en Tunisie, paiement à la livraison. PDF : envoyé par e-mail après le paiement.']
     ]
   },
   ar: {
@@ -132,6 +142,11 @@ export const orderSteps = {
       ['تطلبون القطعة', 'دون أي دفع عبر الإنترنت.'],
       ['يقع الاتصال بكم', 'لتأكيد القطعة والسعر وعنوانكم.'],
       ['تستلمون قطعتكم', 'التوصيل في تونس والدفع عند الاستلام.']
+    ],
+    book: [
+      ['تطلبون الكتاب', 'الكتاب الورقي أو نسخة PDF، دون أي دفع عبر الإنترنت.'],
+      ['يقع الاتصال بكم', 'لتأكيد الطلب والسعر، وعنوانكم بالنسبة إلى الكتاب الورقي.'],
+      ['تستلمون كتابكم', 'الكتاب الورقي: التوصيل في تونس والدفع عند الاستلام. نسخة PDF: تُرسَل عبر البريد الإلكتروني بعد الدفع.']
     ]
   }
 };

@@ -81,7 +81,10 @@ export async function buildGuidance(project, output, config) {
     await writeFile(path.join(dir, 'index.html'), frenchSpacing(renderGuidancePage(entry.route, config, catalog, entry)));
   }
   const arNamesScript = 'window.STORE_PRODUCT_NAMES_AR = ' + JSON.stringify(Object.fromEntries(catalog.products.map(p => [p.id, productsAr[p.id]?.name || p.name]))) + ';';
-  await writeFile(path.join(output, 'src', 'catalog-ar-names.js'), arNamesScript);
+  // The Arabic words of each product's choices (the book's editions…), keyed by the catalogue's French value, so the
+  // Arabic cart says « المرحلة الابتدائية » rather than « Primaire ».
+  const arVariants = Object.fromEntries(catalog.products.filter(p => productsAr[p.id]?.variant && p.options?.variant).map(p => [p.id, Object.fromEntries(p.options.variant.map((value, i) => [value, productsAr[p.id].variant[i] || value]))]));
+  await writeFile(path.join(output, 'src', 'catalog-ar-names.js'), arNamesScript + '\nwindow.STORE_VARIANTS_AR = ' + JSON.stringify(arVariants) + ';');
   const arHome = renderGuidancePageAr('', config, catalog);
   await mkdir(path.join(output, 'ar'), { recursive: true });
   await writeFile(path.join(output, 'ar', 'index.html'), arHome);

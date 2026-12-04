@@ -256,3 +256,10 @@ body.s-dialog-open{overflow:hidden}.s-selection,.s-lightbox{color:var(--ink);bac
 @media(max-width:700px){.s-path-others{margin-top:44px}.s-path-others ul{flex-direction:column}}
 /* A product with a text for one choice only (the book's baccalaureate edition) shows the text for the picked choice. */
 .s-story[hidden]{display:none}
+
+/* Books (3 December 2026): the printed book or the PDF. Lines that follow the format, the delivery or the PDF stay
+   hidden when their [hidden] says so, even where a rule above sets their display. */
+[data-for-formats][hidden],[data-if-delivery][hidden],[data-if-digital][hidden],[data-delivery-fields][hidden],[data-email-field][hidden]{display:none!important}
+.s-formats{margin-top:18px}
+.s-format-note{margin:10px 0 0;max-width:46ch}
+.s-email{margin-top:4px}
