@@ -30,7 +30,7 @@ export async function buildGuidance(project, output, config) {
   await rm(output, { recursive: true, force: true });
   await mkdir(path.join(output, 'src'), { recursive: true });
   await mkdir(path.join(output, 'assets', 'brand'), { recursive: true });
-  for (const asset of ['rayda.jpg', 'reflection-journal.png', 'leaf-mark.svg']) {
+  for (const asset of ['rayda.jpg', 'rayda-carre.jpg', 'reflection-journal.png', 'leaf-mark.svg']) {
     await cp(path.join(project, 'assets', 'brand', asset), path.join(output, 'assets', 'brand', asset));
   }
   for (const file of ['guidance.css', 'commerce.css', 'polish.css', 'layers.css', 'emphasis.css', 'motion.css', 'header.css', 'leaf.css', 'coaching.css', 'home.css']) await cp(path.join(project, file), path.join(output, file));
