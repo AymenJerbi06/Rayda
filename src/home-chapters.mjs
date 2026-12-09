@@ -88,6 +88,38 @@ export const H = {
   }
 };
 
+// What the site offers, in the first screen under her words (8 December 2026): the shop, coaching with Rayda, the
+// courses (coming soon, and it says so) and the clients' words, each a link to its page. home.css lays it out.
+// Since 9 December 2026 the four icons are leaf drawings in the style of the site's leaf, so the icons, the living leaf
+// and the sprig on Rayda's photo read as one plant. The bag with a sprout, the leaf speech bubble with a heart and the
+// sprig were drawn on Higgsfield (GPT Image 2.6, as SVG); Coaching (two of the bag's leaves turned towards each other)
+// and Formations (the bubble's leaf without its tail, a stem, a play triangle cut out) are drawn from the same shapes.
+// Parts that move: .lv-leaf turns around its base (--o), .lv-body tilts (home.css).
+const LEAF = 'M501 384C486 324 505 260 548 216C607 155 707 160 775 118C781 114 787 118 786 126C785 220 754 304 683 349C632 381 568 389 501 384Z';
+const turned = 'translate(292 600) rotate(-25) scale(.96) translate(-501 -384)';
+const leafBody = 'M184 780C129 726 116 655 132 575C156 451 252 345 371 285C489 225 606 237 738 224C812 217 872 203 915 176C932 165 941 168 939 189C932 340 903 489 827 610C715 786 517 874 323 831C268 820 222 812 184 780Z';
+const play = 'M434 448C434 426 438 420 456 426L618 526C630 534 630 546 618 554L456 654C438 660 434 654 434 632Z';
+const leafArt = {
+  shop: `<path d="M503 563C480 516 473 464 486 413C493 383 508 357 529 335C533 331 540 337 536 342C515 367 503 391 497 419C486 468 494 515 517 557C522 567 508 573 503 563Z"/><path class="lv-leaf" style="--o:501px 384px" d="M501 384C486 324 505 260 548 216C607 155 707 160 775 118C781 114 787 118 786 126C785 220 754 304 683 349C632 381 568 389 501 384Z"/><path class="lv-leaf lv-leaf-b" style="--o:490px 435px" d="M490 435C443 443 396 447 353 430C286 405 278 347 242 318C238 315 240 311 245 309C304 286 369 285 417 310C461 333 483 382 490 435Z"/><path fill-rule="evenodd" d="M383 514C447 503 567 503 630 516C667 524 686 533 693 565L757 851C768 897 741 921 699 921H308C265 921 240 898 251 851L316 566C323 534 342 522 383 514ZM383 651C386 726 435 788 505 788C575 788 624 727 627 651C634 646 637 638 635 630C632 619 620 613 610 618C598 622 594 638 605 650C602 715 561 768 505 768C449 768 408 715 405 650C416 639 414 625 403 619C391 611 376 619 375 632C373 640 377 647 383 651Z"/>`,
+  coaching: `<path d="M292 606C300 700 420 772 512 814M732 606C724 700 604 772 512 814M512 814V926" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round"/><g class="lv-leaf" style="--o:292px 600px"><path transform="${turned}" d="${LEAF}"/></g><g class="lv-leaf lv-leaf-b" style="--o:732px 600px"><path transform="translate(1024 0) scale(-1 1) ${turned}" d="${LEAF}"/></g>`,
+  courses: `<g class="lv-body" style="--o:190px 780px"><path fill-rule="evenodd" d="${leafBody}${play}"/><path d="M190 776C160 812 132 852 112 904C108 914 122 919 126 909C145 860 172 822 201 787Z"/></g>`,
+  words: `<g class="lv-body" style="--o:137px 920px"><path fill-rule="evenodd" d="M137 920C123 929 122 915 132 900C165 849 191 802 184 780C129 726 116 655 132 575C156 451 252 345 371 285C489 225 606 237 738 224C812 217 872 203 915 176C932 165 941 168 939 189C932 340 903 489 827 610C715 786 517 874 323 831C300 825 286 834 264 849C218 879 174 904 137 920ZM512 675C484 652 406 596 387 551C367 505 380 459 417 447C450 436 486 453 512 485C538 452 574 436 607 447C644 459 658 505 637 551C617 596 540 653 512 675Z"/></g>`,
+  sprig: `<path d="M200 958C194 869 196 788 207 713C231 539 309 376 436 263C551 160 709 93 867 102C877 103 876 118 866 117C711 108 557 174 446 274C322 385 245 545 221 715C210 789 208 870 215 957C216 967 201 968 200 958Z"/><path class="lv-leaf" style="--o:207px 785px;--i:0" d="M207 785C195 751 170 745 138 732C67 704 66 644 35 588C80 604 126 586 174 624C209 652 220 704 207 785Z"/><path class="lv-leaf lv-leaf-b" style="--o:249px 551px;--i:1" d="M249 551C271 521 293 529 327 535C412 550 465 490 520 433C473 440 430 414 373 429C310 445 271 491 249 551Z"/><path class="lv-leaf" style="--o:349px 374px;--i:2" d="M349 374C330 350 302 357 275 347C219 326 218 286 175 263C218 240 268 240 305 264C338 284 347 318 349 374Z"/><path class="lv-leaf lv-leaf-b" style="--o:469px 251px;--i:3" d="M469 251C498 248 518 271 549 274C601 279 637 258 664 228C625 232 598 205 558 208C519 211 491 231 469 251Z"/><path class="lv-leaf" style="--o:637px 151px;--i:4" d="M637 151C613 136 590 142 568 135C523 123 511 87 474 75C514 56 557 56 588 71C622 87 634 116 637 151Z"/>`
+};
+const viewBoxes = { shop: '78 84 869 869', coaching: '148 225 728 728', courses: '78 95 894 894', words: '92 107 879 879' };
+const offers = {
+  fr: { label: 'Ce que vous trouverez ici', soon: 'Bientôt', items: [['shop', 'Boutique', '/collections/all/'], ['coaching', 'Coaching', '/coaching/'], ['courses', 'Formations', '/formations/'], ['words', 'Avis', '/vos-mots/']] },
+  ar: { label: 'ما ستجدونه هنا', soon: 'قريبًا', items: [['shop', 'المتجر', '/ar/boutique/'], ['coaching', 'الكوتشينغ', '/ar/coaching/'], ['courses', 'الدورات', '/ar/formations/'], ['words', 'الآراء', '/ar/vos-mots/']] }
+};
+export function heroOffers(lang) {
+  const o = offers[lang];
+  return `<nav class="h-offers" aria-label="${o.label}" data-reveal style="--delay:700ms">${o.items.map(([type, name, href], i) => `<a class="h-offer h-offer-${type}" href="${href}" style="--i:${i}"><span class="h-offer-icon"><svg viewBox="${viewBoxes[type]}" fill="currentColor" aria-hidden="true">${leafArt[type]}</svg></span><span class="h-offer-name">${name}</span>${type === 'courses' ? `<span class="h-offer-soon">${o.soon}</span>` : ''}</a>`).join('')}</nav>`;
+}
+// The sprig on Rayda's photo (9 December 2026): it follows the rounded corner of her photo's frame, a few leaves in
+// front of the photo, so the leaf, her photo and the words are joined. Her photo itself is untouched. It sways with
+// the living leaf's wind (src/home.js).
+export const heroSprig = `<div class="h-sprig" aria-hidden="true"><svg viewBox="-34 24 977 977" fill="currentColor">${leafArt.sprig}</svg></div>`;
+
 // The bar of chapters. It sits under the hero, then sticks to the top while the chapters scroll by.
 export function homeGuide(lang) {
   const h = H[lang];

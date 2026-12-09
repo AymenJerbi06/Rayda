@@ -2,7 +2,9 @@
 // - the bar of chapters: it sticks under the hero, steps down when the site's header slides in, lights the chapter
 //   on screen with a small leaf, and its chips bring a chapter to the top of the screen;
 // - the shop's two ways in (by family, by need), as tabs;
-// - the clients' messages, one at a time: swipe, the arrows, or the keyboard.
+// - the clients' messages, one at a time: swipe, the arrows, or the keyboard;
+// - since 9 December 2026, a calmer first screen: Rayda's welcome set in three parts (the middle one tap away), the
+//   bar of chapters only once the first screen has scrolled away, and one wind for the first screen's leaves.
 // Plain script. Without it the page still reads top to bottom, with both ways into the shop shown.
 (function () {
   'use strict';
@@ -20,9 +22,96 @@
     window.scrollTo({ top: Math.max(0, window.scrollY + top - offset), behavior: behavior() });
   }
 
+  /* ---------------- Rayda's welcome, in three parts (9 December 2026) ---------------- */
+  // Her welcome is one paragraph in the page. Here it is set in its three natural parts, every word kept: the greeting
+  // (French: her first line), the middle, and her closing lines (French: the last two; Arabic: from "خُذ بالأسباب").
+  // home.css sets them apart: a larger greeting, a quieter middle, the closing in light green. On computers and tablets
+  // all of it shows; on phones the middle waits behind "Lire tout le mot de Rayda". Without this script the paragraph
+  // shows as it is.
+  var welcome = document.querySelector('.g-hero-text > p');
+  if (welcome && !welcome.querySelector('span')) {
+    var lines = [], line = '';
+    Array.prototype.forEach.call(welcome.childNodes, function (node) {
+      if (node.nodeName === 'BR') { lines.push(line); line = ''; } else line += node.textContent;
+    });
+    lines.push(line);
+    var greeting = '', middle = '', closing = [];
+    if (lines.length >= 3) {
+      greeting = lines[0];
+      middle = lines[1];
+      closing = lines.slice(2);
+    } else {
+      var text = lines.join(' '), cut = text.indexOf('خُذ');
+      if (cut > 0) { middle = text.slice(0, cut).trim(); closing = [text.slice(cut).trim()]; }
+    }
+    if (middle && closing.length) {
+      var part = function (className, content) {
+        var span = document.createElement('span');
+        span.className = className;
+        content.forEach(function (bit, i) {
+          if (i) span.appendChild(document.createElement('br'));
+          span.appendChild(document.createTextNode(bit));
+        });
+        return span;
+      };
+      welcome.textContent = '';
+      if (greeting) welcome.appendChild(part('h-welcome-greeting', [greeting]));
+      var rest = part('h-welcome-middle', [middle]);
+      rest.id = 'h-welcome-middle';
+      welcome.appendChild(rest);
+      welcome.appendChild(part('h-welcome-closing', closing));
+      welcome.classList.add('h-welcome');
+      var more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'h-more';
+      more.setAttribute('aria-expanded', 'false');
+      more.setAttribute('aria-controls', rest.id);
+      more.textContent = rtl ? 'اقرأوا كلمة رايدا كاملة' : 'Lire tout le mot de Rayda';
+      welcome.insertAdjacentElement('afterend', more);
+      more.addEventListener('click', function () {
+        welcome.classList.add('is-open');
+        more.setAttribute('aria-expanded', 'true');
+        more.hidden = true;
+        welcome.setAttribute('tabindex', '-1');
+        welcome.focus({ preventScroll: true });
+      });
+    }
+  }
+
+  /* ---------------- One wind for the first screen's leaves (9 December 2026) ---------------- */
+  // The living leaf (src/leaf.js) tells the first screen when it takes a gust ('lf:gust'). The sprig on Rayda's photo
+  // rustles a moment later, then the leaf icons one after another, as if the same wind crossed the section. Hovering
+  // an icon stirs the living leaf, so the wind goes round. With reduced motion the living leaf does not run, so no
+  // gust comes, and home.css stops these animations anyway.
+  var heroSection = document.querySelector('.g-hero');
+  if (heroSection) {
+    var sprig = heroSection.querySelector('.h-sprig');
+    var offersRow = heroSection.querySelector('.h-offers');
+    var timers = new Map();
+    var rustle = function (element, delay, length) {
+      if (!element) return;
+      clearTimeout(timers.get(element));
+      timers.set(element, setTimeout(function () {
+        element.classList.remove('is-rustling');
+        void element.getBoundingClientRect(); // so the animation starts again
+        element.classList.add('is-rustling');
+        timers.set(element, setTimeout(function () { element.classList.remove('is-rustling'); }, length));
+      }, delay));
+    };
+    heroSection.addEventListener('lf:gust', function (event) {
+      var power = event.detail && event.detail.power ? event.detail.power : .6;
+      if (sprig) sprig.style.setProperty('--gust', Math.min(1.1, .5 + power * .5).toFixed(2));
+      rustle(sprig, 260, 2000);
+      rustle(offersRow, 520, 1800);
+    });
+  }
+
   /* ---------------- The bar of chapters ---------------- */
   if (guide) {
     var hero = guide.previousElementSibling;
+    // Since 9 December 2026 the bar waits until the first screen has scrolled away, then slides in at the top
+    // (home.css, .is-ready); the first screen stays calm. Without this script it stays where it was, under the hero.
+    guide.classList.add('is-ready');
     var list = guide.querySelector('.h-guide-list');
     var chips = Array.prototype.slice.call(guide.querySelectorAll('[data-chapter]'));
     var chapters = chips.map(function (chip) { return document.getElementById(chip.getAttribute('data-chapter')); });

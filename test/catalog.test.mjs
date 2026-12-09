@@ -99,7 +99,12 @@ test("the opening hero and its animation hooks are preserved; only the welcome p
   const hero = text => text.match(/const home = `(<section class="g-hero">[\s\S]*?<\/section>)/)[1];
   // Rayda sent her welcome text on 15 November: the paragraph under the title is hers, everything else is unchanged.
   const welcome = /(<p data-reveal style="--delay:600ms">)[^<]*(?:<br \/>[^<]*)*(<\/p>)/;
-  assert.equal(hero(current).replace(welcome, '$1$2'), hero(previous).replace(welcome, '$1$2'));
+  // Since 8 December 2026 one row is added under the two buttons: what the site offers (src/home-chapters.mjs), and
+  // since 9 December the sprig on her photo's frame, right after the photo. Every original element and hook stays
+  // exactly as it was, her photo included.
+  assert.ok(hero(current).includes("</a></div>${heroOffers('fr')}</div><div class=\"g-hero-photo\">"));
+  assert.ok(hero(current).endsWith(' fetchpriority="high" /></div>${heroSprig}</section>'));
+  assert.equal(hero(current).replace("${heroOffers('fr')}", '').replace('${heroSprig}', '').replace(welcome, '$1$2'), hero(previous).replace(welcome, '$1$2'));
   assert.ok(hero(current).includes('<p data-reveal style="--delay:600ms">Bienvenue dans l’espace dédié à votre évolution.<br />'));
   const currentAr = await readFile(path.join(root,'src/guidance-pages-ar.mjs'),'utf8');
   assert.ok(currentAr.includes('<p data-reveal style="--delay:600ms">هذا الفضاء هو رفيقك في رحلة التطور و التغيير'));
@@ -1000,5 +1005,91 @@ test("Tajalliyati 2027: Rayda's new book at 60 TND printed, her text word for wo
   // The Livres group lists both books, the new one first, in both languages.
   for (const file of ['collections/livres', 'ar/collections/livres']) {
     assert.deepEqual([...(await page(file)).matchAll(/data-product-card="([^"]+)"/g)].map((m) => m[1]), ['livre-tajalliyati-2027', 'livre-excellence'], file);
+  }
+});
+test("the site opens with the leaf, the homepage's leaf is alive, and the first screen is one plant (8 and 9 December 2026)", async () => {
+  // Opening the site: decided before anything paints, by the same script that already decides the curtain between pages.
+  const { leafArriveScript } = await import('../src/leaf-art.mjs');
+  const script = leafArriveScript.replace(/^<script>|<\/script>$/g, '');
+  const open = ({ clicked = false, type = 'navigate', referrer = '', reduce = false } = {}) => {
+    const classes = new Set(), stored = new Map(clicked ? [['lf-nav', String(Date.now() - 300)]] : []);
+    vm.runInNewContext(script, {
+      sessionStorage: { getItem: (key) => stored.get(key) ?? null, removeItem: (key) => stored.delete(key) },
+      matchMedia: () => ({ matches: reduce }),
+      performance: { getEntriesByType: () => [{ type }] },
+      document: { documentElement: { classList: { add: (name) => classes.add(name) } }, referrer },
+      location: { origin: 'https://rayda-blond.vercel.app' }, URL, Date,
+    });
+    return [...classes].join(' ');
+  };
+  assert.equal(open({ referrer: 'https://l.instagram.com/' }), 'lf-intro', 'arriving from Instagram');
+  assert.equal(open(), 'lf-intro', 'a typed address or a bookmark');
+  assert.equal(open({ type: 'reload', referrer: 'https://rayda-blond.vercel.app/' }), 'lf-intro', 'a reload');
+  assert.equal(open({ clicked: true, referrer: 'https://rayda-blond.vercel.app/' }), 'lf-arrive', 'a click on the site: the curtain between pages');
+  assert.equal(open({ type: 'back_forward' }), '', 'back and forward');
+  assert.equal(open({ referrer: 'https://rayda-blond.vercel.app/' }), '', 'a page of the site opened in a new tab');
+  assert.equal(open({ reduce: true }), '', 'reduced motion');
+  const css = await readFile(path.join(root, 'leaf.css'), 'utf8');
+  assert.match(css, /html\.lf-intro \.lf-curtain\{display:grid;pointer-events:auto;animation:lf-lift 520ms var\(--lf-ease\) 900ms forwards\}/);
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /font-family|font\s*:/);
+  // The homepage's leaf: the locked drawing in parts, moved by src/leaf.js; it rests off screen and for reduced motion.
+  const js = await readFile(path.join(root, 'src/leaf.js'), 'utf8');
+  assert.match(js, /function liveLeaf\(\)/);
+  assert.match(js, /reduce\.matches \|\| !window\.requestAnimationFrame/);
+  assert.match(js, /new IntersectionObserver\(/);
+  assert.match(js, /visibilitychange/);
+  assert.match(js, /root\.classList\.remove\('lf-arrive', 'lf-intro'\)/);
+  assert.match(css, /\.g-hero-text \.g-botanical\.lf-alive\{opacity:calc\(\.07 \+ var\(--lf-glow,0\) \* \.055\)\}/);
+  // The first screen (home.css, homepage only): a size smaller, and on phones Rayda's photo beside the title, so the
+  // text and her photo are seen together on every screen. The hero's own markup is the locked one (test above).
+  const home = await readFile(path.join(root, 'home.css'), 'utf8');
+  const first = home.slice(home.indexOf("/* ---------- The first screen: Rayda's words and her photo together"));
+  assert.ok(first.length > 1000, 'the first-screen block is there');
+  assert.ok(first.includes('.g-hero h1{font-size:clamp(50px,min(4.8vw,8vh),72px)}'));
+  assert.ok(first.includes('.g-hero-text>p{max-width:560px;margin-top:20px;font-size:15.5px;line-height:1.62}'));
+  assert.ok(first.includes('.g-hero-text::before{content:"";float:right;width:calc(var(--photo-w) + 14px);height:calc(var(--photo-h) + 4px)}'));
+  assert.ok(first.includes(".g-hero-photo{position:absolute;top:14px;right:20px;width:var(--photo-w);height:var(--photo-h);"));
+  assert.ok(first.includes('[dir="rtl"] .g-hero-text::before{float:left}'));
+  assert.doesNotMatch(first.replace(/\/\*[\s\S]*?\*\//g, ''), /font-family|font\s*:/, 'sizes only, the same typefaces');
+  // A calmer first screen (9 December 2026): her welcome set in its three parts by src/home.js (every word kept; the
+  // middle one tap away on phones), the hero's two buttons not shown, and the bar of chapters only once it has gone.
+  const calm = home.slice(home.indexOf('/* ---------- A calmer first screen (9 December 2026)'));
+  assert.ok(calm.length > 500, 'the calmer first-screen block is there');
+  assert.ok(calm.includes('.g-hero-text .g-actions{display:none}'));
+  assert.ok(calm.includes('.h-welcome-greeting{margin-bottom:12px;color:var(--paper);font-weight:500}'));
+  assert.ok(calm.includes('.h-welcome-closing{margin-top:12px;color:var(--sage);font-weight:500}'));
+  assert.ok(calm.includes('  .h-welcome .h-welcome-middle{display:none}\n  .h-welcome.is-open .h-welcome-middle{display:block}'), 'phones: the middle waits');
+  assert.ok(calm.includes('.h-guide.is-ready{position:fixed;inset-inline:0;top:0;transform:translateY(-110%);visibility:hidden;'));
+  assert.ok(calm.includes('.h-guide.is-ready.is-stuck{transform:none;visibility:visible;'));
+  assert.doesNotMatch(calm.replace(/\/\*[\s\S]*?\*\//g, ''), /font-family|font\s*:/, 'sizes only, the same typefaces');
+  const homeJs = await readFile(path.join(root, 'src/home.js'), 'utf8');
+  assert.ok(homeJs.includes("more.textContent = rtl ? 'اقرأوا كلمة رايدا كاملة' : 'Lire tout le mot de Rayda';"));
+  assert.ok(homeJs.includes("guide.classList.add('is-ready');"));
+  // What the site offers, under her words: four links, each drawn as a leaf in the site's leaf style (9 December 2026),
+  // in both languages; and the sprig on her photo's frame. Filled drawings, the parts that move marked lv-leaf/lv-body.
+  const { heroOffers, heroSprig } = await import('../src/home-chapters.mjs');
+  const links = (html) => [...html.matchAll(/<a class="h-offer h-offer-[a-z]+" href="([^"]+)" style="--i:\d">[\s\S]*?<span class="h-offer-name">([^<]+)<\/span>/g)].map((m) => m[1] + ' ' + m[2]);
+  assert.deepEqual(links(heroOffers('fr')), ['/collections/all/ Boutique', '/coaching/ Coaching', '/formations/ Formations', '/vos-mots/ Avis']);
+  assert.deepEqual(links(heroOffers('ar')), ['/ar/boutique/ المتجر', '/ar/coaching/ الكوتشينغ', '/ar/formations/ الدورات', '/ar/vos-mots/ الآراء']);
+  assert.equal((heroOffers('fr').match(/<svg viewBox="[\d ]+" fill="currentColor" aria-hidden="true">/g) || []).length, 4);
+  assert.ok(heroOffers('fr').includes('<span class="h-offer-soon">Bientôt</span>') && heroOffers('ar').includes('<span class="h-offer-soon">قريبًا</span>'), 'the courses say they are coming soon');
+  assert.equal((heroOffers('fr').match(/class="lv-(leaf|body)/g) || []).length, 6);
+  assert.ok(heroSprig.startsWith('<div class="h-sprig" aria-hidden="true"><svg ') && (heroSprig.match(/class="lv-leaf/g) || []).length === 5);
+  // One wind: the living leaf tells the first screen of each gust, the sprig and the icons rustle (reduced motion: still).
+  assert.match(js, /hero\.dispatchEvent\(new CustomEvent\('lf:gust'/);
+  assert.ok(homeJs.includes("heroSection.addEventListener('lf:gust'"));
+  const leaves = home.slice(home.indexOf("/* ---------- The first screen's leaves (9 December 2026)"));
+  for (const rule of ['.h-welcome .h-welcome-middle{display:none}', '.h-sprig.is-rustling .lv-leaf{', '.h-offers.is-rustling .h-offer:not(:hover)', '[dir="rtl"] .h-sprig svg{transform:scaleX(-1)}', '[dir="rtl"] .g-hero-accent{margin-left:0;margin-right:4px;padding-left:0;padding-right:20px;border-left:0;border-right:1px solid var(--sage)}', '@media(prefers-reduced-motion:reduce){\n  .h-sprig .lv-leaf,'])
+    assert.ok(leaves.includes(rule), rule);
+  // The header in the same style, on every page: round controls and the site's leaf under the page you are on.
+  const header = await readFile(path.join(root, 'header.css'), 'utf8');
+  assert.ok(header.includes('.g-desktop-nav a:hover::after,.g-desktop-nav a[aria-current="page"]::after{transform:translateX(-50%) scale(1) rotate(0)}'));
+  assert.doesNotMatch(header.slice(header.indexOf('/* ---------- The header, in the style of the homepage')).replace(/\/\*[\s\S]*?\*\//g, ''), /font-family|font\s*:/);
+  if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
+  for (const file of ['dist/index.html', 'dist/ar/index.html']) {
+    const html = await readFile(path.join(root, file), 'utf8');
+    assert.ok(html.includes('<div class="g-botanical" aria-hidden="true"><svg viewBox="0 0 420 610" fill="none" aria-hidden="true">'), file + ': the still drawing is in the page; the script brings it to life');
+    assert.ok(html.includes("d.classList.add('lf-intro')"), file);
+    assert.match(html, /<\/a><\/div><nav class="h-offers" [^>]*>[\s\S]*?<\/nav><\/div><div class="g-hero-photo">/, file + ': the offers row is in the hero, under the buttons');
   }
 });

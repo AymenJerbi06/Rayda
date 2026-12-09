@@ -5,6 +5,9 @@
    - while something loads (the review screenshots, the coaching agenda, the payment step);
    - when an order or a coaching session is confirmed: the leaf blooms above the message;
    - each time the basket opens: a small leaf grows beside its title.
+   Since 8 December 2026, also:
+   - opening the site: the same curtain is there from the first frame, the leaf grows on it, and it lifts;
+   - on the homepage, the faint leaf behind the first words is alive (src/leaf.js moves it; the rules are at the end).
    Colours are the site's tokens; no typeface is set. Visitors who prefer reduced motion see the finished leaf, still. */
 
 :root{--lf-ink:var(--sage,#a7ce9a);--lf-ease:cubic-bezier(.65,.05,.35,1);--lf-spring:cubic-bezier(.3,1.5,.5,1)}
@@ -39,6 +42,15 @@ html.lf-arrive .lf-curtain{animation:lf-lift 520ms var(--lf-ease) 170ms forwards
 html.lf-arrive .lf-curtain .lf-stem{stroke-dasharray:1;animation:lf-undraw 420ms var(--lf-ease) 120ms forwards}
 html.lf-arrive .lf-curtain .lf-leaf{animation:lf-let-go 440ms cubic-bezier(.5,0,.75,0) forwards;animation-delay:calc(40ms + (9 - var(--i)) * 16ms)}
 
+/* ---------- Opening the site (8 December 2026) ---------- */
+/* Coming from outside the site, or reloading (the script at the top of each page decides): the forest curtain covers
+   the first frame, the stem draws itself and the leaves open, then they let go and the curtain lifts, exactly as
+   between two pages. About 1.4 s in all; a tap, a click, a key or the wheel plays the rest three times faster
+   (src/leaf.js). While it plays, the curtain takes the clicks, so nothing underneath is pressed by accident. */
+html.lf-intro .lf-curtain{display:grid;pointer-events:auto;animation:lf-lift 520ms var(--lf-ease) 900ms forwards}
+html.lf-intro .lf-curtain .lf-stem{stroke-dasharray:1;stroke-dashoffset:1;animation:lf-draw 400ms var(--lf-ease) 70ms forwards,lf-undraw 380ms var(--lf-ease) 880ms forwards}
+html.lf-intro .lf-curtain .lf-leaf{opacity:0;animation:lf-open 360ms var(--lf-spring) forwards,lf-let-go 420ms cubic-bezier(.5,0,.75,0) forwards;animation-delay:calc(70ms + 400ms * (var(--i) + 1) / 11),calc(860ms + (9 - var(--i)) * 16ms)}
+
 /* ---------- While something loads ---------- */
 @keyframes lf-breathe{0%,100%{transform:none;opacity:1}45%{transform:rotate(calc(var(--fold) * 24deg)) scale(.5);opacity:.3}}
 .lf-loader{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--green,#315e50);font-size:12px;font-weight:600;letter-spacing:.04em;text-align:center}
@@ -57,6 +69,18 @@ html.lf-arrive .lf-curtain .lf-leaf{animation:lf-let-go 440ms cubic-bezier(.5,0,
 /* ---------- The basket opens: a small leaf grows beside its title ---------- */
 .lf-mark{display:inline-block;width:24px;margin-inline-end:12px;vertical-align:-3px;color:var(--green,#315e50)}
 .lf-mark .lf-art{width:100%;height:auto;--lf-grow:520ms}
+
+/* ---------- The homepage's leaf, alive (8 December 2026) ---------- */
+/* The faint leaf behind "Revenir à soi" is replaced by the same drawing in parts (src/leaf.js): it grows as the page
+   opens, then sways in a light breeze with a gust now and then, and answers the visitor (pointer, tap, scroll).
+   It brightens a little while it is stirred: --lf-glow goes from 0 to 1. The hover sway of motion.css is not needed. */
+.g-hero-text .g-botanical.lf-alive{opacity:calc(.07 + var(--lf-glow,0) * .055)}
+.g-botanical svg.lf-live{animation:none!important}
+.lf-live{--lf-grow:1150ms}
+.lf-live.lf-grow .lf-stem{animation-delay:var(--lf-delay,0ms)}
+.lf-live.lf-grow .lf-leaf{animation-duration:600ms;animation-delay:calc(var(--lf-delay,0ms) + var(--lf-grow) * (var(--i) + 1) / 11)}
+/* A leaf that is hit flies off on the wind while a new one opens in its place. */
+.lf-drift{transform-box:view-box;pointer-events:none}
 
 @media(prefers-reduced-motion:reduce){
   .lf-curtain{display:none!important}
