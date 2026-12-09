@@ -85,6 +85,16 @@
   // gust comes, and home.css stops these animations anyway.
   var heroSection = document.querySelector('.g-hero');
   if (heroSection) {
+    // Phones: the first screen fills the screen under the header; home.css needs where it starts (--hero-top).
+    // Read from the layout (offsetTop), so the opening animation or a scroll never changes it.
+    var placeHero = function () {
+      for (var y = 0, e = heroSection; e; e = e.offsetParent) y += e.offsetTop;
+      heroSection.style.setProperty('--hero-top', Math.max(0, Math.round(y)) + 'px');
+    };
+    placeHero();
+    window.addEventListener('load', placeHero);
+    window.addEventListener('resize', placeHero, { passive: true });
+
     var sprig = heroSection.querySelector('.h-sprig');
     var offersRow = heroSection.querySelector('.h-offers');
     var timers = new Map();

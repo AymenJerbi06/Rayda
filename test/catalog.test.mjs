@@ -1093,3 +1093,22 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
     assert.match(html, /<\/a><\/div><nav class="h-offers" [^>]*>[\s\S]*?<\/nav><\/div><div class="g-hero-photo">/, file + ': the offers row is in the hero, under the buttons');
   }
 });
+
+test("phones: the green first screen fills the screen under the header, as on computers; computers and tablets unchanged (9 December 2026)", async () => {
+  const home = await readFile(path.join(root, 'home.css'), 'utf8');
+  const start = home.indexOf('/* ---------- Phones: the first screen fills the screen, as on computers (9 December 2026)');
+  assert.ok(start > 0, 'the block is in home.css');
+  const end = home.indexOf('/* ---------- ', start + 10);
+  const block = home.slice(start, end === -1 ? undefined : end);
+  assert.ok(block.includes('@media(max-width:700px){\n  .g-hero{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto 1.25fr;min-height:calc(100vh - var(--hero-top,95px))}'), 'at least as tall as the screen under the header, the words a little above the middle');
+  assert.ok(block.includes('.g-hero>:is(.g-hero-text,.g-hero-photo,.h-sprig){grid-area:2/1}'), 'her photo and the sprig stay with the words');
+  assert.ok(block.includes('@supports(height:1lvh){@media(max-width:700px){.g-hero{min-height:calc(100lvh - var(--hero-top,95px))}}}'), "the browser's largest height, so nothing jumps as its bars come and go");
+  assert.ok(block.includes('@supports(height:1svh){@media(max-width:700px) and (min-height:601px){'), 'short phones keep their compact sizes');
+  // Every rule here is for phones (700 px wide or less): computers and tablets are unchanged. Sizes only.
+  const rules = block.replace(/\/\*[\s\S]*?\*\//g, '');
+  const media = [...rules.matchAll(/@media\(([^)]*)\)/g)].map((m) => m[1]);
+  assert.ok(media.length >= 3 && media.every((m) => m === 'max-width:700px'), JSON.stringify(media));
+  assert.doesNotMatch(rules, /font-family|font\s*:/);
+  const homeJs = await readFile(path.join(root, 'src/home.js'), 'utf8');
+  assert.ok(homeJs.includes("heroSection.style.setProperty('--hero-top', Math.max(0, Math.round(y)) + 'px');"), 'src/home.js tells home.css where the first screen starts');
+});

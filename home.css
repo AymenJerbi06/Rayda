@@ -388,3 +388,20 @@ body:has(.g-header.is-floating.is-shown) .h-guide{top:var(--h-header,64px)}
 @media(max-width:310px){.g-hero{--photo-w:118px}.g-hero h1{font-size:24px}}
 /* Short phone screens (an iPhone SE with Safari's bars): a little less space, so the icons' names stay in view. */
 @media(max-width:700px) and (max-height:600px){.g-hero-text{padding-top:10px}.g-hero-text>p.h-welcome{margin-top:10px}.g-hero-text .h-offers{margin-top:8px}}
+
+/* ---------- Phones: the first screen fills the screen, as on computers (9 December 2026) ---------- */
+/* The green first screen reaches the bottom of the phone's screen (under the header, whose height src/home.js puts in
+   --hero-top; 95 px without it). Her photo, the title, her words and the icons stay together, a little above the
+   middle of it; her photo and the sprig follow the words (all three share the grid's middle row). On taller phones her
+   photo is a little taller, her words have a little more room and the icons are larger. Short phones (600 px tall or
+   less) keep their compact sizes. Computers and tablets are unchanged. */
+@media(max-width:700px){
+  .g-hero{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto 1.25fr;min-height:calc(100vh - var(--hero-top,95px))}
+  .g-hero>:is(.g-hero-text,.g-hero-photo,.h-sprig){grid-area:2/1}
+}
+@supports(height:1lvh){@media(max-width:700px){.g-hero{min-height:calc(100lvh - var(--hero-top,95px))}}}
+@supports(height:1svh){@media(max-width:700px) and (min-height:601px){
+  .g-hero{--photo-h:clamp(calc(var(--photo-w) * 1.24),27svh,calc(var(--photo-w) * 1.42))}
+  .g-hero-text>p.h-welcome{margin-top:clamp(14px,2.4svh,24px)}
+}}
+@media(max-width:700px) and (min-height:700px){.h-offer-icon{width:50px;height:50px}.h-offer-icon svg{width:29px;height:29px}}
