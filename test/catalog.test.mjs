@@ -1094,20 +1094,27 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
   }
 });
 
-test("phones: the green first screen fills the screen under the header, as on computers; computers and tablets unchanged (9 December 2026)", async () => {
+test("phones: the green first screen fills the screen under the header, its parts laid out over all of it; computers and tablets unchanged (9 December 2026)", async () => {
   const home = await readFile(path.join(root, 'home.css'), 'utf8');
   const start = home.indexOf('/* ---------- Phones: the first screen fills the screen, as on computers (9 December 2026)');
   assert.ok(start > 0, 'the block is in home.css');
   const end = home.indexOf('/* ---------- ', start + 10);
   const block = home.slice(start, end === -1 ? undefined : end);
-  assert.ok(block.includes('@media(max-width:700px){\n  .g-hero{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto 1.25fr;min-height:calc(100vh - var(--hero-top,95px))}'), 'at least as tall as the screen under the header, the words a little above the middle');
-  assert.ok(block.includes('.g-hero>:is(.g-hero-text,.g-hero-photo,.h-sprig){grid-area:2/1}'), 'her photo and the sprig stay with the words');
-  assert.ok(block.includes('@supports(height:1lvh){@media(max-width:700px){.g-hero{min-height:calc(100lvh - var(--hero-top,95px))}}}'), "the browser's largest height, so nothing jumps as its bars come and go");
-  assert.ok(block.includes('@supports(height:1svh){@media(max-width:700px) and (min-height:601px){'), 'short phones keep their compact sizes');
+  assert.ok(block.includes('@media(max-width:700px){\n  .g-hero{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto 1.25fr;min-height:calc(100vh - var(--hero-top,95px))}'), 'at least as tall as the screen under the header');
+  assert.ok(block.includes('@supports(height:1lvh){@media(max-width:700px){.g-hero{min-height:calc(100lvh - var(--hero-top,95px))}}}'), "the green goes on to the browser's largest height");
+  // Phones taller than 600 px: the title beside her photo at the top, her words in the middle, the icons at the bottom,
+  // the room left over shared evenly between them, and the parts fit the height shown with the browser's bars out.
+  assert.ok(block.includes('@media(max-width:700px) and (min-height:601px){\n  .g-hero{--screen:100vh;'), 'short phones keep their compact first screen');
+  assert.ok(block.includes('.g-hero-text{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(16px,1fr) auto auto minmax(16px,1fr) auto;padding-top:var(--hero-pad);padding-bottom:var(--hero-pad-end)}'), 'the parts over the whole screen, the room shared evenly');
+  assert.ok(block.includes('.g-hero h1{grid-row:1;display:flex;flex-direction:column;justify-content:center;min-height:var(--photo-h);padding-inline-end:calc(var(--photo-w) - 8px)}'), 'the title beside her photo, centred on its height');
+  assert.ok(block.includes('.g-hero-text>p.h-welcome{grid-row:3;margin-top:0}') && block.includes('.g-hero-text>.h-more{grid-row:4;justify-self:start}'), 'her words and the link in the middle');
+  assert.ok(block.includes('.g-hero-text>.h-offers,.g-hero-text .h-more+.g-actions+.h-offers{grid-row:6;margin-top:0}'), 'the icons at the bottom');
+  assert.ok(block.includes('.g-hero-photo{top:var(--hero-pad)}') && block.includes('.h-sprig{top:calc(var(--hero-pad) - var(--sprig-w) * .07)}'), 'her photo and the sprig at the top, with the title');
+  assert.ok(block.includes('@supports(height:1svh){@media(max-width:700px) and (min-height:601px){.g-hero{--screen:100svh;--skirt:max(calc(100lvh - 100svh),88px);min-height:calc(100svh - var(--hero-top,95px) + var(--skirt));padding-bottom:var(--skirt)}}}'), "the parts fit the height shown with the browser's bars out, the green goes on under them");
   // Every rule here is for phones (700 px wide or less): computers and tablets are unchanged. Sizes only.
   const rules = block.replace(/\/\*[\s\S]*?\*\//g, '');
-  const media = [...rules.matchAll(/@media\(([^)]*)\)/g)].map((m) => m[1]);
-  assert.ok(media.length >= 3 && media.every((m) => m === 'max-width:700px'), JSON.stringify(media));
+  const media = [...rules.matchAll(/@media([^{]*)\{/g)].map((m) => m[1]);
+  assert.ok(media.length >= 4 && media.every((m) => m.includes('(max-width:700px)')), JSON.stringify(media));
   assert.doesNotMatch(rules, /font-family|font\s*:/);
   const homeJs = await readFile(path.join(root, 'src/home.js'), 'utf8');
   assert.ok(homeJs.includes("heroSection.style.setProperty('--hero-top', Math.max(0, Math.round(y)) + 'px');"), 'src/home.js tells home.css where the first screen starts');

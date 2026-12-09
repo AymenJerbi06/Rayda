@@ -9,6 +9,7 @@ The user's request, in short:
 5. Then (9 December): opening the site felt crowded and overwhelming, on computers and phones. Fewer things and fewer words.
 6. Then (9 December, later): make the first section beautiful, so a visitor sees at once what Rayda does. A first answer (a line about her, three picture doors, her welcome moved below) was not what the user meant and was set aside. What they meant: keep the site simple and clean, no generated photos, and use Higgsfield to make interactive things and variations of the leaf, always in the same style, so the leaf, her photo, the words and the icons are connected, keeping the interactivity and the moving leaf. And restyle the header to match.
 7. Then (9 December, night): on phones, the green first section should take the whole screen, as it does on computers.
+8. Then: on phones its parts looked gathered in one place, with empty space at the top and the bottom. They should be laid out over the whole screen.
 
 Sections 1 to 2c went live on 9 December (commit `43fca69`). Section 2d is the phone change that followed.
 
@@ -92,13 +93,14 @@ Two steps the same night. First the welcome was cut to one sentence and the hero
 - **Files:** `src/home-chapters.mjs` (the drawings, `heroOffers`, `heroSprig`), the two home templates (`${heroSprig}` after her photo), `home.css` (block "The first screen's leaves (9 December 2026)"), `src/home.js` (the wind), `src/leaf.js` (it announces its gusts), `header.css` (block "The header, in the style of the homepage's first screen").
 - **Set aside:** the first answer that evening (a line about Rayda, three picture doors, her welcome as a letter below). Its files are in `backups/recompose-first-try-2026-12-09/`.
 
-## 2d. Phones: the green first screen fills the screen (9 December, night)
+## 2d. Phones: the green first screen fills the screen, its parts laid out over all of it (9 December, night)
 
 - On phones the green first section now reaches the bottom of the screen, under the header, as on computers. Before, it ended partway down and the cream "La boutique" section showed under it.
-- Her photo, the title, her words and the icons stay together, a little above the middle of the green. Her photo and the sprig follow the words.
-- On phones taller than 600 px her photo is a little taller (up to about a quarter of the screen's height) and her words have a little more room. On phones 700 px tall or more the icons are larger (50 px, as on large computers).
-- Short phones (600 px tall or less, like an iPhone SE with Safari's bars) keep exactly the sizes they had. The green fills them too.
-- The green follows the browser's largest height, so nothing jumps when Safari's or Chrome's bars slide away during a scroll.
+- Its parts are laid out over the whole screen: at the top, the title beside her photo (the title centred on the photo's height, the sprig on its corner); in the middle, her words with "Lire tout le mot de Rayda"; at the bottom, the four icons. The room left over is shared evenly between them, so no band stays empty at the top or the bottom. A first version, never pushed, kept the parts together a little above the middle; the user found it left empty space at the top and the bottom.
+- On taller phones her photo is taller (up to 1.75 times its width), her words are a little larger, and the icons grow (52 px from 700 px tall, 58 px from 800 px). The title grows a little where its column has room; in Arabic, whose words are short, a step more.
+- The parts fit the height the browser shows with its bars out. The green goes on under the bars, so they never cover the icons, and nothing jumps when they slide away during a scroll.
+- Short phones (600 px tall or less, like an iPhone SE with Safari's bars) keep their compact first screen, which already fills them.
+- When "Lire tout le mot de Rayda" opens, the first screen grows to hold all her words.
 - Computers, tablets and phones held sideways are unchanged.
 - **Files:** `home.css` (block "Phones: the first screen fills the screen, as on computers (9 December 2026)", at the end) and `src/home.js` (`placeHero`, which tells home.css where the first screen starts, under the header).
 
@@ -118,7 +120,7 @@ Two steps the same night. First the welcome was cut to one sentence and the hero
 
 ## Checks
 
-- 44 tests. Test 44 (2d) checks the phone rule: the first screen at least as tall as the screen under the header, her photo and the sprig with the words, the browser's largest height, short phones unchanged, phones only, sizes only. The 8 December test now also checks the four leaf icons (filled, with their moving parts, the same links in both languages, "Bientôt"), the sprig, the wind (the living leaf announces its gusts, `src/home.js` listens), the first-screen rules and the header's leaf, with only the site's typefaces. The hero test still checks every original element of the hero, her photo included; it allows exactly the row of icons and the sprig after her photo. Lint, syntax and preview checks pass (52 pages, 143 images).
+- 44 tests. Test 44 (2d) checks the phone rules: the first screen at least as tall as the screen under the header; on phones taller than 600 px the title beside her photo at the top, her words in the middle, the icons at the bottom, the room shared evenly, the parts fitting the height shown with the browser's bars out; phones only, sizes only. The 8 December test now also checks the four leaf icons (filled, with their moving parts, the same links in both languages, "Bientôt"), the sprig, the wind (the living leaf announces its gusts, `src/home.js` listens), the first-screen rules and the header's leaf, with only the site's typefaces. The hero test still checks every original element of the hero, her photo included; it allows exactly the row of icons and the sprig after her photo. Lint, syntax and preview checks pass (52 pages, 143 images).
 - In a browser, with the site's real fonts:
   - 13 checks of the leaves: the welcome's link on computers and phones, the four leaf icons, the sprig, the round header controls and the leaf under the current page, French and Arabic; reduced motion keeps everything still; no script errors.
   - The wind: a gust of the living leaf makes the sprig rustle 0.26 s later and the icons 0.52 s later; hovering an icon sends a gust.
@@ -126,7 +128,7 @@ Two steps the same night. First the welcome was cut to one sentence and the hero
   - The sprig never touches the words or the header, French and Arabic, every 20 px from 300 to 700 px and at six computer sizes.
   - What is in view: the title, her words, the icons and her photo at 11 sizes from 360 × 640 to 1920 × 1080, French and Arabic, and on an iPhone SE (375 × 548).
   - All 98 pages, French and Arabic, at 320, 360, 390 and 1440 px: no sideways scroll, the header on one line.
-  - Phones (2d): at seven sizes from 320 × 568 to 430 × 932, French and Arabic, the green reaches the bottom of the screen and the first screen keeps together. Short phones keep their sizes. Where the first screen starts is read the same from the first frame, on a first visit and coming from another page, on four phones. Computers, tablets and phones held sideways look pixel for pixel as on the live site.
+  - Phones (2d): at 15 sizes from 320 × 568 to 430 × 932, French and Arabic, the green reaches the bottom of the screen, the parts run from just under the header to just above the bottom with even gaps between them, and the title keeps its lines. From 605 to 640 px tall the icons' names stay in view. "Lire tout" opens the rest. Short phones keep their sizes. Where the first screen starts is read the same from the first frame, on a first visit and coming from another page, on four phones. Computers, tablets and phones held sideways look pixel for pixel as on the live site.
 - Recordings: `rayda-leaves-desktop.mp4` and `rayda-leaves-phone.mp4`.
 
 ## Undo

@@ -390,18 +390,42 @@ body:has(.g-header.is-floating.is-shown) .h-guide{top:var(--h-header,64px)}
 @media(max-width:700px) and (max-height:600px){.g-hero-text{padding-top:10px}.g-hero-text>p.h-welcome{margin-top:10px}.g-hero-text .h-offers{margin-top:8px}}
 
 /* ---------- Phones: the first screen fills the screen, as on computers (9 December 2026) ---------- */
-/* The green first screen reaches the bottom of the phone's screen (under the header, whose height src/home.js puts in
-   --hero-top; 95 px without it). Her photo, the title, her words and the icons stay together, a little above the
-   middle of it; her photo and the sprig follow the words (all three share the grid's middle row). On taller phones her
-   photo is a little taller, her words have a little more room and the icons are larger. Short phones (600 px tall or
-   less) keep their compact sizes. Computers and tablets are unchanged. */
+/* The green first screen reaches the bottom of the phone's screen, under the header (src/home.js puts the header's
+   height in --hero-top; 95 px without it), and its parts are laid out over the whole of it instead of gathered in the
+   middle: at the top the title beside her photo (the title centred on the photo's height, the sprig on its corner),
+   then her words with "Lire tout le mot de Rayda", and the four icons at the bottom. The room left over is shared
+   evenly between the parts, and on taller phones her photo, her words and the icons are larger, so no band of the
+   screen stays empty. The parts fit the height the browser shows with its bars out (svh); the green goes on under
+   the bars (lvh, and at least 88 px for Safari's floating bar, whose height the page cannot read), so the bars never
+   cover the icons or show the next section behind them. Short phones (600 px tall or less) keep their compact first
+   screen, which already fills them. Computers and tablets are unchanged. */
 @media(max-width:700px){
   .g-hero{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto 1.25fr;min-height:calc(100vh - var(--hero-top,95px))}
   .g-hero>:is(.g-hero-text,.g-hero-photo,.h-sprig){grid-area:2/1}
 }
 @supports(height:1lvh){@media(max-width:700px){.g-hero{min-height:calc(100lvh - var(--hero-top,95px))}}}
-@supports(height:1svh){@media(max-width:700px) and (min-height:601px){
-  .g-hero{--photo-h:clamp(calc(var(--photo-w) * 1.24),27svh,calc(var(--photo-w) * 1.42))}
-  .g-hero-text>p.h-welcome{margin-top:clamp(14px,2.4svh,24px)}
-}}
-@media(max-width:700px) and (min-height:700px){.h-offer-icon{width:50px;height:50px}.h-offer-icon svg{width:29px;height:29px}}
+@media(max-width:700px) and (min-height:601px){
+  .g-hero{--screen:100vh;--grow:calc(var(--screen) - 650px);--hero-pad:clamp(18px,calc(var(--screen) * .03),30px);--hero-pad-end:clamp(26px,calc(var(--screen) * .04),42px);--photo-h:clamp(calc(var(--photo-w) * 1.24),calc(var(--photo-w) * 1.24 + var(--grow) * .45),calc(var(--photo-w) * 1.75));grid-template-rows:minmax(0,1fr)}
+  .g-hero>:is(.g-hero-text,.g-hero-photo,.h-sprig){grid-area:1/1}
+  .g-hero-text{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(16px,1fr) auto auto minmax(16px,1fr) auto;padding-top:var(--hero-pad);padding-bottom:var(--hero-pad-end)}
+  .g-hero-text::before{content:none}
+  .g-hero h1{grid-row:1;display:flex;flex-direction:column;justify-content:center;min-height:var(--photo-h);padding-inline-end:calc(var(--photo-w) - 8px)}
+  .g-hero-text>p.h-welcome{grid-row:3;margin-top:0}
+  .g-hero-text>.h-more{grid-row:4;justify-self:start}
+  .g-hero-text>.h-offers,.g-hero-text .h-more+.g-actions+.h-offers{grid-row:6;margin-top:0}
+  .g-hero-photo{top:var(--hero-pad)}
+  .h-sprig{top:calc(var(--hero-pad) - var(--sprig-w) * .07)}
+  .g-hero-text .g-botanical{top:calc(var(--hero-pad) + var(--photo-h) + 10px)}
+  .h-welcome-greeting{margin-bottom:clamp(8px,calc(var(--screen) * .013),14px);font-size:clamp(17.5px,calc(17.5px + var(--grow) * .02),20.5px)}
+  .h-welcome-closing{margin-top:clamp(8px,calc(var(--screen) * .013),14px);font-size:clamp(15.5px,calc(15.5px + var(--grow) * .015),17.5px)}
+  [dir="rtl"] .g-hero-text>p.h-welcome{font-size:clamp(16.5px,calc(16.5px + var(--grow) * .02),19px)}
+  [dir="rtl"] .h-welcome-closing{font-size:clamp(17.5px,calc(17.5px + var(--grow) * .02),20.5px)}
+}
+/* The title grows a little with the screen where its column has room (the Arabic words are short, so a step more). */
+@media(min-width:341px) and (max-width:700px) and (min-height:601px){
+  .g-hero h1{font-size:clamp(27px,calc(8.2vw + var(--grow) * .012),36px)}
+  [dir="rtl"] .g-hero h1{font-size:clamp(30px,calc(9vw + var(--grow) * .03),46px)}
+}
+@supports(height:1svh){@media(max-width:700px) and (min-height:601px){.g-hero{--screen:100svh;--skirt:max(calc(100lvh - 100svh),88px);min-height:calc(100svh - var(--hero-top,95px) + var(--skirt));padding-bottom:var(--skirt)}}}
+@media(max-width:700px) and (min-height:700px){.h-offer-icon{width:52px;height:52px}.h-offer-icon svg{width:30px;height:30px}.h-offer-name{font-size:12px}[dir="rtl"] .h-offer-name{font-size:14px}}
+@media(max-width:700px) and (min-height:800px){.h-offer-icon{width:58px;height:58px}.h-offer-icon svg{width:33px;height:33px}.h-offer-name{font-size:12.5px}[dir="rtl"] .h-offer-name{font-size:14.5px}}
