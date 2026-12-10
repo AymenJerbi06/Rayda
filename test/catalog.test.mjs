@@ -1051,8 +1051,9 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
   assert.ok(first.includes(".g-hero-photo{position:absolute;top:14px;right:20px;width:var(--photo-w);height:var(--photo-h);"));
   assert.ok(first.includes('[dir="rtl"] .g-hero-text::before{float:left}'));
   assert.doesNotMatch(first.replace(/\/\*[\s\S]*?\*\//g, ''), /font-family|font\s*:/, 'sizes only, the same typefaces');
-  // A calmer first screen (9 December 2026): her welcome set in its three parts by src/home.js (every word kept; the
-  // middle one tap away on phones), the hero's two buttons not shown, and the bar of chapters only once it has gone.
+  // A calmer first screen (9 December 2026): her welcome set in its three parts (every word kept; the middle one tap
+  // away), the hero's two buttons not shown, and the bar of chapters only once it has gone. The three parts were set by
+  // src/home.js; since that night a small script right after the first screen does it (src/home-chapters.mjs).
   const calm = home.slice(home.indexOf('/* ---------- A calmer first screen (9 December 2026)'));
   assert.ok(calm.length > 500, 'the calmer first-screen block is there');
   assert.ok(calm.includes('.g-hero-text .g-actions{display:none}'));
@@ -1063,7 +1064,8 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
   assert.ok(calm.includes('.h-guide.is-ready.is-stuck{transform:none;visibility:visible;'));
   assert.doesNotMatch(calm.replace(/\/\*[\s\S]*?\*\//g, ''), /font-family|font\s*:/, 'sizes only, the same typefaces');
   const homeJs = await readFile(path.join(root, 'src/home.js'), 'utf8');
-  assert.ok(homeJs.includes("more.textContent = rtl ? 'اقرأوا كلمة رايدا كاملة' : 'Lire tout le mot de Rayda';"));
+  const { heroWelcomeScript } = await import('../src/home-chapters.mjs');
+  assert.ok(heroWelcomeScript.includes("more.textContent = rtl ? 'اقرأوا كلمة رايدا كاملة' : 'Lire tout le mot de Rayda';"));
   assert.ok(homeJs.includes("guide.classList.add('is-ready');"));
   // What the site offers, under her words: four links, each drawn as a leaf in the site's leaf style (9 December 2026),
   // in both languages; and the sprig on her photo's frame. Filled drawings, the parts that move marked lv-leaf/lv-body.
@@ -1118,4 +1120,53 @@ test("phones: the green first screen fills the screen under the header, its part
   assert.doesNotMatch(rules, /font-family|font\s*:/);
   const homeJs = await readFile(path.join(root, 'src/home.js'), 'utf8');
   assert.ok(homeJs.includes("heroSection.style.setProperty('--hero-top', Math.max(0, Math.round(y)) + 'px');"), 'src/home.js tells home.css where the first screen starts');
+});
+
+test("the first screen, checked against the design skills: there from the first frame, its welcome shaped before it shows, hover only with a mouse, a 44 px link, the sprig resting out of sight (9 December 2026, night)", async () => {
+  const home = await readFile(path.join(root, 'home.css'), 'utf8');
+  const start = home.indexOf('/* ---------- The first screen, checked against the design skills (9 December 2026, night)');
+  assert.ok(start > 0, 'the block is in home.css');
+  const end = home.indexOf('/* ---------- ', start + 10);
+  const block = home.slice(start, end === -1 ? undefined : end);
+  // There from the first frame: no hiding and fading back in on the first screen (the leaf curtain is its opening).
+  assert.ok(block.includes('.g-motion .g-hero [data-reveal]{opacity:1}'));
+  assert.ok(block.includes('.g-motion .g-hero [data-reveal].is-revealed,.g-hero [data-reveal].is-revealed{animation:none}'));
+  // Her welcome takes its three parts while the page is read, right after the first screen, in both languages.
+  const { heroWelcomeScript } = await import('../src/home-chapters.mjs');
+  assert.ok(heroWelcomeScript.startsWith('<script>(function setWelcome() {') && heroWelcomeScript.endsWith('})();</script>'));
+  assert.equal(heroWelcomeScript.indexOf('</script>'), heroWelcomeScript.length - '</script>'.length, 'one script, closed once');
+  for (const [file, lang] of [['src/guidance-pages.mjs', 'fr'], ['src/guidance-pages-ar.mjs', 'ar']]) {
+    const page = await readFile(path.join(root, file), 'utf8');
+    assert.ok(page.includes("${heroSprig}</section>${heroWelcomeScript}\n  ${homeGuide('" + lang + "')}"), file);
+  }
+  // "Lire tout le mot de Rayda": a 44 px target, only as wide as its words; opened, the rest eases in; the keyboard's
+  // focus drawn in light green; no last word alone on a line; "Bientôt" readable; the sprig rests out of sight.
+  for (const rule of ['.h-more{position:relative;align-self:flex-start;padding-inline-end:3px}', '.h-more::before{content:"";position:absolute;inset:-2px 0}', '@keyframes h-unfold{from{opacity:0;transform:translateY(4px)}}', 'html:not([dir="rtl"]) .h-welcome.is-open .h-welcome-middle{animation:h-unfold 280ms var(--ease-out,ease-out)}', '.h-welcome:focus-visible{outline:2px solid var(--sage);outline-offset:8px;border-radius:6px}', '.h-welcome>span{text-wrap:pretty}', '.h-offer-soon{font-size:10px;letter-spacing:.01em;text-transform:none}', '.g-hero.is-resting .h-sprig .lv-leaf{animation-play-state:paused}']) assert.ok(block.includes(rule), rule);
+  assert.ok(block.includes('@media(max-width:374px){html:not([dir="rtl"]) .h-offer-soon{inset-inline-start:auto;inset-inline-end:-2px}}'), '"Bientôt" clears "Avis" on narrow phones');
+  const media = [...block.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/@media([^{]*)\{/g)].map((m) => m[1]);
+  assert.deepEqual(media, ['(max-width:374px)'], 'otherwise the same on every screen');
+  assert.doesNotMatch(block.replace(/\/\*[\s\S]*?\*\//g, ''), /font-family|font\s*:/, 'no new typeface');
+  // Hover only with a mouse: outside @media(hover:hover) and (pointer:fine), no hover rule is left on the first screen
+  // (the reduced-motion resets, which turn hover effects off, set aside).
+  const outside = (css, opening) => {
+    let out = '', i = 0;
+    for (;;) {
+      const at = css.indexOf(opening, i);
+      if (at === -1) return out + css.slice(i);
+      out += css.slice(i, at);
+      let depth = 0, j = css.indexOf('{', at);
+      for (; j < css.length; j++) { if (css[j] === '{') depth++; else if (css[j] === '}' && --depth === 0) break; }
+      i = j + 1;
+    }
+  };
+  const ungated = outside(outside(home.replace(/\/\*[\s\S]*?\*\//g, ''), '@media(hover:hover) and (pointer:fine){'), '@media(prefers-reduced-motion:reduce){').replace(/:not\(:hover\)/g, '');
+  assert.doesNotMatch(ungated, /\.(h-offer|h-offer-coaching|h-more|g-hero-photo)(:is\(:hover|:hover)/, 'hover needs a mouse');
+  assert.ok(home.includes('@media(hover:hover) and (pointer:fine){\n  .h-offer:hover .h-offer-icon{background:var(--sage);border-color:var(--sage);color:var(--forest);transform:translateY(-2px)}'));
+  assert.ok(home.includes('.h-offer:focus-visible .h-offer-icon{background:var(--sage);border-color:var(--sage);color:var(--forest);transform:translateY(-2px)}'), 'the keyboard keeps it');
+  assert.ok(home.includes('.h-offer:active .h-offer-icon{transform:scale(.95);transition-duration:120ms;transition-timing-function:var(--ease-out,ease-out)}'), 'a gentler press');
+  assert.ok(home.includes('.h-more:active{color:var(--sage);text-decoration-color:currentColor}'), 'a press a finger can see');
+  const homeJs = await readFile(path.join(root, 'src/home.js'), 'utf8');
+  assert.ok(homeJs.includes("heroSection.classList.toggle('is-resting', !heroInView || document.hidden);") && homeJs.includes("document.addEventListener('visibilitychange', rest);"));
+  assert.ok(!homeJs.includes("more.textContent ="), 'the welcome is no longer set by src/home.js');
+  assert.ok(homeJs.includes('var hero = heroSection || guide.previousElementSibling;'), 'the bar of chapters watches the first screen itself, not the script beside it');
 });

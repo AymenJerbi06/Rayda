@@ -192,9 +192,14 @@ body:has(.g-header.is-floating.is-shown) .h-guide{top:var(--h-header,64px)}
 [dir="rtl"] .h-offer-name{font-size:13.5px;letter-spacing:0}
 .h-offer-soon{position:absolute;top:-4px;inset-inline-start:calc(50% + 10px);padding:1px 6px;border-radius:999px;background:var(--sage);color:var(--forest);font-size:8.5px;font-weight:700;letter-spacing:.05em;line-height:1.5;text-transform:uppercase;white-space:nowrap}
 [dir="rtl"] .h-offer-soon{font-size:10.5px;letter-spacing:0}
-.h-offer:hover .h-offer-icon,.h-offer:focus-visible .h-offer-icon{background:var(--sage);border-color:var(--sage);color:var(--forest);transform:translateY(-2px)}
-.h-offer:hover .h-offer-name,.h-offer:focus-visible .h-offer-name{color:var(--sage)}
-.h-offer:active .h-offer-icon{transform:scale(.92);transition-duration:60ms}
+.h-offer:focus-visible .h-offer-icon{background:var(--sage);border-color:var(--sage);color:var(--forest);transform:translateY(-2px)}
+.h-offer:focus-visible .h-offer-name{color:var(--sage)}
+/* Hover only where there is a mouse: a finger's tap would leave it on (9 December 2026, the design skills' checks). */
+@media(hover:hover) and (pointer:fine){
+  .h-offer:hover .h-offer-icon{background:var(--sage);border-color:var(--sage);color:var(--forest);transform:translateY(-2px)}
+  .h-offer:hover .h-offer-name{color:var(--sage)}
+}
+.h-offer:active .h-offer-icon{transform:scale(.95);transition-duration:120ms;transition-timing-function:var(--ease-out,ease-out)}
 .h-offer:focus-visible{outline:2px solid var(--sage);outline-offset:3px}
 
 @media(min-width:1025px){
@@ -263,7 +268,8 @@ body:has(.g-header.is-floating.is-shown) .h-guide{top:var(--h-header,64px)}
 .h-welcome-closing{margin-top:12px;color:var(--sage);font-weight:500}
 .h-more{display:none;align-items:center;gap:7px;min-height:40px;margin-top:2px;padding:6px 0;border:0;background:none;color:var(--paper);font-size:12.5px;font-weight:600;letter-spacing:.03em;cursor:pointer;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;text-decoration-color:color-mix(in srgb,var(--paper) 40%,transparent)}
 .h-more::after{content:"";width:6px;height:6px;margin-top:-4px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg)}
-.h-more:hover{color:var(--sage);text-decoration-color:currentColor}
+@media(hover:hover) and (pointer:fine){.h-more:hover{color:var(--sage);text-decoration-color:currentColor}}
+.h-more:active{color:var(--sage);text-decoration-color:currentColor}
 .h-more:focus-visible{outline:2px solid var(--sage);outline-offset:4px;border-radius:4px}
 [dir="rtl"] .h-more{font-size:14.5px;letter-spacing:0}
 .g-hero-text .h-more+.g-actions+.h-offers{margin-top:16px}
@@ -349,11 +355,18 @@ body:has(.g-header.is-floating.is-shown) .h-guide{top:var(--h-header,64px)}
 @media(min-width:1025px) and (min-height:760px){.h-offer-icon svg{width:31px;height:31px}}
 @media(max-width:700px){.h-offer-icon svg{width:26px;height:26px}}
 .h-offer-icon :is(.lv-leaf,.lv-body){transform-box:view-box;transform-origin:var(--o);transition:transform .55s cubic-bezier(.3,1.7,.5,1)}
-.h-offer:is(:hover,:focus-visible) .lv-leaf{transform:rotate(-10deg)}
-.h-offer:is(:hover,:focus-visible) .lv-leaf-b{transform:rotate(12deg)}
-.h-offer-coaching:is(:hover,:focus-visible) .lv-leaf{transform:rotate(8deg)}
-.h-offer-coaching:is(:hover,:focus-visible) .lv-leaf-b{transform:rotate(-8deg)}
-.h-offer:is(:hover,:focus-visible) .lv-body{transform:rotate(-8deg)}
+.h-offer:focus-visible .lv-leaf{transform:rotate(-10deg)}
+.h-offer:focus-visible .lv-leaf-b{transform:rotate(12deg)}
+.h-offer-coaching:focus-visible .lv-leaf{transform:rotate(8deg)}
+.h-offer-coaching:focus-visible .lv-leaf-b{transform:rotate(-8deg)}
+.h-offer:focus-visible .lv-body{transform:rotate(-8deg)}
+@media(hover:hover) and (pointer:fine){
+  .h-offer:hover .lv-leaf{transform:rotate(-10deg)}
+  .h-offer:hover .lv-leaf-b{transform:rotate(12deg)}
+  .h-offer-coaching:hover .lv-leaf{transform:rotate(8deg)}
+  .h-offer-coaching:hover .lv-leaf-b{transform:rotate(-8deg)}
+  .h-offer:hover .lv-body{transform:rotate(-8deg)}
+}
 
 /* The sprig on her photo: its stem follows the frame's rounded corner (270 px wide on computers, 230 and 210 on
    smaller ones, half the photo's width on phones), from the side of her photo up to its top. */
@@ -377,7 +390,7 @@ body:has(.g-header.is-floating.is-shown) .h-guide{top:var(--h-header,64px)}
 .h-sprig.is-rustling .lv-leaf{animation:lv-breeze 5.2s ease-in-out calc(var(--i) * -.9s) infinite alternate,lv-rustle 1.5s cubic-bezier(.3,.6,.3,1) calc(var(--i) * 80ms) both}
 .h-offers.is-rustling .h-offer:not(:hover) :is(.lv-leaf,.lv-body){animation:lv-rustle 1.2s cubic-bezier(.3,.6,.3,1) calc(var(--i) * 120ms) both}
 .h-offers{--gust:.45}
-.g-hero-photo:hover+.h-sprig .lv-leaf{animation:lv-breeze 1.3s ease-in-out calc(var(--i) * -.3s) infinite alternate}
+@media(hover:hover) and (pointer:fine){.g-hero-photo:hover+.h-sprig .lv-leaf{animation:lv-breeze 1.3s ease-in-out calc(var(--i) * -.3s) infinite alternate}}
 
 @media(prefers-reduced-motion:reduce){
   .h-sprig .lv-leaf,.h-sprig.is-rustling .lv-leaf,.g-hero-photo:hover+.h-sprig .lv-leaf,.h-offers.is-rustling .h-offer :is(.lv-leaf,.lv-body){animation:none}
@@ -429,3 +442,29 @@ body:has(.g-header.is-floating.is-shown) .h-guide{top:var(--h-header,64px)}
 @supports(height:1svh){@media(max-width:700px) and (min-height:601px){.g-hero{--screen:100svh;--skirt:max(calc(100lvh - 100svh),88px);min-height:calc(100svh - var(--hero-top,95px) + var(--skirt));padding-bottom:var(--skirt)}}}
 @media(max-width:700px) and (min-height:700px){.h-offer-icon{width:52px;height:52px}.h-offer-icon svg{width:30px;height:30px}.h-offer-name{font-size:12px}[dir="rtl"] .h-offer-name{font-size:14px}}
 @media(max-width:700px) and (min-height:800px){.h-offer-icon{width:58px;height:58px}.h-offer-icon svg{width:33px;height:33px}.h-offer-name{font-size:12.5px}[dir="rtl"] .h-offer-name{font-size:14.5px}}
+
+/* ---------- The first screen, checked against the design skills (9 December 2026, night) ---------- */
+/* The same look and the same words; what changes is how it behaves (the Impeccable, Emil Kowalski and "No AI design
+   slop" checks). Hover effects now need a mouse (the rules above): a finger's tap used to leave them on.
+   - It is there from the first frame. It used to show, vanish a moment later when the scripts arrived, then fade back
+     in over about two seconds. On a first visit, or arriving from another page, the leaf curtain is the opening;
+     otherwise the visitor has already seen it, as the living leaf already assumes (src/leaf.js).
+   - "Lire tout le mot de Rayda" answers a tap 44 px tall, and on computers only its words do (it took the whole column);
+     its focus ring clears the arrow.
+   - Opened, the rest of her words ease in; reached with the keyboard, they get the light-green focus ring.
+   - Her welcome avoids a last word alone on its line.
+   - "Bientôt" a step larger (8.5 px was too small to read), in small letters; on phones under 375 px wide it sits
+     over its own icon (it used to run into the next one, "Avis").
+   - The sprig's breeze rests while the first screen is out of sight or the tab is hidden, as the living leaf does
+     (src/home.js adds .is-resting). */
+.g-motion .g-hero [data-reveal]{opacity:1}
+.g-motion .g-hero [data-reveal].is-revealed,.g-hero [data-reveal].is-revealed{animation:none}
+.h-more{position:relative;align-self:flex-start;padding-inline-end:3px}
+.h-more::before{content:"";position:absolute;inset:-2px 0}
+@keyframes h-unfold{from{opacity:0;transform:translateY(4px)}}
+html:not([dir="rtl"]) .h-welcome.is-open .h-welcome-middle{animation:h-unfold 280ms var(--ease-out,ease-out)}
+.h-welcome:focus-visible{outline:2px solid var(--sage);outline-offset:8px;border-radius:6px}
+.h-welcome>span{text-wrap:pretty}
+.h-offer-soon{font-size:10px;letter-spacing:.01em;text-transform:none}
+@media(max-width:374px){html:not([dir="rtl"]) .h-offer-soon{inset-inline-start:auto;inset-inline-end:-2px}}
+.g-hero.is-resting .h-sprig .lv-leaf{animation-play-state:paused}

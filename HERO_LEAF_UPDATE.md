@@ -1,4 +1,4 @@
-# The first screen: the site opens with the leaf, Rayda's words and photo together, what the site offers, a living leaf, a calmer first view, the first screen as one plant, and on phones a first screen that fills the screen — 8 and 9 December 2026
+# The first screen: the site opens with the leaf, Rayda's words and photo together, what the site offers, a living leaf, a calmer first view, the first screen as one plant, on phones a first screen that fills the screen, and the first screen checked against the design skills — 8 and 9 December 2026
 
 The user's request, in short:
 
@@ -10,8 +10,9 @@ The user's request, in short:
 6. Then (9 December, later): make the first section beautiful, so a visitor sees at once what Rayda does. A first answer (a line about her, three picture doors, her welcome moved below) was not what the user meant and was set aside. What they meant: keep the site simple and clean, no generated photos, and use Higgsfield to make interactive things and variations of the leaf, always in the same style, so the leaf, her photo, the words and the icons are connected, keeping the interactivity and the moving leaf. And restyle the header to match.
 7. Then (9 December, night): on phones, the green first section should take the whole screen, as it does on computers.
 8. Then: on phones its parts looked gathered in one place, with empty space at the top and the bottom. They should be laid out over the whole screen.
+9. Then (9 December, night): apply what was learned from the new design skills (Impeccable, Emil Kowalski's skills and "No AI design slop") to the first section. Don't push.
 
-Sections 1 to 2c went live on 9 December (commit `43fca69`). Section 2d is the phone change that followed.
+Sections 1 to 2c went live on 9 December (commit `43fca69`). Section 2d is the phone change that followed, and 2e the design-skills pass; neither is pushed yet.
 
 ## 1. The site opens with the leaf
 
@@ -104,6 +105,22 @@ Two steps the same night. First the welcome was cut to one sentence and the hero
 - Computers, tablets and phones held sideways are unchanged.
 - **Files:** `home.css` (block "Phones: the first screen fills the screen, as on computers (9 December 2026)", at the end) and `src/home.js` (`placeHero`, which tells home.css where the first screen starts, under the header).
 
+## 2e. The first screen, checked against the design skills (9 December, night)
+
+The same look, the same words, the same typefaces and colours. Each change answers one of the skills' checks.
+
+- **It is there from the first frame.** Before, the first screen showed for an instant, vanished when the scripts arrived, and came back over about two seconds: the title, then the rest 0.6 s later, while "Lire tout le mot de Rayda" floated alone. Coming from another page, the curtain lifted onto a nearly empty screen. Now it is complete as soon as it shows and stays still; the leaf curtain remains the opening on a first visit and between pages. (Impeccable: one authored moment, content visible from the start. Emil: never make people wait for an entrance.)
+- **Her welcome takes its three parts before anything shows.** A small script right after the first screen in the page sets the greeting, the middle and the closing (`heroWelcomeScript`, `src/home-chapters.mjs`; it used to be `src/home.js`, which runs a moment after the page shows). On a slow phone the welcome no longer changes shape on screen. Every word is kept, and without scripts the paragraph shows as it is. (Emil: fix layout shift at its cause.)
+- **Hover effects need a mouse.** The icons lighting up and their leaves turning, the link turning light green, the sprig swaying faster over her photo: on phones a tap used to leave them on until the next tap elsewhere. The keyboard still gets them, and a tap shows a press instead: the icon dips a little (to 95 %, it was 92 %), "Lire tout" turns light green. (Emil: hover only with a mouse, press feedback on touch.)
+- **"Lire tout le mot de Rayda":** it answers a tap 44 px tall (the size a finger needs) without moving anything, and on computers only its words are clickable: before, the whole width of the column was, which its keyboard focus ring showed. The ring now clears its arrow.
+- **Opening her words:** the rest of her words ease in (0.28 s) instead of appearing at once; reached with the keyboard, they get the site's light-green focus ring instead of the browser's dark one.
+- **No last word alone on a line** in her welcome ("Renouvelez votre / énergie." becomes "Renouvelez / votre énergie.", "… et élever vos vibrations au / quotidien." becomes "… vibrations / au quotidien."). (Impeccable: careful line breaks.)
+- **"Bientôt"** a size larger (10 px, it was 8.5 px, too small to read), in small letters. On phones under 375 px wide (many Android phones are 360 px) it ran into the "Avis" icon; there it now sits on its own icon. Arabic unchanged.
+- **The sprig rests** while the first screen is out of sight or the tab is hidden, as the living leaf already did. (Impeccable: no loop running where nobody sees it.)
+- **The bar of chapters** watches the first screen itself (the small script now sits between them in the page); it still slides in only once the first screen has scrolled away.
+- **Already in place, checked:** text selected in light green, no grey flash on tap, no double-tap delay, contrast between 7.3 and 12.2 to 1 for every text of the first screen.
+- **Files:** `home.css` (the hover rules of the first screen, and the block "The first screen, checked against the design skills" at the end), `src/home-chapters.mjs` (`setWelcome`, `heroWelcomeScript`), `src/guidance-pages.mjs` and `src/guidance-pages-ar.mjs` (`${heroWelcomeScript}` right after the first screen), `src/home.js` (the welcome moved out, the sprig's rest, the bar watching the first screen), test 45.
+
 ## 3. The leaf, alive
 
 - **It grows:** as the opening curtain (or the curtain between pages) lifts, the stem draws itself and the leaves open one by one.
@@ -120,7 +137,7 @@ Two steps the same night. First the welcome was cut to one sentence and the hero
 
 ## Checks
 
-- 44 tests. Test 44 (2d) checks the phone rules: the first screen at least as tall as the screen under the header; on phones taller than 600 px the title beside her photo at the top, her words in the middle, the icons at the bottom, the room shared evenly, the parts fitting the height shown with the browser's bars out; phones only, sizes only. The 8 December test now also checks the four leaf icons (filled, with their moving parts, the same links in both languages, "Bientôt"), the sprig, the wind (the living leaf announces its gusts, `src/home.js` listens), the first-screen rules and the header's leaf, with only the site's typefaces. The hero test still checks every original element of the hero, her photo included; it allows exactly the row of icons and the sprig after her photo. Lint, syntax and preview checks pass (52 pages, 143 images).
+- 45 tests. Test 45 (2e) checks that the first screen is not hidden and faded in, that her welcome is shaped by the script right after the first screen in both languages, that no hover rule of the first screen works without a mouse (a test that fails if one is added), the gentler press, the 44 px link, the focus ring, the line breaks, "Bientôt", the sprig's rest and the bar watching the first screen. Test 44 (2d) checks the phone rules: the first screen at least as tall as the screen under the header; on phones taller than 600 px the title beside her photo at the top, her words in the middle, the icons at the bottom, the room shared evenly, the parts fitting the height shown with the browser's bars out; phones only, sizes only. The 8 December test now also checks the four leaf icons (filled, with their moving parts, the same links in both languages, "Bientôt"), the sprig, the wind (the living leaf announces its gusts, `src/home.js` listens), the first-screen rules and the header's leaf, with only the site's typefaces. The hero test still checks every original element of the hero, her photo included; it allows exactly the row of icons and the sprig after her photo. Lint, syntax and preview checks pass (52 pages, 143 images).
 - In a browser, with the site's real fonts:
   - 13 checks of the leaves: the welcome's link on computers and phones, the four leaf icons, the sprig, the round header controls and the leaf under the current page, French and Arabic; reduced motion keeps everything still; no script errors.
   - The wind: a gust of the living leaf makes the sprig rustle 0.26 s later and the icons 0.52 s later; hovering an icon sends a gust.
@@ -129,6 +146,7 @@ Two steps the same night. First the welcome was cut to one sentence and the hero
   - What is in view: the title, her words, the icons and her photo at 11 sizes from 360 × 640 to 1920 × 1080, French and Arabic, and on an iPhone SE (375 × 548).
   - All 98 pages, French and Arabic, at 320, 360, 390 and 1440 px: no sideways scroll, the header on one line.
   - Phones (2d): at 15 sizes from 320 × 568 to 430 × 932, French and Arabic, the green reaches the bottom of the screen, the parts run from just under the header to just above the bottom with even gaps between them, and the title keeps its lines. From 605 to 640 px tall the icons' names stay in view. "Lire tout" opens the rest. Short phones keep their sizes. Where the first screen starts is read the same from the first frame, on a first visit and coming from another page, on four phones. Computers, tablets and phones held sideways look pixel for pixel as on the live site.
+  - The design-skills pass (2e), French and Arabic, phone and computer: frame by frame, the first screen is complete from the first frame and stays (before: shown, gone, then back over about two seconds), also coming from another page through the curtain. On a slow phone (Slow 4G, processor four times slower) her welcome takes its shape before the first frame and nothing moves after it. Every word of her welcome is kept. "Lire tout" opens the rest and steps aside; with the keyboard the light-green ring. The sprig's breeze pauses off screen. "Bientôt" clears the next icon at 13 widths from 300 to 1920 px. The bar of chapters is hidden at the top, slides in past the first screen and hides again going back up. Still images at 12 sizes: Arabic pixel for pixel as before; in French only "Bientôt" and the welcome's line breaks changed.
 - Recordings: `rayda-leaves-desktop.mp4` and `rayda-leaves-phone.mp4`.
 
 ## Undo
@@ -137,6 +155,7 @@ Two steps the same night. First the welcome was cut to one sentence and the hero
 - Only the opening: in `src/leaf-art.mjs`, put back the earlier `leafArriveScript` from the backup, and rebuild.
 - Only the first-screen layout and sizes: delete the block "The first screen: Rayda's words and her photo together" at the end of `home.css`.
 - Only the icons: remove `${heroOffers('fr')}` and `${heroOffers('ar')}` from the two templates (and the line about them in the hero test).
-- Only the calmer first view (9 December): delete the block "A calmer first screen (9 December 2026)" (and the "Laptops with a short screen" rules) in `home.css`, and in `src/home.js` the part "Rayda's welcome, in three parts" and the line `guide.classList.add('is-ready');`. The files as they were before it are in `backups/before-calmer-2026-12-09/`.
+- Only the calmer first view (9 December): delete the block "A calmer first screen (9 December 2026)" (and the "Laptops with a short screen" rules) in `home.css`, the welcome's three parts (since 2e, `${heroWelcomeScript}` in the two templates and `setWelcome` in `src/home-chapters.mjs`; before, the part "Rayda's welcome, in three parts" of `src/home.js`), and in `src/home.js` the line `guide.classList.add('is-ready');`. The files as they were before it are in `backups/before-calmer-2026-12-09/`.
 - Only the phones' full screen (2d): delete the block "Phones: the first screen fills the screen, as on computers (9 December 2026)" at the end of `home.css`, `placeHero` and its three lines in `src/home.js`, and test 44.
+- Only the design-skills pass (2e): copy back the seven files in `backups/before-skills-polish-2026-12-09/` (`home.css`, `src/home.js`, `src/home-chapters.mjs`, the two templates, `test/catalog.test.mjs` and this note) and rebuild.
 - Only the leaves (2c): delete the block "The first screen's leaves (9 December 2026)" and the two rules after it in `home.css`, the header block at the end of `header.css`, `${heroSprig}` in the two home templates, the wind in `src/home.js` and the `lf:gust` line in `src/leaf.js`, and put back `offerDrawings` and `heroOffers` from `backups/before-recompose-2026-12-09/src/home-chapters.mjs`.

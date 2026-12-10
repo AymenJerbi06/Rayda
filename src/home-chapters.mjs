@@ -120,6 +120,64 @@ export function heroOffers(lang) {
 // the living leaf's wind (src/home.js).
 export const heroSprig = `<div class="h-sprig" aria-hidden="true"><svg viewBox="-34 24 977 977" fill="currentColor">${leafArt.sprig}</svg></div>`;
 
+// Rayda's welcome in its three natural parts, every word kept (9 December 2026): the greeting (French: her first line),
+// the middle, and her closing lines (French: the last two; Arabic: from "خُذ بالأسباب"). home.css sets them apart, and the
+// middle waits behind "Lire tout le mot de Rayda". This small script sits right after the first screen in the page, so
+// the welcome takes its shape while the page is read, before anything shows: the first screen never changes shape
+// once it is on screen (src/home.js used to do this a moment after it showed). Without scripts the paragraph shows as
+// it is.
+function setWelcome() {
+  var welcome = document.querySelector('.g-hero-text > p');
+  if (!welcome || welcome.querySelector('span')) return;
+  var rtl = document.documentElement.dir === 'rtl';
+  var lines = [], line = '';
+  Array.prototype.forEach.call(welcome.childNodes, function (node) {
+    if (node.nodeName === 'BR') { lines.push(line); line = ''; } else line += node.textContent;
+  });
+  lines.push(line);
+  var greeting = '', middle = '', closing = [];
+  if (lines.length >= 3) {
+    greeting = lines[0];
+    middle = lines[1];
+    closing = lines.slice(2);
+  } else {
+    var text = lines.join(' '), cut = text.indexOf('خُذ');
+    if (cut > 0) { middle = text.slice(0, cut).trim(); closing = [text.slice(cut).trim()]; }
+  }
+  if (!middle || !closing.length) return;
+  var part = function (className, content) {
+    var span = document.createElement('span');
+    span.className = className;
+    content.forEach(function (bit, i) {
+      if (i) span.appendChild(document.createElement('br'));
+      span.appendChild(document.createTextNode(bit));
+    });
+    return span;
+  };
+  welcome.textContent = '';
+  if (greeting) welcome.appendChild(part('h-welcome-greeting', [greeting]));
+  var rest = part('h-welcome-middle', [middle]);
+  rest.id = 'h-welcome-middle';
+  welcome.appendChild(rest);
+  welcome.appendChild(part('h-welcome-closing', closing));
+  welcome.classList.add('h-welcome');
+  var more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'h-more';
+  more.setAttribute('aria-expanded', 'false');
+  more.setAttribute('aria-controls', rest.id);
+  more.textContent = rtl ? 'اقرأوا كلمة رايدا كاملة' : 'Lire tout le mot de Rayda';
+  welcome.insertAdjacentElement('afterend', more);
+  more.addEventListener('click', function () {
+    welcome.classList.add('is-open');
+    more.setAttribute('aria-expanded', 'true');
+    more.hidden = true;
+    welcome.setAttribute('tabindex', '-1');
+    welcome.focus({ preventScroll: true });
+  });
+}
+export const heroWelcomeScript = `<script>(${setWelcome})();</script>`;
+
 // The bar of chapters. It sits under the hero, then sticks to the top while the chapters scroll by.
 export function homeGuide(lang) {
   const h = H[lang];

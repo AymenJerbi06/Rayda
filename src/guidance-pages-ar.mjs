@@ -5,7 +5,7 @@
 import { leaf, icon } from './guidance-pages.mjs';
 import { shopGroups, groupCard, groupHref, groupImage, shopPanel, pathList } from './shop-pages.mjs';
 import { collectionPageAr, selectionDialogAr, pathItemsAr, pathLinksAr } from './shop-pages-ar.mjs';
-import { homeGuide, shopChapter, reviewsChapter, orderChapter, heroOffers, heroSprig } from './home-chapters.mjs';
+import { homeGuide, shopChapter, reviewsChapter, orderChapter, heroOffers, heroSprig, heroWelcomeScript } from './home-chapters.mjs';
 import { reviewsAr } from './reviews-ar.mjs';
 import { captureLink } from './review-captures.mjs';
 import { leafCurtain, leafArriveScript } from './leaf-art.mjs';
@@ -39,7 +39,7 @@ export function renderGuidancePageAr(page, config, catalog = { products: [], col
 
   const closing = `<section class="g-closing"><div class="g-closing-photo"><img src="${picture}" width="1080" height="1080" alt="رايدا، مؤسسة ${brand}" loading="lazy" /></div><div class="g-closing-copy" data-reveal><div class="g-botanical" aria-hidden="true">${leaf}</div><h2>وماذا لو بدأ كل شيء <br />بحوار؟</h2><p>لستم بحاجة لكل الأجوبة. <br />بضع كلمات كافية لاتخاذ الخطوة الأولى.</p><div class="g-actions"><a class="g-button" href="/ar/contact/">لنتحدث معًا ${arrow}</a><a class="g-text-link" href="/ar/a-propos/">تعرّفوا على رايدا</a></div></div></section>`;
 
-  const home = `<section class="g-hero"><div class="g-hero-text"><div class="g-botanical" aria-hidden="true">${leaf}</div><h1><span data-reveal>عودة <br />إلى الذات.</span><span class="g-hero-accent" data-reveal style="--delay:600ms">إيجاد <br />التوازن.</span></h1><p data-reveal style="--delay:600ms">هذا الفضاء هو رفيقك في رحلة التطور و التغيير و ذلك عبر منتجات متنوعة صممتُها لتلامس احتياجاتك الحقيقية وتفتح لك آفاقاً جديدة لرفع ذبذباتك و مساعدتك على ان تكون في نسخة أفضل… خُذ بالأسباب… جدّد طاقتك… ودع رحلة التحول الإيجابي تبدأ من هنا.</p><div class="g-actions" data-reveal style="--delay:600ms"><a class="g-text-link" href="/ar/contact/">اتخذوا الخطوة الأولى</a><a class="g-text-link g-link-sage" href="/ar/accompagnement/">اكتشفوا المقاربة</a></div>${heroOffers('ar')}</div><div class="g-hero-photo"><img src="${picture}" width="1080" height="1080" alt="رايدا، الشخصية وراء ${brand}" fetchpriority="high" /></div>${heroSprig}</section>
+  const home = `<section class="g-hero"><div class="g-hero-text"><div class="g-botanical" aria-hidden="true">${leaf}</div><h1><span data-reveal>عودة <br />إلى الذات.</span><span class="g-hero-accent" data-reveal style="--delay:600ms">إيجاد <br />التوازن.</span></h1><p data-reveal style="--delay:600ms">هذا الفضاء هو رفيقك في رحلة التطور و التغيير و ذلك عبر منتجات متنوعة صممتُها لتلامس احتياجاتك الحقيقية وتفتح لك آفاقاً جديدة لرفع ذبذباتك و مساعدتك على ان تكون في نسخة أفضل… خُذ بالأسباب… جدّد طاقتك… ودع رحلة التحول الإيجابي تبدأ من هنا.</p><div class="g-actions" data-reveal style="--delay:600ms"><a class="g-text-link" href="/ar/contact/">اتخذوا الخطوة الأولى</a><a class="g-text-link g-link-sage" href="/ar/accompagnement/">اكتشفوا المقاربة</a></div>${heroOffers('ar')}</div><div class="g-hero-photo"><img src="${picture}" width="1080" height="1080" alt="رايدا، الشخصية وراء ${brand}" fetchpriority="high" /></div>${heroSprig}</section>${heroWelcomeScript}
   ${homeGuide('ar')}
   ${shopChapter('ar', { groups: categoryGrid, paths: pathList(pathItemsAr(catalog)) })}
   ${offersSection('ar')}
