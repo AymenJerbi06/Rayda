@@ -28,6 +28,22 @@ Prepared on 10 December 2026, on the branch `base44-move`. Nothing here changes 
   built-in users are untouched: the owner is still listed as admin. To add fields to users later, add
   `base44/entities/User.jsonc` with only the extra fields.
 
+### Linked to GitHub (10 December, evening)
+
+- The repository is linked to the app: two-way sync on `main`. Pull before pushing, because Base44 writes to
+  `main` too.
+- Right after linking, Base44's bot pushed three commits to `main`:
+  - `@base44/sdk` and `@base44/vite-plugin` in `package.json` (and `package-lock.json`)
+  - `base44/.app.jsonc` in `.gitignore`
+  - React sign-in templates in `src/components/`, `src/lib/` and `src/pages/`. This site doesn't use them:
+    `build.mjs` doesn't copy them, and Vercel answers 404 for them.
+- Vercel built the last of these commits. The live site is unchanged, and every check passes: the site's 45, the
+  backend's 22 and the functions' 9.
+- **Careful with Base44's AI chat in the editor:** this site is static pages written by `build.mjs`, not Base44's
+  React template, and the chat may try to turn it into that template. Make site changes in this repository.
+- **Before pressing Publish:** check what Base44 builds from GitHub (the 50 MB limit and the page routing). Until
+  then, the Base44 address serves the test copy deployed by hand.
+
 ### Hosting: tested and working
 
 - **Size:** a plain `base44 site deploy` sends one archive and refuses sites over 50 MB unpacked. `dist/` is about
