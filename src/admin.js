@@ -69,10 +69,15 @@ async function guard() {
 
 /* ---------------------------------------------------------------- Dashboard ---------------------------------------------------------------- */
 function stockOf(rows, id) { return rows.find(r => r.productId === id) || null; }
+// At this many pieces or fewer, a piece counts as running low (as in the agent's messages).
+const LOW_STOCK = 2;
+// Pieces still orderable: the stock minus what orders waiting for Rayda's OK hold.
+const leftOf = entry => (entry?.stock == null ? null : Math.max(0, entry.stock - (entry.reserved || 0)));
 function stockBadge(entry, custom) {
-  if (entry?.soldOut || entry?.stock === 0) return '<span class="a-badge off">Épuisé</span>';
-  if (entry?.stock == null) return '<span class="a-badge ok">' + (custom ? 'Sur commande' : 'Non compté') + '</span>';
-  if (entry.stock <= 3) return '<span class="a-badge warn">' + entry.stock + ' restant' + (entry.stock > 1 ? 's' : '') + '</span>';
+  if (custom) return '<span class="a-badge ok">Sur mesure</span>';
+  if (entry?.soldOut || leftOf(entry) === 0) return '<span class="a-badge off">Épuisé</span>';
+  if (entry?.stock == null) return '<span class="a-badge ok">Non compté</span>';
+  if (entry.stock <= LOW_STOCK) return '<span class="a-badge warn">' + entry.stock + ' restant' + (entry.stock > 1 ? 's' : '') + '</span>';
   return '<span class="a-badge ok">' + entry.stock + ' en stock</span>';
 }
 async function dashboard() {
@@ -82,12 +87,14 @@ async function dashboard() {
   const names = Object.fromEntries(catalogProducts().map(p => [p.id, p.name]).concat(catalogR.data.custom.map(c => [c.slug, c.name])));
   const counted = orders.filter(o => o.status === 'Confirmée' || o.status === 'Livrée');
   const revenue = counted.reduce((sum, o) => sum + (o.total || 0), 0);
-  const low = stock.filter(r => r.stock != null && r.stock > 0 && r.stock <= 3 && !r.soldOut).length;
-  const out = stock.filter(r => r.soldOut || r.stock === 0).length;
+  const customIds = new Set(catalogProducts().filter(p => p.custom).map(p => p.id).concat(catalogR.data.custom.filter(c => c.custom).map(c => c.slug)));
+  const counted_ = stock.filter(r => !customIds.has(r.productId));
+  const low = counted_.filter(r => r.stock != null && r.stock > 0 && r.stock <= LOW_STOCK && !r.soldOut).length;
+  const out = counted_.filter(r => r.soldOut || leftOf(r) === 0).length;
   document.querySelector('[data-stat-grid]').innerHTML = [
     ['Revenu (confirmé + livré)', money(revenue), counted.length + ' commande' + (counted.length === 1 ? '' : 's')],
     ['Commandes au total', String(orders.length), orders.filter(o => o.status === 'Nouvelle').length + ' nouvelle(s)'],
-    ['Pièces en stock faible', String(low), '3 unités ou moins'],
+    ['Pièces en stock faible', String(low), LOW_STOCK + ' unités ou moins'],
     ['Pièces épuisées', String(out), 'à réapprovisionner']
   ].map(s => '<div class="a-stat-card"><span>' + s[0] + '</span><strong>' + s[1] + '</strong><em>' + s[2] + '</em></div>').join('');
   const sold = {};
@@ -127,7 +134,8 @@ async function products() {
   function draw() {
     document.querySelector('[data-products-table]').innerHTML = rows().map(p => {
       const entry = stockOf(state.stock, p.id);
-      const count = p.custom ? '<span class="a-badge ok">Sur commande</span>' : '<input class="a-stock-input" type="number" min="0" step="1" inputmode="numeric" value="' + (entry?.stock ?? '') + '" placeholder="—" aria-label="Stock de ' + esc(p.name) + '" data-stock-field="' + esc(p.id) + '" />';
+      const held = entry?.reserved ? '<small class="a-stock-held">' + entry.reserved + ' réservée' + (entry.reserved > 1 ? 's' : '') + ' (en attente de votre OK)</small>' : '';
+      const count = p.custom ? '<span class="a-badge ok">Sur mesure, sans stock</span>' : '<input class="a-stock-input" type="number" min="0" step="1" inputmode="numeric" value="' + (entry?.stock ?? '') + '" placeholder="—" aria-label="Stock de ' + esc(p.name) + '" data-stock-field="' + esc(p.id) + '" />' + held;
       return '<tr><td><div class="a-product-cell">' + (p.image ? '<img src="' + esc(p.image) + '" alt="" />' : '') + '<div><b>' + esc(p.name) + '</b><small>' + (p.added ? 'Ajoutée depuis l’admin' : p.custom ? 'Création personnalisée' : 'Prête à offrir') + '</small></div></div></td><td>' + (p.price ? money(p.price.min) + (p.price.max && p.price.max !== p.price.min ? ' – ' + money(p.price.max) : '') : 'Sur devis') + '</td><td>' + count + '</td><td><label class="a-switch"><input type="checkbox" data-soldout-field="' + esc(p.id) + '" ' + (entry?.soldOut ? 'checked' : '') + ' aria-label="' + esc(p.name) + ' épuisé" /><span></span></label></td><td class="a-row-actions">' + (p.added ? '<button type="button" class="a-icon-btn danger" data-remove-product="' + esc(p.id) + '" title="Retirer la pièce">✕</button>' : '') + '</td></tr>';
     }).join('');
     document.querySelectorAll('[data-stock-field]').forEach(input => input.addEventListener('change', () => {

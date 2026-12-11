@@ -2,7 +2,7 @@
   "name": "Order",
   "type": "object",
   "title": "Commande",
-  "description": "A shop order. Created only by the createOrder function, which checks prices, stock and promo codes on the server. Mirrors the admin demo's admin_orders.",
+  "description": "A shop order. Created only by the shop function, which checks prices, stock and promo codes on the server. While « Nouvelle » it holds its pieces; Rayda's OK (« Confirmée ») takes them from the stock.",
   "properties": {
     "number": {
       "type": "string",
@@ -83,6 +83,14 @@
             "type": "string",
             "description": "printed or pdf, for books"
           },
+          "custom": {
+            "type": "boolean",
+            "description": "Composed for this client: never counted in stock"
+          },
+          "digital": {
+            "type": "boolean",
+            "description": "A PDF: never counted in stock, nothing delivered"
+          },
           "qty": {
             "type": "integer",
             "minimum": 1
@@ -153,6 +161,10 @@
         "ar"
       ],
       "default": "fr"
+    },
+    "confirmedAt": {
+      "type": "number",
+      "description": "When Rayda first confirmed it (ms); its pieces then left the stock"
     },
     "notifiedAt": {
       "type": "string",

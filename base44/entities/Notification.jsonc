@@ -1,4 +1,5 @@
-// Every message to Rayda (a new order, a booked session, a refund to make, the weekly question about her hours), and
+// Every message to Rayda (a new order, a booked session, a refund to make, stock running low, the Saturday numbers and
+// question about her hours, the Sunday reminder), and
 // where it went: her agent, or the backup e-mail when the agent couldn't take it. Written only by the functions
 // (base44/server/notify.js); the admin lists them.
 {
@@ -7,10 +8,12 @@
   "title": "Message à Rayda",
   "description": "A message to Rayda and how it was delivered: agent first, backup e-mail only when the agent fails.",
   "properties": {
-    "kind": { "type": "string", "enum": ["order", "booking", "refund", "agenda", "test"] },
+    "kind": { "type": "string", "enum": ["order", "booking", "refund", "agenda", "report", "stock", "test"] },
     "refId": { "type": "string", "description": "The order, booking or week it is about" },
     "subject": { "type": "string", "maxLength": 200 },
     "body": { "type": "string", "maxLength": 4000 },
+    "agentNote": { "type": "string", "maxLength": 600, "description": "Read under the message on WhatsApp only: how to answer the agent" },
+    "emailNote": { "type": "string", "maxLength": 600, "description": "Read under the message in the backup e-mail only: where to do it in the admin" },
     "status": { "type": "string", "enum": ["sending", "sent", "failed"], "default": "sending" },
     "channel": { "type": "string", "enum": ["agent", "email", "none"] },
     "error": { "type": "string", "description": "Why the agent (or the e-mail) could not take it" },

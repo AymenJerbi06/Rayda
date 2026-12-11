@@ -113,14 +113,27 @@ __mods["src/shop-core.js"] = (() => {
 // The shop's rules for stock, promo codes and an order's total: plain functions, no storage and no screen.
 // The checkout, the admin and the server (Base44 functions) all use them, so a total is the same everywhere.
 const { priceBounds, needsDelivery, normalizeSelection, isDigital, DELIVERY_FEE } = __mods["src/commerce-core.js"];
-// Stock for one product. A product with no stock entry, or a stock left empty (null), is not counted: it stays
-// available, like every piece today and every piece made to order. Rayda counts a piece by typing a number in the admin.
+// Stock for one product. `stock` is how many pieces Rayda has; `reserved` is how many are held by orders still waiting
+// for her OK. A visitor can order what is left between the two. A product with no stock entry, or a stock left empty
+// (null), is not counted: it stays available. Pieces made for one person and PDFs are never counted (countedItems).
 function stockFor(productId, stockMap) {
   const entry = (stockMap || {})[productId];
   const tracked = !!entry && entry.stock != null;
-  const left = tracked ? Math.max(0, Math.floor(Number(entry.stock) || 0)) : null;
+  const stock = tracked ? Math.max(0, Math.floor(Number(entry.stock) || 0)) : null;
+  const reserved = tracked ? Math.max(0, Math.floor(Number(entry.reserved) || 0)) : 0;
+  const left = tracked ? Math.max(0, stock - reserved) : null;
   const soldOut = !!(entry && entry.soldOut) || (tracked && left === 0);
-  return { tracked, left, soldOut };
+  return { tracked, stock, reserved, left, soldOut };
+}
+
+// The lines that count for stock: a piece composed for one person (custom) and a PDF never do. An order's own lines
+// say whether they are custom; a basket's lines are looked up in the products.
+function countedItems(items, products) {
+  return (items || []).filter(item => {
+    if (isDigital(item)) return false;
+    if (typeof item.custom === 'boolean') return !item.custom;
+    return !(products || []).find(p => p.id === item.productId)?.custom;
+  });
 }
 
 // Quantities per product in a selection (the same piece can be in the basket twice, with two options).
@@ -141,27 +154,15 @@ function stockProblems(items, stockMap) {
   return problems;
 }
 
-// How each counted product's stock moves: an order takes pieces, a cancelled order gives them back.
-// Products not counted don't move. sign is -1 to take and +1 to give back.
-function stockMoves(items, stockMap, sign) {
-  const moves = [];
-  for (const [productId, qty] of Object.entries(quantities(items))) {
-    const s = stockFor(productId, stockMap);
-    if (!s.tracked) continue;
-    const to = Math.max(0, s.left + sign * qty);
-    moves.push({ productId, from: s.left, to, soldOut: to === 0 });
-  }
-  return moves;
-}
-
-// An order's status change and its effect on stock: leaving « Annulée » takes the pieces again, entering it gives
-// them back, and every other change leaves the stock alone.
+// Where an order's pieces are, by its status: held while the order waits for Rayda's OK (« Nouvelle »), taken from her
+// stock once she confirms it (« Confirmée », then « Livrée »), back on the shelf when it is cancelled.
 const CANCELLED = 'Annulée';
-function stockEffect(fromStatus, toStatus) {
-  if (fromStatus === toStatus) return 0;
-  if (toStatus === CANCELLED) return +1;
-  if (fromStatus === CANCELLED) return -1;
-  return 0;
+const holdOf = status => (status === 'Nouvelle' ? 'held' : status === CANCELLED ? 'none' : 'taken');
+// How one product's stock and reserved count change when an order of `qty` pieces goes from one status to another.
+function stockDelta(fromStatus, toStatus, qty) {
+  const at = { none: [0, 0], held: [0, qty], taken: [-qty, 0] };
+  const [s1, r1] = at[holdOf(fromStatus)], [s2, r2] = at[holdOf(toStatus)];
+  return { stock: s2 - s1, reserved: r2 - r1 };
 }
 
 // A promo code, checked: it must exist (any letter case), be switched on and have uses left.
@@ -206,7 +207,7 @@ function quoteOrder({ items, products, stockMap, promoCode, promos, deliveryFee 
   const discount = promoCheck.ok ? discountFor(promoCheck.promo, subtotal) : { min: 0, max: 0 };
   const delivery = needsDelivery(selection) ? deliveryFee : 0;
   const total = { min: subtotal.min - discount.min + delivery, max: subtotal.max - discount.max + delivery, unknown: subtotal.unknown };
-  const problems = stockProblems(selection, stockMap);
+  const problems = stockProblems(countedItems(selection, products), stockMap);
   if (!selection.length) problems.push({ reason: 'empty' });
   if (promoCode && !promoCheck.ok) problems.push({ reason: 'promo_' + promoCheck.reason, code: promoCode });
   return {
@@ -217,7 +218,7 @@ function quoteOrder({ items, products, stockMap, promoCode, promos, deliveryFee 
   };
 }
 
-return { stockFor, quantities, stockProblems, stockMoves, CANCELLED, stockEffect, findPromo, discountFor, quoteOrder };
+return { stockFor, countedItems, quantities, stockProblems, CANCELLED, holdOf, stockDelta, findPromo, discountFor, quoteOrder };
 })();
 
 __mods["src/coaching-core.js"] = (() => {
@@ -424,16 +425,20 @@ __mods["base44/server/shop.js"] = (() => {
 //   updateWhere(entity, conditions, data) → how many records changed. It changes a record only if every condition
 //   still holds, which is how two buyers can't take the same last piece, or the same last use of a code.
 // Base44 has no transactions, so every claim is made this way, and undone if a later step fails.
-const { quoteOrder, stockMoves, stockEffect, stockProblems, CANCELLED } = __mods["src/shop-core.js"];
+// Stock: an order waiting for Rayda's OK holds its pieces (`reserved`), so the site never sells one she doesn't have;
+// her stock itself goes down only when she confirms the order, and comes back if a confirmed order is cancelled.
+const { quoteOrder, quantities, countedItems, stockDelta, CANCELLED } = __mods["src/shop-core.js"];
 const { DELIVERY_FEE } = __mods["src/commerce-core.js"];
 const STATUSES = ['Nouvelle', 'Confirmée', 'Livrée', CANCELLED];
+// At this many pieces or fewer after a confirmation, Rayda is asked whether she has more.
+const LOW_STOCK = 2;
 
 async function shopState(db) {
   const [stockRows, promos, settingsRows, custom] = await Promise.all([
     db.list('StockItem'), db.list('PromoCode'), db.list('ShopSettings'), db.list('CustomProduct')
   ]);
   const stockMap = {};
-  for (const row of stockRows) stockMap[row.productId] = { id: row.id, stock: row.stock, soldOut: !!row.soldOut };
+  for (const row of stockRows) stockMap[row.productId] = { id: row.id, stock: row.stock, reserved: row.reserved || 0, soldOut: !!row.soldOut };
   const settings = settingsRows[0] || {};
   return { stockMap, stockRows, promos, settings, custom: custom.filter(p => p.active !== false) };
 }
@@ -442,7 +447,7 @@ async function shopState(db) {
 // courses Rayda shows on the Formations page.
 async function publicState(db) {
   const [stockRows, courses, settingsRows] = await Promise.all([db.list('StockItem'), db.list('Course'), db.list('ShopSettings')]);
-  const soldOut = [...new Set(stockRows.filter(r => r.soldOut || r.stock === 0).map(r => r.productId))];
+  const soldOut = [...new Set(stockRows.filter(r => r.soldOut || (r.stock != null && r.stock - (r.reserved || 0) <= 0)).map(r => r.productId))];
   return {
     ok: true, soldOut, deliveryFee: settingsRows[0]?.deliveryFee ?? DELIVERY_FEE,
     courses: courses.filter(c => c.status !== 'hidden')
@@ -483,24 +488,58 @@ function clientProblems(client, q) {
   return problems;
 }
 
-// Claims each counted piece, then the promo code's use; undoes everything on the first refusal.
-async function claim(db, q, state) {
-  const done = [];
-  const undo = async () => { for (const step of done.reverse()) await step(); };
-  for (const move of stockMoves(q.selection, state.stockMap, -1)) {
-    const row = state.stockMap[move.productId];
-    const changed = await db.updateWhere('StockItem', { id: row.id, stock: move.from }, { stock: move.to, soldOut: move.soldOut });
-    if (!changed) { await undo(); return { ok: false, reason: 'stock_changed' }; }
-    done.push(() => db.update('StockItem', row.id, { stock: move.from, soldOut: move.from === 0 }));
+// Moves each counted product's stock and reserved count for an order going from one status to another (see
+// stockDelta). Every write holds only if the numbers read are still there, so two orders can't take the same last
+// piece; a write that finds them changed reads again, three times. The first refusal undoes the moves already made.
+// Returns the products left at LOW_STOCK or fewer by a confirmation, for the message to Rayda.
+async function moveStock(db, items, fromStatus, toStatus) {
+  const done = [], low = [];
+  const undo = async () => {
+    for (const back of done.reverse()) {
+      const row = await db.get('StockItem', back.id);
+      if (row) await db.update('StockItem', back.id, { stock: Math.max(0, (row.stock || 0) - back.stock), reserved: Math.max(0, (row.reserved || 0) - back.reserved) });
+    }
+  };
+  for (const [productId, qty] of Object.entries(quantities(items))) {
+    const delta = stockDelta(fromStatus, toStatus, qty);
+    if (!delta.stock && !delta.reserved) continue;
+    let moved = false, normalized = false;
+    for (let tries = 0; tries < 3 && !moved; tries++) {
+      const row = (await db.list('StockItem', { productId }))[0];
+      if (!row || row.stock == null) { moved = true; break; } // not counted
+      // A row saved before reservations existed gets its count of 0 first, so the next write can be held to it.
+      if (row.reserved == null && !normalized) { normalized = true; await db.update('StockItem', row.id, { reserved: 0 }); tries--; continue; }
+      const stock = Math.max(0, Math.floor(Number(row.stock) || 0)), reserved = Math.max(0, Math.floor(Number(row.reserved) || 0));
+      const next = { stock: stock + delta.stock, reserved: Math.max(0, reserved + delta.reserved) };
+      const lessLeft = delta.stock - delta.reserved < 0;
+      if (next.stock < 0 || (lessLeft && next.stock - next.reserved < 0)) {
+        await undo();
+        return { ok: false, reason: 'not_enough', productId, left: Math.max(0, stock - reserved), stock };
+      }
+      const condition = row.reserved == null ? { id: row.id, stock: row.stock } : { id: row.id, stock: row.stock, reserved: row.reserved };
+      if (await db.updateWhere('StockItem', condition, next)) {
+        moved = true;
+        done.push({ id: row.id, stock: delta.stock, reserved: next.reserved - reserved });
+        if (delta.stock < 0 && next.stock <= LOW_STOCK) low.push({ productId, stock: next.stock });
+      }
+    }
+    if (!moved) { await undo(); return { ok: false, reason: 'stock_changed', productId }; }
   }
+  return { ok: true, low, undo };
+}
+
+// Holds the counted pieces of a new order, then claims the promo code's use; undoes everything on the first refusal.
+async function claim(db, q, state, products) {
+  const held = await moveStock(db, countedItems(q.selection, products), CANCELLED, 'Nouvelle');
+  if (!held.ok) return { ok: false, reason: held.reason === 'not_enough' ? 'stock_changed' : held.reason };
   if (q.promo) {
     const promo = state.promos.find(p => p.id === q.promo.id);
     const used = promo.used || 0;
     const changed = await db.updateWhere('PromoCode', { id: promo.id, used }, { used: used + 1 });
-    if (!changed) { await undo(); return { ok: false, reason: 'promo_changed' }; }
-    done.push(() => db.update('PromoCode', promo.id, { used }));
+    if (!changed) { await held.undo(); return { ok: false, reason: 'promo_changed' }; }
+    return { ok: true, undo: async () => { await db.update('PromoCode', promo.id, { used }); await held.undo(); } };
   }
-  return { ok: true, undo };
+  return { ok: true, undo: held.undo };
 }
 
 function orderNumber(nowMs, random = Math.random) {
@@ -515,14 +554,15 @@ function orderNumber(nowMs, random = Math.random) {
 async function createOrder(db, catalog, input, nowMs) {
   for (let attempt = 0; attempt < 2; attempt++) {
     const state = await shopState(db);
+    const products = allProducts(catalog, state.custom);
     const q = quoteOrder({
-      items: input.items, products: allProducts(catalog, state.custom), stockMap: state.stockMap,
+      items: input.items, products, stockMap: state.stockMap,
       promoCode: input.promoCode, promos: state.promos, deliveryFee: state.settings.deliveryFee ?? DELIVERY_FEE
     });
     const client = input.client || {};
     const problems = q.problems.concat(clientProblems(client, q));
     if (problems.length) return { ok: false, problems, quote: q };
-    const claimed = await claim(db, q, state);
+    const claimed = await claim(db, q, state, products);
     if (!claimed.ok) { if (attempt === 0) continue; return { ok: false, problems: [{ reason: claimed.reason }] }; }
     try {
       const order = await db.create('Order', {
@@ -532,7 +572,7 @@ async function createOrder(db, catalog, input, nowMs) {
         birthDate: q.needsBirthDate ? client.birthDate : undefined, goals: clean(client.goals, 2000) || undefined,
         items: q.lines.map(line => ({
           productId: line.productId, name: line.name, option: [line.variant, line.palette].filter(Boolean).join(' · '),
-          format: line.format || undefined, qty: line.qty, price: line.unit ? line.unit.min : 0,
+          format: line.format || undefined, custom: !!line.custom, digital: !!line.digital, qty: line.qty, price: line.unit ? line.unit.min : 0,
           priceMax: line.unit ? line.unit.max : undefined, priceToConfirm: !line.unit || line.unit.min !== line.unit.max
         })),
         promoCode: q.promo ? q.promo.code : undefined, discount: q.discount.min, discountMax: q.discount.max,
@@ -548,34 +588,23 @@ async function createOrder(db, catalog, input, nowMs) {
   return { ok: false, problems: [{ reason: 'busy' }] };
 }
 
-// Rayda changes an order's status in the admin: cancelling gives the counted pieces back, un-cancelling takes them
-// again (refused if they are no longer there). A promo code's use is not given back.
-async function setOrderStatus(db, orderId, status) {
+// Rayda changes an order's status (in the admin, or by answering her agent): confirming takes the order's pieces from
+// her stock, cancelling a confirmed order gives them back, and cancelling an order she hadn't confirmed frees the
+// pieces it held. Confirming is refused, saying how many are left, when the pieces aren't there any more. A promo
+// code's use is not given back. `products` is only needed for orders saved before their lines said what is custom.
+async function setOrderStatus(db, orderId, status, products, nowMs = Date.now()) {
   if (!STATUSES.includes(status)) return { ok: false, reason: 'status' };
   const order = await db.get('Order', orderId);
   if (!order) return { ok: false, reason: 'missing' };
-  const sign = stockEffect(order.status, status);
-  if (sign) {
-    const state = await shopState(db);
-    const items = order.items.map(item => ({ productId: item.productId, quantity: item.qty }));
-    // Taking pieces again: every counted piece must still be there before anything moves.
-    if (sign < 0) {
-      const short = stockProblems(items, state.stockMap)[0];
-      if (short) return { ok: false, reason: 'not_enough', productId: short.productId, left: short.left };
-    }
-    const done = [];
-    for (const move of stockMoves(items, state.stockMap, sign)) {
-      const row = state.stockMap[move.productId];
-      const changed = await db.updateWhere('StockItem', { id: row.id, stock: move.from }, { stock: move.to, soldOut: move.soldOut });
-      if (!changed) {
-        for (const back of done.reverse()) await db.update('StockItem', back.id, { stock: back.from, soldOut: back.from === 0 });
-        return { ok: false, reason: 'stock_changed' };
-      }
-      done.push({ id: row.id, from: move.from });
-    }
-  }
-  const updated = await db.update('Order', orderId, { status });
-  return { ok: true, order: updated };
+  if (order.status === status) return { ok: true, order, low: [], unchanged: true };
+  const items = countedItems(order.items.map(item => ({ productId: item.productId, quantity: item.qty, format: item.format, custom: item.custom })), products);
+  const moved = await moveStock(db, items, order.status, status);
+  if (!moved.ok) return Object.assign({ name: order.items.find(i => i.productId === moved.productId)?.name }, moved, { undo: undefined });
+  const data = { status };
+  if (status === 'Confirmée' && !order.confirmedAt) data.confirmedAt = nowMs;
+  const updated = await db.update('Order', orderId, data);
+  const low = moved.low.map(l => Object.assign({ name: order.items.find(i => i.productId === l.productId)?.name || l.productId }, l));
+  return { ok: true, order: updated, low };
 }
 
 // The message Rayda receives for a new order: everything she needs to prepare and confirm it, nothing more.
@@ -602,7 +631,7 @@ function orderMessage(order) {
   return lines.join('\n');
 }
 
-return { publicState, allProducts, quote, clientProblems, orderNumber, createOrder, setOrderStatus, orderMessage };
+return { LOW_STOCK, publicState, allProducts, quote, clientProblems, moveStock, orderNumber, createOrder, setOrderStatus, orderMessage };
 })();
 
 __mods["base44/server/coaching.js"] = (() => {
@@ -835,22 +864,25 @@ async function deliver(db, channels, log, nowMs) {
   let agentError = !channels.agent ? 'agent pas encore branché' : settings.notifyAgent === false ? 'agent désactivé' : '';
   if (!agentError) {
     await db.update('Notification', log.id, { agentTriedAt: nowMs });
-    const r = await attempt(() => channels.agent.send(agentText(log)));
+    const r = await attempt(() => channels.agent.send(agentText(log) + (log.agentNote ? '\n\n' + log.agentNote : '')));
     if (r.ok) return db.update('Notification', log.id, { status: 'sent', channel: 'agent', sentAt: nowMs, error: '' });
     agentError = r.error || 'erreur de l’agent';
   }
   const to = String(settings.backupEmail || '').trim();
   if (!to) return db.update('Notification', log.id, { status: 'failed', channel: 'none', error: agentError + ' · aucun e-mail de secours' });
-  const r = await attempt(() => channels.email.send(to, log.subject, log.body));
+  const r = await attempt(() => channels.email.send(to, log.subject, log.body + (log.emailNote ? '\n\n' + log.emailNote : '')));
   return db.update('Notification', log.id, r.ok
     ? { status: 'sent', channel: 'email', sentAt: nowMs, error: agentError }
     : { status: 'failed', channel: 'email', error: agentError + ' · e-mail : ' + (r.error || 'erreur') });
 }
 
-// Sends one message (agent first, the backup e-mail only if the agent fails) and returns its log.
-async function notify(db, channels, { kind, refId, subject, body }, nowMs) {
+// Sends one message (agent first, the backup e-mail only if the agent fails) and returns its log. A note can follow
+// the message on one channel only: on WhatsApp, how to answer the agent (« répondez OK »); by e-mail, where to do
+// it in the admin, since answering an e-mail changes nothing.
+async function notify(db, channels, { kind, refId, subject, body, agentNote, emailNote }, nowMs) {
   const log = await db.create('Notification', {
     kind, refId: String(refId || ''), subject: String(subject).slice(0, 200), body: String(body).slice(0, 4000),
+    agentNote: agentNote ? String(agentNote).slice(0, 600) : undefined, emailNote: emailNote ? String(emailNote).slice(0, 600) : undefined,
     status: 'sending', createdAt: nowMs, tries: 1
   });
   return deliver(db, channels, log, nowMs);
@@ -927,11 +959,14 @@ async function saveOne(db, entity, data) {
   return row ? db.update(entity, row.id, data) : db.create(entity, data);
 }
 
-// The stock of one piece. No number means made to order (or not counted): that row keeps only « épuisé ».
+// The stock of one piece: how many Rayda has. No number means not counted: that row keeps only « épuisé ». The pieces
+// held by orders waiting for her OK (`reserved`) stay held. `soldOut` is her own switch; at 0 left the site says
+// « Indisponible » anyway.
 async function setStock(db, productId, stock, soldOut) {
   const rows = await db.list('StockItem', { productId });
   const count = whole(stock);
-  const data = count == null ? { productId, soldOut: !!soldOut } : { productId, stock: count, soldOut: !!soldOut || count === 0 };
+  const reserved = rows[0]?.reserved || 0;
+  const data = count == null ? { productId, soldOut: !!soldOut } : { productId, stock: count, reserved, soldOut: !!soldOut };
   // Base44 can't blank a number, so a piece going back to "not counted" gets a fresh row.
   if (rows.length && count == null && rows[0].stock != null) { for (const r of rows) await db.remove('StockItem', r.id); return db.create('StockItem', data); }
   return rows.length ? db.update('StockItem', rows[0].id, data) : db.create('StockItem', data);
@@ -944,7 +979,12 @@ async function handle(db, input, nowMs, deps = {}) {
   switch (input.action) {
     /* ---------------- orders */
     case 'orders': return { ok: true, orders: (await db.list('Order')).sort(newest) };
-    case 'orderStatus': return setOrderStatus(db, String(input.id || ''), input.status);
+    case 'orderStatus': {
+      const r = await setOrderStatus(db, String(input.id || ''), input.status, deps.products, nowMs);
+      // Confirmed here rather than through her agent: the agent tells her what is running low.
+      if (r.ok && r.low?.length && deps.lowStock) await deps.lowStock(r.low);
+      return r;
+    }
 
     /* ---------------- pieces, stock and packs */
     case 'catalog': {
@@ -1062,7 +1102,357 @@ async function handle(db, input, nowMs, deps = {}) {
   }
 }
 
-return { handle };
+return { setStock, handle };
+})();
+
+__mods["base44/server/stats.js"] = (() => {
+// The site's numbers for Rayda: visits (counted once per browser session by the pages), and each week's orders, best
+// sellers, promo codes and coaching sessions, for her Saturday message. Over the same `db` interface as the shop.
+const { tunisNow, addDays } = __mods["src/coaching-core.js"];
+const SOURCES = [
+  ['Instagram', /(^|\.)instagram\.com$/],
+  ['Facebook', /(^|\.)(facebook\.com|fb\.com|fb\.me|messenger\.com)$/],
+  ['TikTok', /(^|\.)tiktok\.com$/],
+  ['Google', /(^|\.)google\.[a-z.]+$/],
+  ['WhatsApp', /(^|\.)(whatsapp\.com|wa\.me)$/]
+];
+
+// Where a visit came from, by the page that sent it: a known network, « direct » (typed, a bookmark, an app that sends
+// no address, or the site itself), or « autre ».
+function sourceOf(referrer, ownHost) {
+  let host = '';
+  try { host = new URL(String(referrer || '')).hostname.toLowerCase(); } catch { host = ''; }
+  if (!host || host === String(ownHost || '').toLowerCase()) return 'direct';
+  for (const [name, test] of SOURCES) if (test.test(host)) return name;
+  return 'autre';
+}
+
+// One more visit today (Tunis time). Each write holds only if the count read is still there, so two visits at the same
+// moment are both counted; two first visits of a day can make two rows, which the report adds up.
+async function recordVisit(db, { first, referrer, host }, nowMs) {
+  const date = tunisNow(nowMs).date;
+  const source = sourceOf(referrer, host);
+  for (let tries = 0; tries < 4; tries++) {
+    const row = (await db.list('DailyStat', { date }))[0];
+    if (!row) { await db.create('DailyStat', { date, visits: 1, newVisitors: first ? 1 : 0, sources: { [source]: 1 } }); return { ok: true }; }
+    const sources = Object.assign({}, row.sources || {});
+    sources[source] = (sources[source] || 0) + 1;
+    const next = { visits: (row.visits || 0) + 1, newVisitors: (row.newVisitors || 0) + (first ? 1 : 0), sources };
+    if (await db.updateWhere('DailyStat', { id: row.id, visits: row.visits || 0 }, next)) return { ok: true };
+  }
+  return { ok: false };
+}
+
+const dayOf = record => tunisNow(Date.parse(record.created_date || '') || record.createdAt || 0).date;
+const within = (date, from, to) => date >= from && date <= to;
+
+// The numbers for the days from `from` to `to` (Tunis dates, both included).
+async function numbers(db, from, to) {
+  const [stats, orders, bookings] = await Promise.all([db.list('DailyStat'), db.list('Order'), db.list('CoachingBooking')]);
+  const days = stats.filter(s => within(s.date, from, to));
+  const sources = {};
+  for (const d of days) for (const [name, n] of Object.entries(d.sources || {})) sources[name] = (sources[name] || 0) + n;
+  const placed = orders.filter(o => within(dayOf(o), from, to));
+  const kept = placed.filter(o => o.status !== 'Annulée');
+  const sold = {};
+  for (const o of kept) for (const item of o.items || []) sold[item.name || item.productId] = (sold[item.name || item.productId] || 0) + (item.qty || 0);
+  const codes = {};
+  for (const o of kept) if (o.promoCode) codes[o.promoCode] = (codes[o.promoCode] || 0) + 1;
+  const visits = days.reduce((n, d) => n + (d.visits || 0), 0);
+  return {
+    from, to, visits, newVisitors: days.reduce((n, d) => n + (d.newVisitors || 0), 0), sources,
+    orders: placed.length,
+    confirmed: placed.filter(o => o.status === 'Confirmée' || o.status === 'Livrée').length,
+    cancelled: placed.length - kept.length,
+    waiting: orders.filter(o => o.status === 'Nouvelle').length,
+    revenue: placed.filter(o => o.status === 'Confirmée' || o.status === 'Livrée').reduce((n, o) => n + (o.total || 0), 0),
+    conversion: visits ? Math.round(kept.length / visits * 1000) / 10 : null,
+    best: Object.entries(sold).sort((a, b) => b[1] - a[1]).slice(0, 3),
+    codes: Object.entries(codes).sort((a, b) => b[1] - a[1]),
+    sessions: bookings.filter(b => b.status === 'confirmed' && b.paidAt && within(tunisNow(b.paidAt).date, from, to)).length
+  };
+}
+
+const ddmm = date => date.slice(8) + '/' + date.slice(5, 7);
+
+// The numbers as lines of Rayda's message.
+function reportLines(n) {
+  const lines = ['Du ' + ddmm(n.from) + ' au ' + ddmm(n.to) + ' :'];
+  lines.push('• Visites : ' + n.visits + (n.newVisitors ? ' (dont ' + n.newVisitors + ' première' + (n.newVisitors > 1 ? 's' : '') + ' visite' + (n.newVisitors > 1 ? 's' : '') + ')' : ''));
+  const from = Object.entries(n.sources).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
+  if (from.length && n.visits) lines.push('• Elles viennent de : ' + from.map(([k, v]) => k + ' ' + Math.round(v / n.visits * 100) + ' %').join(', '));
+  lines.push('• Commandes : ' + n.orders + (n.orders ? ' (' + [n.confirmed + ' confirmée' + (n.confirmed > 1 ? 's' : ''), n.cancelled ? n.cancelled + ' annulée' + (n.cancelled > 1 ? 's' : '') : '', n.orders - n.confirmed - n.cancelled ? (n.orders - n.confirmed - n.cancelled) + ' en attente' : ''].filter(Boolean).join(', ') + ')' : ''));
+  if (n.conversion != null && n.orders) lines.push('• ' + String(n.conversion).replace('.', ',') + ' % des visites ont commandé');
+  lines.push('• Montant des commandes confirmées : ' + n.revenue + ' TND');
+  if (n.best.length) lines.push('• Les plus commandés : ' + n.best.map(([name, qty]) => name + ' (' + qty + ')').join(', '));
+  if (n.codes.length) lines.push('• Codes promo : ' + n.codes.map(([code, k]) => code + ' (' + k + ')').join(', '));
+  lines.push('• Séances de coaching réservées : ' + n.sessions);
+  if (n.waiting) lines.push('• ' + n.waiting + ' commande' + (n.waiting > 1 ? 's attendent' : ' attend') + ' encore votre OK');
+  return lines;
+}
+
+// The last seven days up to yesterday, as Tunis dates.
+function lastWeek(nowMs) {
+  const today = tunisNow(nowMs).date;
+  return { from: addDays(today, -7), to: addDays(today, -1) };
+}
+
+return { sourceOf, recordVisit, numbers, reportLines, lastWeek };
+})();
+
+__mods["base44/server/assistant.js"] = (() => {
+// Rayda's agent at work on the site. Her Superagent calls the « assistant » function with one of these actions when she
+// answers it on WhatsApp: « OK » to an order, a new stock count, a promo code, her hours for next week, the week's
+// numbers. Every answer carries `say`: what to tell her, in French, word for word. The function lets only Rayda (an
+// admin of the app) in. Over the same `db` interface as the shop and the coaching.
+const { allProducts, setOrderStatus, LOW_STOCK } = __mods["base44/server/shop.js"];
+const { setStock, handle: adminHandle } = __mods["base44/server/admin.js"];
+const { confirmWeek } = __mods["base44/server/coaching.js"];
+const { numbers, reportLines, lastWeek } = __mods["base44/server/stats.js"];
+const { stockFor } = __mods["src/shop-core.js"];
+const { tunisNow, addDays, weekOf, rangesFor, fromMinutes } = __mods["src/coaching-core.js"];
+const fold = value => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/[«»"'’`.,;:!?()]/g, ' ').replace(/\s+/g, ' ').trim();
+const ddmm = date => date.slice(8) + '/' + date.slice(5, 7);
+const tnd = n => n + ' TND';
+const plural = (n, word) => n + ' ' + word + (n > 1 ? 's' : '');
+const shortNumber = order => String(order.number || '').slice(-4);
+const DAY_NAMES = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const DAY_WORDS = {
+  lundi: 1, mardi: 2, mercredi: 3, jeudi: 4, vendredi: 5, samedi: 6, dimanche: 0,
+  monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, sunday: 0,
+  'الاثنين': 1, 'الإثنين': 1, 'الثلاثاء': 2, 'الأربعاء': 3, 'الاربعاء': 3, 'الخميس': 4, 'الجمعة': 5, 'السبت': 6, 'الأحد': 0, 'الاحد': 0
+};
+
+/* ---------------------------------------------------------------- finding what she means */
+
+// An order by its number, or the last four characters of it (« K98F »).
+function findOrder(orders, ref) {
+  const want = String(ref || '').toUpperCase().replace(/\s+/g, '');
+  if (!want) return { none: true };
+  const exact = orders.find(o => String(o.number).toUpperCase() === want);
+  if (exact) return { order: exact };
+  const tail = orders.filter(o => String(o.number).toUpperCase().endsWith(want.slice(-4)) && want.length >= 4);
+  return tail.length === 1 ? { order: tail[0] } : tail.length ? { candidates: tail } : { none: true };
+}
+
+// A piece by its id or its name, in any case, with or without accents; a few words of the name are enough if they
+// point to one piece only.
+function findProduct(products, ref) {
+  const want = fold(ref);
+  if (!want) return { none: true };
+  const byId = products.find(p => p.id === String(ref).trim());
+  if (byId) return { product: byId };
+  const exact = products.filter(p => fold(p.name) === want);
+  if (exact.length === 1) return { product: exact[0] };
+  const words = want.split(' ');
+  const some = products.filter(p => { const name = fold(p.name + ' ' + p.id.replace(/-/g, ' ')); return words.every(w => name.includes(w)); });
+  return some.length === 1 ? { product: some[0] } : some.length ? { candidates: some } : { none: true };
+}
+
+const orderLine = o => shortNumber(o) + ' — ' + o.name + ', ' + tnd(o.total) + (o.totalMax && o.totalMax !== o.total ? ' à ' + tnd(o.totalMax) : '') + ' (' + (o.items || []).map(i => i.name + (i.qty > 1 ? ' × ' + i.qty : '')).join(', ') + ')';
+
+function lowText(low) {
+  return low.map(l => l.stock === 0
+    ? '« ' + l.name + ' » est maintenant à 0 : le site l’affiche « Indisponible ». En avez-vous d’autres ? Dites-moi combien en ajouter.'
+    : 'Il ne reste que ' + l.stock + ' « ' + l.name + ' ». En avez-vous d’autres ? Dites-moi combien en ajouter, ou répondez « non » pour laisser ainsi : à 0, le site l’affichera « Indisponible ».').join('\n');
+}
+
+/* ---------------------------------------------------------------- her hours */
+
+// « 10h », « 10h30 », « 10:30 », « 9 » → minutes.
+function minutesOf(text) {
+  const m = String(text).trim().toLowerCase().match(/^(\d{1,2})(?:\s*(?:h|:|\.)\s*(\d{2})?)?\s*(?:h)?$/);
+  if (!m) return null;
+  const h = Number(m[1]), min = Number(m[2] || 0);
+  return h <= 24 && min < 60 ? h * 60 + min : null;
+}
+// A range as ['10:00', '13:00'] or « 10h-13h », « 10h à 13h30 ».
+function rangeOf(value) {
+  const parts = Array.isArray(value) ? value : String(value).split(/\s*(?:-|–|—|à|a|to|jusqu'à|jusqu’à)\s*/i);
+  if (parts.length !== 2) return null;
+  const [a, b] = parts.map(minutesOf);
+  return a != null && b != null && b > a ? [fromMinutes(a), fromMinutes(b)] : null;
+}
+// One day of the week she gave: its date (or its name, in French, English or Arabic) and its hours, or closed.
+function dayOf(day, monday) {
+  let date = /^\d{4}-\d{2}-\d{2}$/.test(String(day.date || '')) ? day.date : null;
+  if (!date) {
+    const n = DAY_WORDS[fold(day.day || day.date)] ?? DAY_WORDS[String(day.day || '').trim()];
+    if (n == null) return { error: 'jour « ' + (day.day || day.date || '?') + ' »' };
+    date = addDays(monday, (n + 6) % 7);
+  }
+  if (weekOf(date) !== monday) return { error: ddmm(date) + ' n’est pas dans la semaine du ' + ddmm(monday) };
+  const raw = day.closed ? [] : [].concat(day.ranges || day.hours || []);
+  const ranges = [];
+  for (const r of raw) { const range = rangeOf(r); if (!range) return { error: 'horaire « ' + (Array.isArray(r) ? r.join('–') : r) + ' »' }; ranges.push(range); }
+  return ranges.length ? { date, ranges } : { date, closed: true };
+}
+
+function weekLines(settings, monday) {
+  const lines = [];
+  for (let i = 0; i < 7; i++) {
+    const date = addDays(monday, i);
+    const ranges = rangesFor(settings, date).map(([a, b]) => fromMinutes(a) + '–' + fromMinutes(b));
+    lines.push(DAY_NAMES[(i + 1) % 7] + ' ' + ddmm(date) + ' : ' + (ranges.length ? ranges.join(', ') : 'fermé'));
+  }
+  return lines;
+}
+
+// The week she means: the one she named (any date in it), or the next one to come (from Saturday, the coming Monday).
+function targetWeek(input, nowMs) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(input.week || ''))) return weekOf(input.week);
+  return weekOf(addDays(tunisNow(nowMs).date, 7));
+}
+
+/* ---------------------------------------------------------------- the actions */
+
+const ACTIONS = ['help', 'pending', 'orders', 'confirm', 'cancel', 'delivered', 'stock', 'setStock', 'addStock', 'soldOut', 'promos', 'createPromo', 'promoActive', 'week', 'setWeek', 'report'];
+
+async function handle(db, catalog, input, nowMs) {
+  const action = String(input.action || '');
+  const [orders, custom, stockRows] = await Promise.all([db.list('Order'), db.list('CustomProduct'), db.list('StockItem')]);
+  const products = allProducts(catalog, custom.filter(p => p.active !== false));
+  const stockMap = Object.fromEntries(stockRows.map(r => [r.productId, r]));
+  const say = (ok, text, extra) => Object.assign({ ok, say: text }, extra || {});
+  const pending = orders.filter(o => o.status === 'Nouvelle').sort((a, b) => String(a.created_date || '').localeCompare(String(b.created_date || '')));
+
+  const orderFor = ref => {
+    if (!ref) return pending.length === 1 ? { order: pending[0] } : pending.length ? { candidates: pending } : { none: true };
+    return findOrder(orders, ref);
+  };
+  const askWhich = (list, verb) => say(false, 'Laquelle ' + verb + ' ? ' + list.map(orderLine).join(' ; ') + '. Répondez avec les 4 derniers caractères du numéro.', { reason: 'which', candidates: list.map(o => o.number) });
+
+  async function changeStatus(ref, status, verb, done) {
+    const found = orderFor(ref);
+    if (found.candidates) return askWhich(found.candidates, verb);
+    if (!found.order) return say(false, ref ? 'Je ne trouve pas la commande « ' + ref + ' ».' : 'Aucune commande n’attend votre OK.', { reason: 'missing' });
+    const order = found.order;
+    if (order.status === status) return say(true, 'La commande ' + order.number + ' est déjà « ' + status + ' ».', { number: order.number });
+    const r = await setOrderStatus(db, order.id, status, products, nowMs);
+    if (!r.ok && r.reason === 'not_enough') return say(false, 'Je ne peux pas passer ' + order.number + ' à « ' + status + ' » : il ne reste que ' + (r.stock ?? r.left ?? 0) + ' « ' + (r.name || r.productId) + ' » en stock. Dites-moi combien en ajouter, ou annulez la commande.', { reason: 'not_enough', number: order.number });
+    if (!r.ok) return say(false, 'La commande ' + order.number + ' n’a pas changé (' + r.reason + '). Réessayez dans un instant.', { reason: r.reason });
+    const counted = (order.items || []).filter(i => !i.custom && !i.digital).map(i => i.productId);
+    const after = await db.list('StockItem');
+    const stockNow = [...new Set(counted)].map(id => after.find(s => s.productId === id)).filter(s => s && s.stock != null)
+      .map(s => (products.find(p => p.id === s.productId)?.name || s.productId) + ' : ' + s.stock);
+    const lines = [done(order)];
+    if (stockNow.length && status !== 'Livrée') lines.push('Stock : ' + stockNow.join(', ') + '.');
+    if (r.low.length) lines.push(lowText(r.low));
+    return say(true, lines.join('\n'), { number: order.number, low: r.low });
+  }
+
+  async function stockChange(ref, count, soldOut) {
+    const found = findProduct(products, ref);
+    if (found.candidates) return say(false, 'Quelle pièce ? ' + found.candidates.map(p => '« ' + p.name + ' »').join(', ') + '.', { reason: 'which' });
+    if (!found.product) return say(false, 'Je ne trouve pas la pièce « ' + ref + ' ».', { reason: 'missing' });
+    const p = found.product;
+    if (p.custom) return say(false, '« ' + p.name + ' » est composée sur mesure pour chaque cliente : elle n’a pas de stock.', { reason: 'custom' });
+    const row = stockMap[p.id] || {};
+    const target = count === undefined ? row.stock ?? '' : count;
+    const saved = await setStock(db, p.id, target, soldOut === undefined ? !!row.soldOut : soldOut);
+    const s = stockFor(p.id, { [p.id]: saved });
+    const text = !s.tracked ? '« ' + p.name + ' » n’est pas comptée' + (s.soldOut ? ' et elle est marquée épuisée : le site l’affiche « Indisponible ».' : ' : le site la montre disponible.')
+      : 'Stock de « ' + p.name + ' » : ' + s.stock + (s.reserved ? ' (dont ' + s.reserved + ' réservée' + (s.reserved > 1 ? 's' : '') + ' par des commandes qui attendent votre OK)' : '') + '. '
+        + (s.soldOut ? 'Le site l’affiche « Indisponible ».' : 'Le site la montre disponible (' + s.left + ' à commander).');
+    return say(true, text, { productId: p.id, stock: s.stock, reserved: s.reserved, left: s.left, soldOut: s.soldOut });
+  }
+
+  switch (action) {
+    case 'help': {
+      const general = products.filter(p => !p.custom).map(p => { const s = stockFor(p.id, stockMap); return { id: p.id, name: p.name, stock: s.stock, reserved: s.reserved, left: s.left, soldOut: s.soldOut }; });
+      return say(true, 'Je peux : confirmer, annuler ou marquer livrée une commande ; changer le stock d’une pièce ; créer ou arrêter un code promo ; mettre en ligne vos horaires de coaching de la semaine ; donner les chiffres de la semaine.', {
+        actions: ACTIONS, general, custom: products.filter(p => p.custom).map(p => ({ id: p.id, name: p.name }))
+      });
+    }
+    case 'pending':
+      return say(true, pending.length ? plural(pending.length, 'commande') + ' attend' + (pending.length > 1 ? 'ent' : '') + ' votre OK : ' + pending.map(orderLine).join(' ; ') + '.' : 'Aucune commande n’attend votre OK.', { orders: pending.map(o => o.number) });
+    case 'orders': {
+      const recent = orders.slice().sort((a, b) => String(b.created_date || '').localeCompare(String(a.created_date || ''))).slice(0, 10);
+      return say(true, recent.length ? recent.map(o => orderLine(o) + ' : ' + o.status).join('\n') : 'Aucune commande pour l’instant.', { orders: recent.map(o => ({ number: o.number, status: o.status })) });
+    }
+    case 'confirm': return changeStatus(input.order, 'Confirmée', 'confirmer', o => 'Commande ' + o.number + ' confirmée : ' + o.name + ', ' + tnd(o.total) + '.');
+    case 'cancel': return changeStatus(input.order, 'Annulée', 'annuler', o => 'Commande ' + o.number + ' annulée (' + o.name + ').' + (o.status === 'Confirmée' || o.status === 'Livrée' ? ' Ses pièces reviennent dans le stock.' : ''));
+    case 'delivered': return changeStatus(input.order, 'Livrée', 'marquer livrée', o => 'Commande ' + o.number + ' marquée livrée (' + o.name + ').');
+
+    case 'stock': {
+      const lines = [], notCounted = [];
+      for (const p of products.filter(x => !x.custom)) {
+        const s = stockFor(p.id, stockMap);
+        if (!s.tracked) { notCounted.push(p.name + (s.soldOut ? ' (épuisée)' : '')); continue; }
+        lines.push(p.name + ' : ' + s.stock + (s.reserved ? ' (' + s.reserved + ' réservée' + (s.reserved > 1 ? 's' : '') + ')' : '') + (s.soldOut ? ' — indisponible sur le site' : s.stock <= LOW_STOCK ? ' — bientôt épuisée' : ''));
+      }
+      const text = (lines.length ? lines.join('\n') : 'Aucune pièce n’a encore de stock compté.')
+        + (notCounted.length ? '\nPas encore comptées (toujours disponibles sur le site) : ' + notCounted.join(', ') + '. Dites-moi combien vous en avez.' : '')
+        + '\nSur mesure, sans stock : ' + products.filter(p => p.custom).map(p => p.name).join(', ') + '.';
+      return say(true, text);
+    }
+    case 'setStock': {
+      const n = Number(input.stock);
+      if (!Number.isInteger(n) || n < 0) return say(false, 'Donnez un nombre entier (0 ou plus).', { reason: 'number' });
+      return stockChange(input.product, n);
+    }
+    case 'addStock': {
+      const add = Number(input.add);
+      if (!Number.isInteger(add) || !add) return say(false, 'Donnez combien en ajouter (par exemple 5, ou -1 pour en retirer).', { reason: 'number' });
+      const found = findProduct(products, input.product);
+      const current = found.product ? stockFor(found.product.id, stockMap).stock ?? 0 : 0;
+      return stockChange(input.product, Math.max(0, current + add));
+    }
+    case 'soldOut': return stockChange(input.product, undefined, input.soldOut !== false);
+
+    case 'promos': {
+      const promos = await db.list('PromoCode');
+      return say(true, promos.length ? promos.map(p => p.code + ' : ' + (p.type === 'amount' ? '−' + tnd(p.value) : '−' + p.value + ' %') + ', ' + (p.used || 0) + (p.limit != null ? ' / ' + p.limit : '') + ' utilisation' + ((p.used || 0) > 1 ? 's' : '') + (p.active === false ? ', arrêté' : ', actif')).join('\n') : 'Aucun code promo pour l’instant.');
+    }
+    case 'createPromo': {
+      const r = await adminHandle(db, { action: 'addPromo', code: input.code, type: input.type === 'amount' ? 'amount' : 'percent', value: input.value, limit: input.limit ?? 100 }, nowMs);
+      if (!r.ok) return say(false, r.reason === 'exists' ? 'Le code « ' + String(input.code || '').toUpperCase() + ' » existe déjà.' : 'Il me faut le code, la réduction (en % jusqu’à 100, ou en TND) et le nombre d’utilisations.', { reason: r.reason });
+      const p = r.promo;
+      return say(true, 'Code ' + p.code + ' créé : ' + (p.type === 'amount' ? '−' + tnd(p.value) : '−' + p.value + ' %') + ' sur les pièces (pas sur la livraison), ' + p.limit + ' utilisations. Il marche dès maintenant sur le site.', { code: p.code });
+    }
+    case 'promoActive': {
+      const code = String(input.code || '').trim().toUpperCase();
+      const promo = (await db.list('PromoCode')).find(p => String(p.code).toUpperCase() === code);
+      if (!promo) return say(false, 'Je ne trouve pas le code « ' + code + ' ».', { reason: 'missing' });
+      await db.update('PromoCode', promo.id, { active: input.active !== false });
+      return say(true, 'Code ' + promo.code + (input.active !== false ? ' remis en marche.' : ' arrêté : le site le refuse désormais.'), { code: promo.code });
+    }
+
+    case 'week': {
+      const monday = targetWeek(input, nowMs);
+      const settings = (await db.list('CoachingSettings'))[0] || {};
+      const confirmed = (settings.confirmedWeeks || []).includes(monday);
+      return say(true, 'Semaine du ' + ddmm(monday) + ' au ' + ddmm(addDays(monday, 6)) + (confirmed ? ' (en ligne)' : settings.confirmWeeks ? ' (pas encore en ligne)' : '') + ' :\n' + weekLines(settings, monday).join('\n'), { week: monday, confirmed });
+    }
+    case 'setWeek': {
+      const monday = targetWeek(input, nowMs);
+      const given = [], errors = [];
+      for (const d of input.days || []) { const day = dayOf(d, monday); if (day.error) errors.push(day.error); else given.push(day); }
+      if (errors.length) return say(false, 'Je n’ai pas compris : ' + errors.join(', ') + '. Redites-moi ces jours, par exemple « lundi 10h–13h ».', { reason: 'parse' });
+      if (!given.length) return say(false, 'Quels jours et quelles heures êtes-vous libre la semaine du ' + ddmm(monday) + ' ?', { reason: 'empty' });
+      // Her message covers the whole week: a day she didn't name is closed, unless she asked to keep her usual hours.
+      const named = new Set(given.map(d => d.date));
+      const days = given.slice();
+      if (input.rest !== 'usual') for (let i = 0; i < 7; i++) { const date = addDays(monday, i); if (!named.has(date)) days.push({ date, closed: true }); }
+      const r = await confirmWeek(db, { week: monday, days });
+      const bookings = (await db.list('CoachingBooking')).filter(b => b.status === 'confirmed' && weekOf(b.date) === monday);
+      return say(true, 'C’est en ligne : la semaine du ' + ddmm(monday) + ' au ' + ddmm(addDays(monday, 6)) + ' est ouverte aux réservations avec ces horaires :\n' + weekLines(r.settings, monday).join('\n')
+        + (bookings.length ? '\nDéjà réservé cette semaine : ' + bookings.map(b => DAY_NAMES[new Date(b.date + 'T12:00:00Z').getUTCDay()] + ' ' + ddmm(b.date) + ' ' + b.start + '–' + b.end).join(', ') + '.' : ''), { week: monday });
+    }
+
+    case 'report': {
+      const span = /^\d{4}-\d{2}-\d{2}$/.test(String(input.from || '')) && /^\d{4}-\d{2}-\d{2}$/.test(String(input.to || '')) ? { from: input.from, to: input.to } : lastWeek(nowMs);
+      const n = await numbers(db, span.from, span.to);
+      return say(true, reportLines(n).join('\n'), { numbers: n });
+    }
+    default:
+      return say(false, 'Action inconnue. Actions possibles : ' + ACTIONS.join(', ') + '.', { reason: 'action' });
+  }
+}
+
+
+return { ACTIONS, handle };
 })();
 
 const CATALOG = [{"id":"bracelet-bazi","name":"Bracelet BaZi sur mesure","custom":true,"price":{"min":140,"max":180,"currency":"TND","confirmationRequired":true},"options":{"variant":["Composition sur mesure"]},"availability":"made-to-order"},{"id":"collier-bazi","name":"Collier BaZi complet","custom":true,"price":{"min":320,"max":320,"currency":"TND","confirmationRequired":false},"options":{"variant":["Composition sur mesure"]},"availability":"made-to-order"},{"id":"bracelet-amour","name":"Bracelet Énergie Amour","custom":false,"price":{"min":100,"max":100,"currency":"TND","confirmationRequired":false},"variantPrices":{"Quartz rose uni · 100 TND":100,"Composition avec cœur · tarif à confirmer":null},"options":{"variant":["Quartz rose uni · 100 TND","Composition avec cœur · tarif à confirmer"]},"availability":"quote"},{"id":"porte-cles-pierre","name":"Porte-clés Pierre","custom":false,"price":null,"options":{},"availability":"quote"},{"id":"porte-cles-arbre-vie","name":"Porte-clés Arbre de Vie","custom":false,"price":null,"options":{},"availability":"quote"},{"id":"portefeuille-hafidha","name":"Portefeuille Hafidha El Mel","custom":true,"price":{"min":120,"max":120,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"carte-million-dollar","name":"Carte Million Dollar dorée","custom":false,"price":{"min":45,"max":50,"currency":"TND","confirmationRequired":false},"variantPrices":{"Petite · 16 × 5,5 cm":45,"Grande · 19 × 6 cm":50},"options":{"variant":["Petite · 16 × 5,5 cm","Grande · 19 × 6 cm"]},"availability":"quote"},{"id":"decor-abondance","name":"Décor Abondance doré","custom":false,"price":{"min":60,"max":60,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"cle-de-vie","name":"Clé de Vie dorée · Ankh","custom":false,"price":{"min":70,"max":70,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"fleur-de-vie","name":"Décor Fleur de Vie dorée","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"pendentif-voiture-fleur","name":"Pendentif voiture · Fleur de Vie","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"pendentif-voiture-ankh","name":"Pendentif voiture · Clé de Vie","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"livre-tajalliyati-2027","name":"Livre « Tajalliyati 2027 »","custom":false,"price":{"min":60,"max":60,"currency":"TND","confirmationRequired":false},"formatPrices":{"PDF":null},"options":{"format":["Livre imprimé","PDF"]},"availability":"quote"},{"id":"livre-excellence","name":"Livre « Votre excellence est votre choix »","custom":false,"price":{"min":35,"max":45,"currency":"TND","confirmationRequired":false},"variantPrices":{"Primaire":35,"Collège et lycée":42,"Baccalauréat":45},"formatPrices":{"PDF":null},"options":{"variant":["Primaire","Collège et lycée","Baccalauréat"],"format":["Livre imprimé","PDF"]},"availability":"quote"},{"id":"accessoires-apprentissage","name":"Accessoires Énergie d’apprentissage","custom":true,"price":{"min":100,"max":130,"currency":"TND","confirmationRequired":false},"variantPrices":{"Bracelet":100,"Collier sur cordon":100,"Collier sur chaîne dorée":130},"options":{"variant":["Bracelet","Collier sur cordon","Collier sur chaîne dorée"]},"availability":"made-to-order"},{"id":"bouteille-verre","name":"Bouteille d’eau en verre","custom":false,"price":{"min":55,"max":55,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"collier-cle","name":"Collier Clé","custom":false,"price":{"min":45,"max":55,"currency":"TND","confirmationRequired":false},"variantPrices":{"Collier standard":45,"Collier long":55},"options":{"variant":["Collier standard","Collier long"]},"availability":"quote"},{"id":"pieces-feng-shui","name":"Pièces chinoises Feng Shui","custom":false,"price":{"min":45,"max":45,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"grenouille-fortune","name":"Grenouille de la fortune","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"trophee-amour","name":"Trophée d’Amour","custom":false,"price":{"min":115,"max":115,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"bouteille-amour","name":"Bouteille de l’Amour","custom":false,"price":{"min":55,"max":55,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-amour","name":"Porte-clés Amour","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-chance","name":"Porte-clés Chance","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-voyage","name":"Porte-clés Voyage","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-protection","name":"Porte-clés Protection","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"}];
@@ -1071,9 +1461,10 @@ const CATALOG = [{"id":"bracelet-bazi","name":"Bracelet BaZi sur mesure","custom
 // The `db` interface the rules expect, on Base44's entities with the service role (the functions check who may do
 // what themselves). updateWhere uses updateMany with the conditions that must still hold, and counts what changed.
 // Base44's updateMany takes update operators ({ $set: ... }) and answers { success, updated, has_more }.
-const { shop, coaching, payments, notify, admin } = {
+const { shop, coaching, payments, notify, admin, stats, assistant } = {
   shop: __mods['base44/server/shop.js'], coaching: __mods['base44/server/coaching.js'], payments: __mods['base44/server/payments.js'],
-  notify: __mods['base44/server/notify.js'], admin: __mods['base44/server/admin.js']
+  notify: __mods['base44/server/notify.js'], admin: __mods['base44/server/admin.js'], stats: __mods['base44/server/stats.js'],
+  assistant: __mods['base44/server/assistant.js']
 };
 function makeDb(base44) {
   const E = name => base44.asServiceRole.entities[name];
@@ -1152,6 +1543,27 @@ function channels(base44) {
 }
 // Tells Rayda (agent first, backup e-mail only if the agent fails) and returns the message's log.
 function notifyRayda(base44, db, payload) { return notify.notify(db, channels(base44), payload, Date.now()); }
+// The site's own address, for links in messages and Konnect's return pages (SITE_URL once a domain is chosen).
+const siteOrigin = req => (secrets.get('SITE_URL') || new URL(req.url).origin).replace(/\/$/, '');
+// What Rayda reads under each kind of message, by channel: on WhatsApp how to answer her agent, by e-mail where to
+// do it in the admin.
+const NOTES = {
+  order: origin => ({
+    agentNote: 'Pour confirmer cette commande, répondez à ce message : OK. Pour l’annuler : ANNULER.',
+    emailNote: 'Confirmez-la dans l’espace admin (Commandes, statut « Confirmée ») : ' + origin + '/admin/orders/ — le stock baisse à la confirmation.'
+  }),
+  stock: origin => ({
+    agentNote: 'Répondez avec le nombre à ajouter (par exemple « +5 »), ou « non » pour laisser ainsi.',
+    emailNote: 'Changez le stock dans l’espace admin : ' + origin + '/admin/products/'
+  })
+};
+// Pieces left at 2 or fewer after a confirmation made in the admin: Rayda is asked whether she has more.
+function lowStockMessage(low) {
+  const lines = low.map(l => l.stock === 0
+    ? '« ' + l.name + ' » est à 0 : le site l’affiche « Indisponible ».'
+    : 'Il ne reste que ' + l.stock + ' « ' + l.name + ' » en stock.');
+  return { kind: 'stock', refId: low.map(l => l.productId).join(','), subject: low.length === 1 ? 'Stock bas : ' + low[0].name : 'Stock bas : ' + low.length + ' pièces', body: lines.concat('En avez-vous d’autres ? À 0, le site affiche la pièce « Indisponible ».').join('\n') };
+}
 
 // The payment provider: Konnect once its keys are saved as secrets, else the site's demo step.
 function paymentProvider(origin) {
@@ -1160,7 +1572,8 @@ function paymentProvider(origin) {
   return payments.demoPayment(origin);
 }
 
-// ---- « shop »: public. POST { action: 'state' } · { action: 'quote' | 'order', items, promoCode, client, lang }
+// ---- « shop »: public. POST { action: 'state' } · { action: 'quote' | 'order', items, promoCode, client, lang } ·
+// { action: 'visit', first, referrer } (once per browser session, from every page)
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const base44 = createClientFromRequest(req);
@@ -1169,6 +1582,11 @@ Deno.serve(async (req) => {
   try {
     // Which pieces are sold out, and the courses: what every page may know.
     if (input.action === 'state') return json(await shop.publicState(db));
+    // A visit, for Rayda's weekly numbers: no name, no address, only the day and where it came from.
+    if (input.action === 'visit') {
+      await later(stats.recordVisit(db, { first: input.first === true, referrer: String(input.referrer || '').slice(0, 300), host: new URL(req.url).hostname }, Date.now()));
+      return json({ ok: true });
+    }
     if (input.action === 'quote') {
       const q = await shop.quote(db, CATALOG, input);
       return json({ ok: !q.problems.length, problems: q.problems, subtotal: q.subtotal, discount: q.discount, delivery: q.delivery, total: q.total, promo: q.promo ? { code: q.promo.code } : null });
@@ -1178,7 +1596,7 @@ Deno.serve(async (req) => {
       if (!r.ok) return json({ ok: false, problems: r.problems }, 409);
       // Rayda is told after the answer: the client sees the confirmation at once.
       await later((async () => {
-        const log = await notifyRayda(base44, db, { kind: 'order', refId: r.order.id, subject: 'Nouvelle commande ' + r.order.number, body: shop.orderMessage(r.order) });
+        const log = await notifyRayda(base44, db, Object.assign({ kind: 'order', refId: r.order.id, subject: 'Nouvelle commande ' + r.order.number, body: shop.orderMessage(r.order) }, NOTES.order(siteOrigin(req))));
         if (log?.status === 'sent') await db.update('Order', r.order.id, { notifiedAt: new Date().toISOString() });
       })());
       return json({ ok: true, number: r.order.number, total: r.order.total, totalMax: r.order.totalMax, discount: r.order.discount, priceToConfirm: r.order.priceToConfirm });

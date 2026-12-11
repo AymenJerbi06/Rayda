@@ -50,7 +50,7 @@ await check('the server prices from the catalog, not from the browser', async ()
   const r = await shop.createOrder(db, catalog, { items: [Object.assign({ price: 1 }, amour)], client }, NOW);
   assert.equal(r.order.items[0].price, 100);
 });
-await check('a counted piece: two buyers want the last one at the same moment; one gets it', async () => {
+await check('a counted piece: two buyers want the last one at the same moment; one order holds it', async () => {
   const db = memoryDb();
   await db.create('StockItem', { productId: 'bracelet-amour', stock: 1, soldOut: false });
   const [a, b] = await Promise.all([
@@ -60,7 +60,9 @@ await check('a counted piece: two buyers want the last one at the same moment; o
   assert.equal([a, b].filter(r => r.ok).length, 1);
   const loser = [a, b].find(r => !r.ok);
   assert.ok(['sold_out', 'not_enough', 'stock_changed'].includes(loser.problems[0].reason), JSON.stringify(loser.problems));
-  assert.deepEqual(db.tables.StockItem.map(s => [s.stock, s.soldOut]), [[0, true]]);
+  // Held, not taken: her stock goes down only when she confirms.
+  assert.deepEqual(db.tables.StockItem.map(s => [s.stock, s.reserved]), [[1, 1]]);
+  assert.deepEqual((await shop.publicState(db)).soldOut, ['bracelet-amour']);
   assert.equal(db.tables.Order.length, 1);
 });
 await check('more pieces than are left are refused, with how many are left', async () => {
@@ -97,12 +99,12 @@ await check('a code\'s last use, wanted by two buyers at once, goes to one', asy
   assert.equal(rs.filter(r => r.ok).length, 1);
   assert.equal(db.tables.PromoCode[0].used, 1);
 });
-await check('a refused code gives the stock back', async () => {
+await check('a refused code frees the piece its order was holding', async () => {
   const db = memoryDb();
-  await db.create('StockItem', { productId: 'bracelet-amour', stock: 5, soldOut: false });
+  await db.create('StockItem', { productId: 'bracelet-amour', stock: 5, reserved: 0, soldOut: false });
   await db.create('PromoCode', { code: 'DERNIER', type: 'amount', value: 10, limit: 1, used: 0, active: true });
   await Promise.all([1, 2].map(() => shop.createOrder(db, catalog, { items: [amour], promoCode: 'DERNIER', client }, NOW)));
-  assert.equal(db.tables.StockItem[0].stock, 4); // one order went through, the other's piece came back
+  assert.deepEqual([db.tables.StockItem[0].stock, db.tables.StockItem[0].reserved], [5, 1]); // one order holds a piece
 });
 await check('delivery: 7 TND for a printed book, nothing for a PDF; a PDF needs an e-mail', async () => {
   const db = memoryDb();
@@ -124,17 +126,50 @@ await check('a BaZi piece needs the birth date; the phone must match twice', asy
   const r3 = await shop.createOrder(db, catalog, { items: [bazi], client: Object.assign({}, client, { birthDate: '1990-04-12' }) }, NOW);
   assert.ok(r3.ok); assert.equal(r3.order.priceToConfirm, true); assert.equal(r3.order.total, 147); assert.equal(r3.order.totalMax, 187);
 });
-await check('cancelling gives counted pieces back; un-cancelling takes them, or refuses', async () => {
+await check('Rayda\'s OK takes the piece from her stock; cancelling gives it back; a cancelled order can\'t come back without stock', async () => {
   const db = memoryDb();
-  await db.create('StockItem', { productId: 'bracelet-amour', stock: 1, soldOut: false });
-  const r = await shop.createOrder(db, catalog, { items: [amour], client }, NOW);
-  assert.equal(db.tables.StockItem[0].stock, 0);
-  assert.ok((await shop.setOrderStatus(db, r.order.id, 'Annulée')).ok);
-  assert.deepEqual([db.tables.StockItem[0].stock, db.tables.StockItem[0].soldOut], [1, false]);
-  await shop.createOrder(db, catalog, { items: [amour], client }, NOW); // someone else takes it meanwhile
+  await db.create('StockItem', { productId: 'bracelet-amour', stock: 3, reserved: 0, soldOut: false });
+  const r = await shop.createOrder(db, catalog, { items: [Object.assign({}, amour, { quantity: 2 })], client }, NOW);
+  const row = () => [db.tables.StockItem[0].stock, db.tables.StockItem[0].reserved];
+  assert.deepEqual(row(), [3, 2]); // held while it waits for her OK
+  const ok = await shop.setOrderStatus(db, r.order.id, 'Confirmée', catalog, NOW);
+  assert.ok(ok.ok); assert.deepEqual(row(), [1, 0]);
+  assert.deepEqual(ok.low, [{ name: 'Bracelet Énergie Amour', productId: 'bracelet-amour', stock: 1 }]); // 2 or fewer: she is asked
+  assert.ok(ok.order.confirmedAt);
+  assert.ok((await shop.setOrderStatus(db, r.order.id, 'Livrée')).ok); assert.deepEqual(row(), [1, 0]);
+  assert.ok((await shop.setOrderStatus(db, r.order.id, 'Annulée')).ok); assert.deepEqual(row(), [3, 0]);
+  await shop.createOrder(db, catalog, { items: [Object.assign({}, amour, { quantity: 2 })], client }, NOW); // someone else holds two
+  await db.update('StockItem', db.tables.StockItem[0].id, { stock: 2 }); // and Rayda counts one less
   const back = await shop.setOrderStatus(db, r.order.id, 'Confirmée');
   assert.equal(back.ok, false); assert.equal(back.reason, 'not_enough');
   assert.equal((await shop.setOrderStatus(db, r.order.id, 'Expédiée')).reason, 'status');
+});
+await check('cancelling an order she hadn\'t confirmed frees what it held; her stock never moved', async () => {
+  const db = memoryDb();
+  await db.create('StockItem', { productId: 'bracelet-amour', stock: 1, reserved: 0, soldOut: false });
+  const r = await shop.createOrder(db, catalog, { items: [amour], client }, NOW);
+  assert.ok((await shop.setOrderStatus(db, r.order.id, 'Annulée')).ok);
+  assert.deepEqual([db.tables.StockItem[0].stock, db.tables.StockItem[0].reserved], [1, 0]);
+  assert.deepEqual((await shop.publicState(db)).soldOut, []);
+});
+await check('two orders hold the last two pieces; Rayda lowers her count to one: the first OK goes through, the second is refused', async () => {
+  const db = memoryDb();
+  await db.create('StockItem', { productId: 'bracelet-amour', stock: 2, reserved: 0, soldOut: false });
+  const a = await shop.createOrder(db, catalog, { items: [amour], client }, NOW);
+  const b = await shop.createOrder(db, catalog, { items: [amour], client }, NOW);
+  await db.update('StockItem', db.tables.StockItem[0].id, { stock: 1 });
+  assert.ok((await shop.setOrderStatus(db, a.order.id, 'Confirmée')).ok);
+  const second = await shop.setOrderStatus(db, b.order.id, 'Confirmée');
+  assert.deepEqual([second.ok, second.reason, second.stock], [false, 'not_enough', 0]);
+});
+await check('pieces made for one person and PDFs never touch the stock, even with a count', async () => {
+  const db = memoryDb();
+  await db.create('StockItem', { productId: 'bracelet-bazi', stock: 1, reserved: 0, soldOut: false });
+  await db.create('StockItem', { productId: 'livre-tajalliyati-2027', stock: 1, reserved: 0, soldOut: false });
+  const r = await shop.createOrder(db, catalog, { items: [{ productId: 'bracelet-bazi', quantity: 3 }, { productId: 'livre-tajalliyati-2027', quantity: 2, format: 'PDF' }], client: Object.assign({}, client, { birthDate: '1990-04-12', email: 'a@b.tn' }) }, NOW);
+  assert.ok(r.ok, JSON.stringify(r.problems));
+  assert.ok((await shop.setOrderStatus(db, r.order.id, 'Confirmée')).ok);
+  assert.deepEqual(db.tables.StockItem.map(s => [s.stock, s.reserved]), [[1, 0], [1, 0]]);
 });
 await check('the message for Rayda: the order, the total, how it is paid, and not the goals', async () => {
   const db = memoryDb();

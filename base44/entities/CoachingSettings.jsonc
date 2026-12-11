@@ -166,6 +166,11 @@
       "type": "string",
       "format": "date",
       "description": "The week the last Sunday reminder asked about"
+    },
+    "reportSentFor": {
+      "type": "string",
+      "format": "date",
+      "description": "The week the last Saturday message (numbers and the question about her hours) asked about"
     }
   },
   "rls": {

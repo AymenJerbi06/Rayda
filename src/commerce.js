@@ -15,6 +15,18 @@ let quoteTimer = null;
 let quoteRun = 0;
 let stateRequest = null;
 try { items = normalizeSelection(JSON.parse(localStorage.getItem(key) || '[]'), products); } catch { /* A malformed or blocked store starts empty. */ }
+// One visit per browser session, for Rayda's weekly numbers: whether it is this browser's first visit, and the page
+// that sent it (Instagram, Facebook…). No name and nothing else. With the browser's storage blocked, nothing is counted.
+(function countVisit() {
+  try {
+    if (sessionStorage.getItem('is-visit')) return;
+    sessionStorage.setItem('is-visit', '1');
+    const first = !localStorage.getItem('is-seen');
+    localStorage.setItem('is-seen', '1');
+    const referrer = document.referrer && new URL(document.referrer).host !== location.host ? document.referrer : '';
+    call('shop', { action: 'visit', first, referrer }, { timeout: 5000 }).catch(() => {});
+  } catch { /* Storage blocked: no count rather than a count on every page. */ }
+})();
 const selection = document.getElementById('s-selection');
 let dialogTrigger;
 

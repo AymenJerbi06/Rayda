@@ -1,0 +1,22 @@
+// Visits per day (Tunis time), for Rayda's Saturday numbers. Each browser session counts once; no name, address or
+// device is kept, only the day, whether it was a first visit and where it came from (Instagram, Facebook, direct…).
+// Written only by the shop function (base44/server/stats.js).
+{
+  "name": "DailyStat",
+  "type": "object",
+  "title": "Visites du jour",
+  "description": "Visits per day: count, first visits, and where they came from.",
+  "properties": {
+    "date": { "type": "string", "format": "date" },
+    "visits": { "type": "integer", "minimum": 0, "default": 0 },
+    "newVisitors": { "type": "integer", "minimum": 0, "default": 0 },
+    "sources": { "type": "object", "description": "Visits by source: Instagram, Facebook, TikTok, Google, WhatsApp, direct, autre" }
+  },
+  "required": ["date"],
+  "rls": {
+    "create": false,
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

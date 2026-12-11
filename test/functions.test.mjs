@@ -47,7 +47,7 @@ const settle = async () => { while (background.length) await Promise.all(backgro
 const handlers = {};
 globalThis.Deno = { serve: fn => fn };
 const dir = mkdtempSync(path.join(tmpdir(), 'b44-'));
-for (const name of ['shop', 'admin', 'coaching', 'konnectWebhook', 'agendaReminder', 'notifyWatchdog']) {
+for (const name of ['shop', 'admin', 'assistant', 'coaching', 'konnectWebhook', 'weeklyReport', 'agendaReminder', 'notifyWatchdog']) {
   const src = readFileSync(new URL(`../base44/functions/${name}/entry.ts`, import.meta.url), 'utf8')
     .replace('import { createClientFromRequest } from "npm:@base44/sdk";', 'const { createClientFromRequest } = globalThis.__b44;')
     .replace('import { secrets, waitUntil } from "base44:runtime";', 'const { secrets, waitUntil } = globalThis.__b44;')
@@ -75,7 +75,7 @@ let conversationCalls = [];
 const agentSecrets = { SUPERAGENT_ID: 'agent-1', SUPERAGENT_CONVERSATION_ID: 'conv-1', BASE44_API_TOKEN: 'token-1' };
 
 await entity('ShopSettings').create({ deliveryFee: 7, backupEmail: 'backup@example.tn' });
-await entity('StockItem').create({ productId: 'collier-cle', stock: 1, soldOut: false });
+await entity('StockItem').create({ productId: 'collier-cle', stock: 1, reserved: 0, soldOut: false });
 await entity('PromoCode').create({ code: 'BIENVENUE10', type: 'percent', value: 10, limit: 50, used: 0, active: true });
 await entity('CoachingSettings').create({ sessions: [{ minutes: 60, price: 90, enabled: true }], confirmWeeks: false, example: false, exceptions: [{ date: addDays(MONDAY, 1), closed: true, note: 'Rendez-vous chez le médecin' }] });
 const client = { name: 'Sirine B.', phone: '20 123 456', phoneConfirm: '+216 20123456', address: '12 Rue de Marseille', city: 'Tunis' };
@@ -86,14 +86,16 @@ await check('shop: a quote with a promo code, without the code\'s record', async
   assert.equal(r.ok, true); assert.equal(r.discount.min, 6); assert.equal(r.total.min, 56);
   assert.deepEqual(r.promo, { code: 'BIENVENUE10' });
 });
-await check('shop: an order is saved and the stock goes down; with no agent yet, Rayda is told by the backup e-mail', async () => {
+await check('shop: an order is saved and holds its piece; with no agent yet, Rayda is told by the backup e-mail, with the admin\'s link', async () => {
   const res = await post('shop', { action: 'order', items: [{ productId: 'collier-cle', quantity: 1, variant: 'Collier long' }], promoCode: 'BIENVENUE10', client });
   const r = await res.json();
   assert.equal(res.status, 200, JSON.stringify(r)); assert.match(r.number, /^IS-\d{6}-[A-Z0-9]{4}$/);
   await settle();
-  assert.deepEqual([tables.StockItem[0].stock, tables.StockItem[0].soldOut], [0, true]);
+  assert.deepEqual([tables.StockItem[0].stock, tables.StockItem[0].reserved], [1, 1]); // held until Rayda's OK
   assert.equal(tables.PromoCode[0].used, 1);
   assert.equal(mails.length, 1); assert.equal(mails[0].to, 'backup@example.tn'); assert.match(mails[0].body, /Collier Clé \(Collier long\) × 1 : 55 TND/);
+  assert.match(mails[0].body, /\/admin\/orders\/ — le stock baisse à la confirmation/); assert.doesNotMatch(mails[0].body, /répondez à ce message/);
+  assert.equal(tables.Order[0].items[0].custom, false);
   const log = tables.Notification.at(-1);
   assert.deepEqual([log.kind, log.status, log.channel], ['order', 'sent', 'email']); assert.match(log.error, /pas encore branché/);
   assert.ok(tables.Order[0].notifiedAt);
@@ -117,6 +119,7 @@ await check('agent: once set up, an order goes to Rayda through the agent only, 
   } finally { globalThis.fetch = realFetch; }
   assert.equal(agentCalls.length, 1); assert.match(agentCalls[0].url, /\/api\/agents\/agent-1\/conversations\/conv-1\/messages$/);
   assert.match(agentCalls[0].body.content, /WhatsApp/); assert.match(agentCalls[0].body.content, /Bracelet/);
+  assert.match(agentCalls[0].body.content, /répondez à ce message : OK\. Pour l’annuler : ANNULER\./); assert.doesNotMatch(agentCalls[0].body.content, /\/admin\/orders/);
   assert.equal(mails.length, before);
   assert.deepEqual([tables.Notification.at(-1).channel, tables.Notification.at(-1).status], ['agent', 'sent']);
 });
@@ -209,12 +212,19 @@ await check('admin: the orders, newest first', async () => {
   const r = await admin({ action: 'orders' });
   assert.equal(r.body.orders.length, tables.Order.length); assert.ok(r.body.orders[0].created_date >= r.body.orders.at(-1).created_date);
 });
-await check('admin: cancelling an order gives the counted piece back; un-cancelling takes it again', async () => {
+await check('admin: confirming takes the piece from the stock and asks Rayda about the last ones; cancelling gives it back', async () => {
   const order = tables.Order[0];
+  const before = mails.length;
+  const r = await admin({ action: 'orderStatus', id: order.id, status: 'Confirmée' });
+  assert.equal(r.status, 200); await settle();
+  assert.deepEqual([tables.StockItem[0].stock, tables.StockItem[0].reserved], [0, 0]);
+  const alert = mails.slice(before).find(m => /Stock bas/.test(m.subject));
+  assert.ok(alert, 'a low-stock message'); assert.match(alert.subject, /Stock bas : Collier Clé/); assert.match(alert.body, /« Collier Clé » est à 0/); assert.match(alert.body, /\/admin\/products\//);
+  assert.equal(tables.Notification.at(-1).kind, 'stock');
   assert.equal((await admin({ action: 'orderStatus', id: order.id, status: 'Annulée' })).status, 200);
-  assert.equal(tables.StockItem[0].stock, 1);
+  assert.deepEqual([tables.StockItem[0].stock, tables.StockItem[0].reserved], [1, 0]);
   assert.equal((await admin({ action: 'orderStatus', id: order.id, status: 'Confirmée' })).status, 200);
-  assert.equal(tables.StockItem[0].stock, 0);
+  assert.equal(tables.StockItem[0].stock, 0); await settle();
 });
 await check('admin: stock, back to « sur commande », and a sold-out switch', async () => {
   await admin({ action: 'stock', productId: 'collier-cle', stock: 4, soldOut: false });
@@ -320,13 +330,116 @@ await check('coaching: confirming a week is Rayda\'s only', async () => {
   assert.equal((await admin({ action: 'confirmWeek', week: '2026-12-21', days: [] })).status, 200);
   assert.deepEqual(tables.CoachingSettings[0].confirmedWeeks, ['2026-12-21']);
 });
-await check('agendaReminder: one message a week, with next week\'s days', async () => {
+await check('agendaReminder: on Sunday, once, only while next week isn\'t online', async () => {
   const before = mails.length;
   await handlers.agendaReminder(new Request(site + '/functions/agendaReminder', { method: 'POST' }));
   await handlers.agendaReminder(new Request(site + '/functions/agendaReminder', { method: 'POST' }));
   const sent = mails.slice(before);
-  assert.equal(sent.length, 1); assert.match(sent[0].subject, /Vos disponibilités pour la semaine du/);
-  assert.match(sent[0].body, /lundi \d\d\/\d\d : /);
+  assert.equal(sent.length, 1); assert.match(sent[0].subject, /Vos horaires de la semaine du \d\d\/\d\d/);
+  assert.match(sent[0].body, /ne sont pas encore en ligne/); assert.match(sent[0].body, /lundi \d\d\/\d\d : /);
+  assert.match(sent[0].body, /\/admin\/coaching\/\?semaine=\d{4}-\d\d-\d\d/);
+});
+/* ---------------------------------------------------------------- her agent at work: « assistant » */
+const ask = async (body, headers = asRayda) => { const res = await post('assistant', body, headers); return { status: res.status, body: await res.json() }; };
+const nextMonday = () => { const d = new Date(Date.now() + 3600000); const day = d.getUTCDay(); const monday = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((day + 6) % 7) + 7)); return monday.toISOString().slice(0, 10); };
+await check('assistant: only Rayda; the key works only once it is a secret', async () => {
+  assert.equal((await ask({ action: 'help' }, {})).status, 401);
+  assert.equal((await ask({ action: 'help' }, { 'x-test-user': '1' })).status, 403);
+  assert.equal((await ask({ action: 'help', key: 'k-123' }, {})).status, 401);
+  secretValues = { ASSISTANT_KEY: 'k-123' };
+  try { assert.equal((await ask({ action: 'help', key: 'k-123' }, {})).status, 200); assert.equal((await ask({ action: 'help', key: 'nope' }, {})).status, 401); }
+  finally { secretValues = {}; }
+  const wrapped = (await ask({ payload: { action: 'pending' } })).body;
+  assert.equal(wrapped.ok, true); assert.match(wrapped.say, /attend|Aucune commande/);
+  const viaGet = await handlers.assistant(new Request(site + '/functions/assistant?action=pending', { method: 'GET', headers: asRayda }));
+  assert.equal(viaGet.status, 200);
+  const help = (await ask({ action: 'help' })).body;
+  assert.ok(help.custom.some(p => p.id === 'bracelet-bazi')); assert.ok(help.general.some(p => p.id === 'bracelet-amour'));
+  assert.ok(help.actions.includes('setWeek'));
+});
+await check('assistant: « OK » to the one order waiting confirms it, takes the piece and asks about the last ones', async () => {
+  for (const o of tables.Order.filter(o => o.status === 'Nouvelle')) o.status = 'Annulée';
+  await admin({ action: 'stock', productId: 'bracelet-amour', stock: 3, soldOut: false });
+  await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], client }); await settle();
+  const pending = (await ask({ action: 'pending' })).body;
+  assert.match(pending.say, /1 commande attend votre OK : [A-Z0-9]{4} — Sirine B\., 107 TND \(Bracelet Énergie Amour\)/);
+  const r = (await ask({ action: 'confirm' })).body;
+  assert.equal(r.ok, true, r.say); assert.match(r.say, /^Commande IS-\d{6}-[A-Z0-9]{4} confirmée : Sirine B\., 107 TND\./);
+  assert.match(r.say, /Stock : Bracelet Énergie Amour : 2\./); assert.match(r.say, /Il ne reste que 2 « Bracelet Énergie Amour »\. En avez-vous d’autres \?/);
+  const row = tables.StockItem.find(x => x.productId === 'bracelet-amour');
+  assert.deepEqual([row.stock, row.reserved], [2, 0]);
+  assert.match((await ask({ action: 'confirm', order: r.number })).body.say, /déjà « Confirmée »/);
+});
+await check('assistant: with two orders waiting, it asks which; the last four characters are enough', async () => {
+  for (let i = 0; i < 2; i++) await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], client });
+  await settle();
+  const which = (await ask({ action: 'confirm' })).body;
+  assert.deepEqual([which.ok, which.reason, which.candidates.length], [false, 'which', 2]); assert.match(which.say, /4 derniers caractères/);
+  const last = which.candidates[1];
+  const r = (await ask({ action: 'confirm', order: last.slice(-4).toLowerCase() })).body;
+  assert.equal(r.number, last); assert.match(r.say, /Il ne reste que 1/);
+  const cancel = (await ask({ action: 'cancel', order: which.candidates[0] })).body;
+  assert.match(cancel.say, /annulée/); assert.doesNotMatch(cancel.say, /reviennent/); // it hadn't been confirmed: nothing to give back
+  assert.equal(tables.StockItem.find(x => x.productId === 'bracelet-amour').reserved, 0);
+});
+await check('assistant: stock by the piece\'s name, added to, and never for a piece made to order', async () => {
+  let r = (await ask({ action: 'setStock', product: 'bracelet energie amour', stock: 5 })).body;
+  assert.equal(r.stock, 5); assert.match(r.say, /Stock de « Bracelet Énergie Amour » : 5\. Le site la montre disponible \(5 à commander\)\./);
+  r = (await ask({ action: 'addStock', product: 'Bracelet Énergie Amour', add: 2 })).body; assert.equal(r.stock, 7);
+  r = (await ask({ action: 'setStock', product: 'bracelet bazi', stock: 3 })).body; assert.deepEqual([r.ok, r.reason], [false, 'custom']);
+  r = (await ask({ action: 'setStock', product: 'porte', stock: 3 })).body; assert.equal(r.reason, 'which');
+  r = (await ask({ action: 'soldOut', product: 'bracelet-amour', soldOut: true })).body; assert.match(r.say, /Indisponible/);
+  assert.ok((await (await post('shop', { action: 'state' })).json()).soldOut.includes('bracelet-amour'));
+  await ask({ action: 'soldOut', product: 'bracelet-amour', soldOut: false });
+  assert.match((await ask({ action: 'stock' })).body.say, /Bracelet Énergie Amour : 7/);
+});
+await check('assistant: a promo code made by message works on the site at once, and can be stopped', async () => {
+  const r = (await ask({ action: 'createPromo', code: 'noel 15', type: 'percent', value: 15, limit: 20 })).body;
+  assert.match(r.say, /Code NOEL15 créé : −15 % sur les pièces \(pas sur la livraison\), 20 utilisations\./);
+  const quote = async () => (await (await post('shop', { action: 'quote', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], promoCode: 'NOEL15' })).json());
+  assert.equal((await quote()).discount.min, 15);
+  await ask({ action: 'promoActive', code: 'noel15', active: false });
+  assert.equal((await quote()).problems[0].reason, 'promo_inactive');
+  assert.match((await ask({ action: 'promos' })).body.say, /NOEL15 : −15 %, 0 \/ 20 utilisation, arrêté/);
+});
+await check('assistant: her hours in her own words go online for next week; the days she didn\'t name are closed', async () => {
+  const monday = nextMonday();
+  const bad = (await ask({ action: 'setWeek', days: [{ day: 'lundi', ranges: ['10h-9h'] }] })).body;
+  assert.equal(bad.reason, 'parse');
+  const r = (await ask({ action: 'setWeek', days: [{ day: 'lundi', ranges: ['10h-13h', '15h–18h'] }, { day: 'Mercredi', hours: ['9h à 12h30'] }] })).body;
+  assert.equal(r.ok, true, r.say); assert.equal(r.week, monday);
+  assert.match(r.say, /C’est en ligne : la semaine du \d\d\/\d\d au \d\d\/\d\d est ouverte aux réservations/);
+  assert.match(r.say, /lundi \d\d\/\d\d : 10:00–13:00, 15:00–18:00/); assert.match(r.say, /mercredi \d\d\/\d\d : 09:00–12:30/); assert.match(r.say, /mardi \d\d\/\d\d : fermé/);
+  assert.ok(tables.CoachingSettings[0].confirmedWeeks.includes(monday));
+  const agenda = (await (await post('coaching', { action: 'agenda' })).json()).settings;
+  assert.deepEqual(agenda.exceptions.find(e => e.date === monday).ranges, [['10:00', '13:00'], ['15:00', '18:00']]);
+  assert.match((await ask({ action: 'week' })).body.say, /\(en ligne\)/);
+  // Online already: the Sunday reminder stays quiet.
+  assert.equal((await (await handlers.agendaReminder(new Request(site + '/functions/agendaReminder', { method: 'POST' }))).json()).online, true);
+});
+await check('visits: once per session, from the page that sent it; the week\'s numbers add them up', async () => {
+  await post('shop', { action: 'visit', first: true, referrer: 'https://l.instagram.com/?u=x' });
+  await post('shop', { action: 'visit', first: false, referrer: '' });
+  await post('shop', { action: 'visit', first: true, referrer: 'https://www.facebook.com/' });
+  await settle();
+  const day = tables.DailyStat.at(-1);
+  assert.deepEqual([day.visits, day.newVisitors, day.sources], [3, 2, { Instagram: 1, direct: 1, Facebook: 1 }]);
+  const today = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
+  const r = (await ask({ action: 'report', from: today, to: today })).body;
+  assert.match(r.say, /• Visites : 3 \(dont 2 premières visites\)/); assert.match(r.say, /• Commandes : \d+/); assert.match(r.say, /Les plus commandés : Bracelet Énergie Amour/);
+});
+await check('weeklyReport: on Saturday, the week\'s numbers and the question about her hours, once', async () => {
+  const before = mails.length;
+  await handlers.weeklyReport(new Request(site + '/functions/weeklyReport', { method: 'POST' }));
+  await handlers.weeklyReport(new Request(site + '/functions/weeklyReport', { method: 'POST' }));
+  const sent = mails.slice(before);
+  assert.equal(sent.length, 1); assert.match(sent[0].subject, /^Votre semaine sur Issolatej, et vos horaires du \d\d\/\d\d$/);
+  assert.match(sent[0].body, /• Visites : /); assert.match(sent[0].body, /• Montant des commandes confirmées : \d+ TND/);
+  // Her hours for that week were given on WhatsApp earlier in these checks: the message shows them instead of asking.
+  assert.match(sent[0].body, /Vos horaires de coaching pour la semaine du \d\d\/\d\d au \d\d\/\d\d sont déjà en ligne :/);
+  assert.match(sent[0].body, /lundi \d\d\/\d\d : 10:00–13:00, 15:00–18:00/);
+  assert.match(sent[0].body, /Pour les changer : https:\/\/issolatej\.base44\.app\/admin\/coaching\/\?semaine=/); assert.doesNotMatch(sent[0].body, /Répondez-moi/);
+  assert.equal(tables.Notification.at(-1).kind, 'report');
 });
 await check('every message failed: the backup e-mail down too, the log says so and nothing breaks', async () => {
   secretValues = { EMAIL_DOWN: '1' };

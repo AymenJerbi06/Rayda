@@ -14,7 +14,10 @@ Deno.serve(async (req) => {
     if (input.action === 'me') return json({ ok: true, user: { name: user.full_name || '', email: user.email || '' } });
     const result = await admin.handle(db, input, Date.now(), {
       agentReady: !!agentChannel(),
-      notify: payload => notifyRayda(base44, db, payload)
+      notify: payload => notifyRayda(base44, db, payload),
+      products: shop.allProducts(CATALOG, await db.list('CustomProduct')),
+      // Confirmed in the admin: her agent asks whether she has more of what runs low (after the answer).
+      lowStock: low => later(notifyRayda(base44, db, Object.assign(lowStockMessage(low), NOTES.stock(siteOrigin(req)))))
     });
     return json(result, result.ok === false ? 409 : 200);
   } catch (error) {

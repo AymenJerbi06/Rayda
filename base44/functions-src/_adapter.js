@@ -2,9 +2,10 @@
 // The `db` interface the rules expect, on Base44's entities with the service role (the functions check who may do
 // what themselves). updateWhere uses updateMany with the conditions that must still hold, and counts what changed.
 // Base44's updateMany takes update operators ({ $set: ... }) and answers { success, updated, has_more }.
-const { shop, coaching, payments, notify, admin } = {
+const { shop, coaching, payments, notify, admin, stats, assistant } = {
   shop: __mods['base44/server/shop.js'], coaching: __mods['base44/server/coaching.js'], payments: __mods['base44/server/payments.js'],
-  notify: __mods['base44/server/notify.js'], admin: __mods['base44/server/admin.js']
+  notify: __mods['base44/server/notify.js'], admin: __mods['base44/server/admin.js'], stats: __mods['base44/server/stats.js'],
+  assistant: __mods['base44/server/assistant.js']
 };
 function makeDb(base44) {
   const E = name => base44.asServiceRole.entities[name];
@@ -83,6 +84,27 @@ function channels(base44) {
 }
 // Tells Rayda (agent first, backup e-mail only if the agent fails) and returns the message's log.
 function notifyRayda(base44, db, payload) { return notify.notify(db, channels(base44), payload, Date.now()); }
+// The site's own address, for links in messages and Konnect's return pages (SITE_URL once a domain is chosen).
+const siteOrigin = req => (secrets.get('SITE_URL') || new URL(req.url).origin).replace(/\/$/, '');
+// What Rayda reads under each kind of message, by channel: on WhatsApp how to answer her agent, by e-mail where to
+// do it in the admin.
+const NOTES = {
+  order: origin => ({
+    agentNote: 'Pour confirmer cette commande, répondez à ce message : OK. Pour l’annuler : ANNULER.',
+    emailNote: 'Confirmez-la dans l’espace admin (Commandes, statut « Confirmée ») : ' + origin + '/admin/orders/ — le stock baisse à la confirmation.'
+  }),
+  stock: origin => ({
+    agentNote: 'Répondez avec le nombre à ajouter (par exemple « +5 »), ou « non » pour laisser ainsi.',
+    emailNote: 'Changez le stock dans l’espace admin : ' + origin + '/admin/products/'
+  })
+};
+// Pieces left at 2 or fewer after a confirmation made in the admin: Rayda is asked whether she has more.
+function lowStockMessage(low) {
+  const lines = low.map(l => l.stock === 0
+    ? '« ' + l.name + ' » est à 0 : le site l’affiche « Indisponible ».'
+    : 'Il ne reste que ' + l.stock + ' « ' + l.name + ' » en stock.');
+  return { kind: 'stock', refId: low.map(l => l.productId).join(','), subject: low.length === 1 ? 'Stock bas : ' + low[0].name : 'Stock bas : ' + low.length + ' pièces', body: lines.concat('En avez-vous d’autres ? À 0, le site affiche la pièce « Indisponible ».').join('\n') };
+}
 
 // The payment provider: Konnect once its keys are saved as secrets, else the site's demo step.
 function paymentProvider(origin) {

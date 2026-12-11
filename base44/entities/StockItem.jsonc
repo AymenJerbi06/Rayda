@@ -2,7 +2,7 @@
   "name": "StockItem",
   "type": "object",
   "title": "Stock",
-  "description": "Stock per product (admin_stock). No stock count means the piece is made to order.",
+  "description": "Stock per product: how many pieces Rayda has (stock) and how many orders waiting for her OK hold (reserved). No stock count means the piece is not counted. Pieces made for one person and PDFs are never counted.",
   "properties": {
     "productId": {
       "type": "string"
@@ -10,6 +10,12 @@
     "stock": {
       "type": "integer",
       "minimum": 0
+    },
+    "reserved": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0,
+      "description": "Pieces held by orders still « Nouvelle »; taken from stock when Rayda confirms"
     },
     "soldOut": {
       "type": "boolean",

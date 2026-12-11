@@ -140,11 +140,16 @@ The rules live in plain files that the site, the admin, the tests and the server
 `base44/server/` runs those rules over Base44's data. `scripts/build-functions.mjs` writes the five functions in
 `base44/functions/` from `base44/functions-src/`. Run it again after changing any of these.
 
-- **Stock:**
-  - A piece with no number stays available, like every piece today and every made-to-order piece. Once Rayda types
-    a number, each order takes from it.
-  - At 0 the piece is « épuisé ». An order for more pieces than are left is refused, saying how many are left.
-  - Cancelling an order gives its pieces back. Un-cancelling takes them again, or is refused if they're gone.
+- **Stock** (since 11 December; see « Rayda's agent » for how she confirms):
+  - Pieces composed for one person (`custom` in the catalog: BaZi, the wallet, the learning accessories, and pieces
+    she adds as « sur mesure ») and PDFs have no stock, ever. The other pieces (« prêtes à offrir ») are counted
+    once she gives a number; until then they stay available.
+  - A new order **holds** its counted pieces (`StockItem.reserved`), so the site never sells one she doesn't have:
+    what a visitor can order is the stock minus what is held. Her **stock goes down when she confirms the order**
+    (her « OK » to the agent, or « Confirmée » in the admin). Cancelling an order she hadn't confirmed frees what it
+    held; cancelling a confirmed one puts its pieces back in the stock.
+  - At 0 left the site says « Indisponible ». An order for more pieces than are left is refused, saying how many.
+  - A confirmation that leaves 2 pieces or fewer asks her whether she has more.
 - **Promo codes:**
   - A code is checked on the server, in any letter case: switched on, uses left.
   - A percentage or an amount comes off the pieces, never the delivery, and never below zero.
@@ -162,12 +167,10 @@ The rules live in plain files that the site, the admin, the tests and the server
   - Rayda can cancel a paid session, and its slot comes back.
 - **Weekly confirmation** (`confirmWeeks`):
   - A week opens for booking only once Rayda confirms it. Her usual hours are filled in, and any day she changes wins.
-  - The Sunday reminder (`agendaReminder`) runs from a scheduled Base44 workflow, every Sunday at 18:00 Tunis time
-    (workflows need the Builder plan).
-  - The reminder reaches her like every message (her agent on WhatsApp first, the backup e-mail only if it fails)
-    and links to the admin's week page, where she confirms or changes the week.
-  - Answering with her hours on WhatsApp would need the agent to write them into the site. Not built: the message
-    doesn't offer it.
+  - Since 11 December she gives her hours to her agent (see « Rayda's agent »): every Saturday at 10:00 (Tunis) the
+    `weeklyReport` workflow sends her the week's numbers and asks for next week's hours; her answer goes online at
+    once. On Sunday at 12:00, `agendaReminder` asks once more only if the week isn't online yet. Workflows need
+    the Builder plan.
 - **Konnect:**
   - `base44/server/payments.js` follows Konnect's documented API: `POST /payments/init-payment` (amount in millimes)
     and `GET /payments/:id`.
@@ -176,8 +179,8 @@ The rules live in plain files that the site, the admin, the tests and the server
     demo payment step stays.
   - Another provider (Flouci, Paymee, ClicToPay) would be one more adapter with the same two methods.
 - **Checks:**
-  - `node test/backend.test.mjs`: 24 checks, with interleaved requests.
-  - `node test/functions.test.mjs`: 31 checks of the generated functions against a stand-in for Base44, Konnect,
+  - `node test/backend.test.mjs`: 27 checks, with interleaved requests.
+  - `node test/functions.test.mjs`: 39 checks of the generated functions against a stand-in for Base44, Konnect,
     the agent and the e-mail.
   - `npm test`: the site's 45.
 - **Checked on Base44 itself (10 December),** with a temporary check function that removed everything it made and
@@ -206,8 +209,12 @@ coaching and admin pages now talk to the functions instead of the browser's `loc
   - `shop`: `state` (what's sold out, the delivery fee, the courses), `quote` (the total with a code) and `order`.
   - `coaching`: `agenda`, `availability`, `hold`, `status`, `cancel` and, without Konnect, `confirmDemo`.
   - `admin`: everything Rayda's pages do. Signed-out callers get 401, signed-in non-admins 403.
-  - `konnectWebhook`, `agendaReminder` (Sundays) and `notifyWatchdog` (every 15 minutes).
+  - `assistant`: what Rayda's agent does on the site when she answers it (see « Rayda's agent »).
+  - `konnectWebhook`, `weeklyReport` (Saturdays), `agendaReminder` (Sundays) and `notifyWatchdog` (every 15
+    minutes).
   - `adminOrders` is gone: `admin` replaces it.
+  - `shop` also counts visits (`visit`, once per browser session, from every page) for the Saturday numbers:
+    `DailyStat` keeps only the day, how many visits, how many first visits, and where they came from.
 - **Checkout:**
   - The delivery fee comes from the settings. A sold-out piece says « Indisponible » and can't be added.
   - A promo code field (« Code promo (facultatif) », « رمز التخفيض (اختياري) ») with « Appliquer »: the
@@ -225,7 +232,8 @@ coaching and admin pages now talk to the functions instead of the browser's `loc
     the app (App Users). The old demo password is gone.
   - Orders (with the wallet's birth date and goals, and the code used), stock, pieces, packs, promo codes,
     coaching hours and bookings, the week to confirm, courses and settings: all saved in Base44.
-  - Cancelling an order gives its stock back.
+  - Confirming an order takes its pieces from the stock; cancelling a confirmed order gives them back. The products
+    page shows how many pieces are held by orders waiting for her OK.
 - **Messages to Rayda** (`base44/server/notify.js`), for each order, each booked session, each refund to make and
   the Sunday reminder:
   1. **The agent first:** the function asks Rayda's Superagent to send the message to her on WhatsApp, word for
@@ -255,58 +263,110 @@ coaching and admin pages now talk to the functions instead of the browser's `loc
   computer can open it.
 - **Still to set up on Base44 after the push and Publish:**
   - Rayda's account invited to the app as admin, and the backup address saved in the admin.
-  - Two workflows: `agendaReminder` on Sundays at 18:00 (Tunis), `notifyWatchdog` every 15 minutes.
+  - Three workflows: `weeklyReport` on Saturdays at 10:00 (Tunis, 09:00 UTC), `agendaReminder` on Sundays at 12:00
+    (11:00 UTC), `notifyWatchdog` every 15 minutes.
   - The Superagent (see « Rayda's agent » below) and its two secrets; the Konnect keys when Rayda has them.
 
 ## Rayda's agent (WhatsApp), and the backup e-mail
 
-**What it does:** each new order, each booked session, each refund to make and the Sunday question reach Rayda on
-WhatsApp through a Superagent in her Base44 account. Every message carries what she needs: the pieces with their
-option and quantity, the code used, the delivery, the total, « Paiement à la livraison » or « Payé en ligne », and
-the client's name, phone, city and address. If the agent can't send it, the same message goes once to the backup
-e-mail. The agent spends **message credits**; the e-mail spends **integration credits** (about 1 per e-mail, 3,000
-e-mails a month on Builder). They are separate, so the e-mail still works when the agent's credits run out.
+**What it does** (the user's design, 11 December): the agent is Rayda's line to her site, both ways.
 
-**Setting it up** (about ten minutes, with Rayda's phone at hand):
+- **The site tells her**, on WhatsApp:
+  - each new order: the pieces with option and quantity, the code used, the delivery, the total, « Paiement à la
+    livraison » or « Payé en ligne », the client's name, phone, city and address, then « Pour confirmer cette
+    commande, répondez à ce message : OK. Pour l’annuler : ANNULER. »;
+  - each booked session, each refund to make;
+  - a piece running low after a confirmation made in the admin (« Il ne reste que 2 … »);
+  - every Saturday at 10:00: the last seven days (visits and where they came from, orders confirmed, cancelled and
+    waiting, the share of visits that ordered, confirmed revenue, the most ordered pieces, promo codes used,
+    coaching sessions) and the question about next week's hours; on Sunday at 12:00, a reminder only if they
+    aren't online yet.
+- **She answers, and the site changes at once** (the agent runs the app's `assistant` function as her):
+  - « OK » in reply to an order: the order becomes « Confirmée » and its pieces leave the stock. If 2 or fewer are
+    left, the agent asks whether she has more; a number adds them, « non » leaves it (at 0 the site says
+    « Indisponible »). « non » rather than « ok », so it is never taken for the OK to another order. « ANNULER » cancels; she can also say an order was delivered.
+  - A stock count for a piece (« j’ai 10 bracelets Énergie Amour »), a piece to mark épuisée or back on sale.
+  - A promo code to create (« un code NOEL15 de 15 % pour 20 clientes ») or to stop.
+  - Her free times for next week, in her own words (« lundi 10h–13h et 15h–18h, mercredi 9h–12h, le reste
+    fermé »): the week goes online for bookings as she said it; a day she doesn't name is closed unless she says
+    « comme d’habitude ».
+  - Questions: orders waiting, the last orders, the stock, the codes, the week's numbers, her hours.
+- **If the agent can't send a message** (out of message credits, not linked, an error), the same message goes once
+  to the backup e-mail, with a link to the admin page where she does the same thing. The agent spends **message
+  credits**; the e-mail spends **integration credits** (about 1 per e-mail, 3,000 e-mails a month on Builder).
+  They are separate, so the e-mail still works when the agent's credits run out.
+
+**Setting it up** (about fifteen minutes, with Rayda's phone at hand):
 
 1. In Rayda's Base44 account, the one that holds Issolatej, click **Agent** at the top of the sidebar. If Base44
    offers assistant types, click **Skip without choosing**, and skip the Google, Microsoft and routines steps.
-2. In the agent's chat, paste the text below. The agent renames itself and keeps the rule for every conversation.
-3. **Channels › WhatsApp › Connect**, then on **Rayda's phone**: scan the QR code (or tap **Open WhatsApp**) and send
+2. **Agent Settings › Cross-app data access:** choose the Issolatej app, so the agent can run its functions.
+3. In the agent's chat, paste the text below. The agent renames itself and keeps the rule for every conversation.
+4. **Channels › WhatsApp › Connect**, then on **Rayda's phone**: scan the QR code (or tap **Open WhatsApp**) and send
    the activation code. It must be her WhatsApp: the agent writes to the phone it's linked to.
-4. From her phone, she writes « Bonjour » to the agent. WhatsApp lets it write freely for 24 hours after her last
-   message there. After that, Base44 may send a shorter summary instead of the whole message. Answering « ok » to
-   an order keeps the window open, and the full order is always in the admin.
-5. **Agent Settings › Developer:** the agent's id is the last part of the **Base URL**, after `/agents/`. Click
+5. From her phone, she writes « Bonjour » to the agent. WhatsApp lets it write freely for 24 hours after her last
+   message there. After that, Base44 may send a shorter summary instead of the whole message; her « OK » to each
+   order keeps the window open, and every order is complete in the admin.
+6. **Agent Settings › Developer:** the agent's id is the last part of the **Base URL**, after `/agents/`. Click
    **Create access token** and give it **Full access**.
-6. In the Issolatej app: **Dashboard › Secrets › Add Secret**, twice: `SUPERAGENT_ID` (the agent's id) and
+7. In the Issolatej app: **Dashboard › Secrets › Add Secret**, twice: `SUPERAGENT_ID` (the agent's id) and
    `BASE44_API_TOKEN` (the token). Never paste the token into a chat or into this repository. Then press
    **Publish**: the live app keeps the secrets it had at the last publish.
-7. In the admin, **Paramètres › Messages à Rayda**: the badge says « Agent branché ». Press « Envoyer un message de
-   test »: it should reach her WhatsApp, and the table says « agent ». Untick « Envoyer d’abord par l’agent »,
-   test again, and the backup e-mail should get it. Tick it again.
+8. In the admin, **Paramètres › Messages à Rayda**: the badge says « Agent branché ». Press « Envoyer un message de
+   test »: it should reach her WhatsApp, and the table says « agent ». Then from WhatsApp, ask « Quelles commandes
+   attendent mon OK ? »: the answer shows the agent can reach the site.
+9. Untick « Envoyer d’abord par l’agent », test again, and the backup e-mail should get it. Tick it again.
 
-The text to paste in step 2:
+The text to paste in step 3:
 
 ```
-Renomme-toi « Commandes Issolatej ». Voici ta règle permanente, pour toutes nos conversations :
-Le site de la boutique Issolatej t’écrit à chaque nouvelle commande, chaque séance de coaching réservée, chaque
-remboursement à faire, et chaque dimanche pour les disponibilités de la semaine. Ces messages commencent par
-« Envoie le message ci-dessous à Rayda sur WhatsApp ». Pour chacun :
-1. Envoie à Rayda sur WhatsApp, dans la discussion reliée à toi, le texte qui suit la ligne « ----- », mot pour mot,
-   sans rien ajouter, enlever ni traduire.
-2. Puis réponds seulement « ENVOYÉ ». Si tu ne peux pas l’envoyer, réponds « ÉCHEC » et la raison.
-3. Ne l’envoie à personne d’autre, ni dans un groupe, et n’en fais rien d’autre : pas de tâche, pas de rappel,
-   pas de mémoire.
-Quand Rayda t’écrit sur WhatsApp, réponds-lui normalement.
+Renomme-toi « Commandes Issolatej ». Voici ta règle permanente, pour toutes nos conversations.
+
+Tu es la ligne de Rayda avec sa boutique en ligne Issolatej (l’app Issolatej).
+
+1. Messages du site. Quand un message commence par « Envoie le message ci-dessous à Rayda sur WhatsApp », envoie à
+   Rayda sur WhatsApp, dans la discussion reliée à toi, le texte qui suit la ligne « ----- », mot pour mot, sans
+   rien ajouter, enlever ni traduire. Puis réponds seulement « ENVOYÉ ». Si tu ne peux pas l’envoyer, réponds
+   « ÉCHEC » et la raison. Ne l’envoie à personne d’autre, ni dans un groupe.
+
+2. Ce que Rayda te répond. Pour agir sur le site, lance la fonction « assistant » de l’app Issolatej avec le corps
+   JSON indiqué, puis dis-lui le texte du champ « say » de la réponse, tel quel. Si la réponse a "ok": false,
+   dis-lui aussi « say » : il contient la question à lui poser. N’invente jamais un chiffre et ne change rien
+   qu’elle n’a pas demandé.
+   - « OK » (ou « ok », « okay », « d’accord ») en réponse à une commande : {"action":"confirm","order":"IS-…"}
+     avec le numéro de la commande à laquelle elle répond. Si tu ne vois pas à quel message elle répond, envoie
+     {"action":"confirm"} : le site confirme la seule commande en attente, ou te dit lesquelles attendent.
+   - « ANNULER » en réponse à une commande : {"action":"cancel","order":"IS-…"}. « livrée » :
+     {"action":"delivered","order":"IS-…"}.
+   - Après un message « Il ne reste que … » : un nombre à ajouter (« +5 », « j’en ai encore 5 ») :
+     {"action":"addStock","product":"<nom de la pièce>","add":5} ; un total (« j’en ai 10 en tout ») :
+     {"action":"setStock","product":"<nom>","stock":10} ; « non » : rien à faire, réponds « Bien noté. ».
+     Un « OK » ne confirme une commande que s’il répond à un message de commande.
+   - Une pièce épuisée ou de retour : {"action":"soldOut","product":"<nom>","soldOut":true} (ou false).
+   - Un code promo : {"action":"createPromo","code":"NOEL15","type":"percent","value":15,"limit":20} (type
+     "amount" pour une réduction en TND) ; l’arrêter : {"action":"promoActive","code":"NOEL15","active":false}.
+   - Ses horaires de coaching (après le message du samedi, ou quand elle veut) :
+     {"action":"setWeek","days":[{"day":"lundi","ranges":["10:00-13:00","15:00-18:00"]},
+     {"day":"mercredi","ranges":["09:00-12:00"]}]}. Mets chaque jour qu’elle cite ; les autres sont fermés. Si elle
+     dit de garder ses horaires habituels pour les autres jours, ajoute "rest":"usual". Pour une autre semaine que
+     la prochaine, ajoute "week":"AAAA-MM-JJ" (un jour de cette semaine). Si elle n’est pas claire, demande-lui
+     avant d’envoyer.
+   - Ses questions : commandes en attente {"action":"pending"} ; dernières commandes {"action":"orders"} ; stock
+     {"action":"stock"} ; codes promo {"action":"promos"} ; chiffres de la semaine {"action":"report"} ; ses
+     horaires {"action":"week"} ; ce que tu sais faire {"action":"help"}.
+
+3. Réponds-lui dans sa langue (français ou arabe), court et clair.
 ```
 
-**To check on Base44 once it's set up** (the documentation doesn't say): whether the API's main conversation is
-also the WhatsApp chat (then Rayda might also see « ENVOYÉ »), and exactly what she gets after 24 hours without
-writing to the agent. The test message shows both.
-
-**Later, if wanted:** the agent as her order desk (« nouvelles commandes ? », « marque IS-… livrée »), and her
-hours answered on WhatsApp. Both need the agent to read and write the shop's data.
+**To check on Base44 once it's set up** (the documentation doesn't say):
+- that the agent can run the app's `assistant` function from a WhatsApp chat, as Rayda. Base44's page on apps says a
+  Superagent can « trigger a function your app already has » in chats, with the person's own access. If it can't,
+  the function also accepts the secret `ASSISTANT_KEY` sent as `key`, for a call by address
+  (`https://<site>/functions/assistant`), if the agent can make one;
+- whether the agent sees which message she replies to (if not, « OK » confirms the only order waiting, and with
+  several it asks which one by the last four characters of its number);
+- whether the API's main conversation is also the WhatsApp chat (then she might also see « ENVOYÉ »), and what she
+  gets after 24 hours without writing to the agent.
 
 ## Deploying (from a copy of this repository, logged in with `base44 login`)
 

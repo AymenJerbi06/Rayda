@@ -3,17 +3,21 @@
 //   updateWhere(entity, conditions, data) → how many records changed. It changes a record only if every condition
 //   still holds, which is how two buyers can't take the same last piece, or the same last use of a code.
 // Base44 has no transactions, so every claim is made this way, and undone if a later step fails.
-import { quoteOrder, stockMoves, stockEffect, stockProblems, CANCELLED } from '../../src/shop-core.js';
+// Stock: an order waiting for Rayda's OK holds its pieces (`reserved`), so the site never sells one she doesn't have;
+// her stock itself goes down only when she confirms the order, and comes back if a confirmed order is cancelled.
+import { quoteOrder, quantities, countedItems, stockDelta, CANCELLED } from '../../src/shop-core.js';
 import { DELIVERY_FEE } from '../../src/commerce-core.js';
 
 const STATUSES = ['Nouvelle', 'Confirmée', 'Livrée', CANCELLED];
+// At this many pieces or fewer after a confirmation, Rayda is asked whether she has more.
+export const LOW_STOCK = 2;
 
 async function shopState(db) {
   const [stockRows, promos, settingsRows, custom] = await Promise.all([
     db.list('StockItem'), db.list('PromoCode'), db.list('ShopSettings'), db.list('CustomProduct')
   ]);
   const stockMap = {};
-  for (const row of stockRows) stockMap[row.productId] = { id: row.id, stock: row.stock, soldOut: !!row.soldOut };
+  for (const row of stockRows) stockMap[row.productId] = { id: row.id, stock: row.stock, reserved: row.reserved || 0, soldOut: !!row.soldOut };
   const settings = settingsRows[0] || {};
   return { stockMap, stockRows, promos, settings, custom: custom.filter(p => p.active !== false) };
 }
@@ -22,7 +26,7 @@ async function shopState(db) {
 // courses Rayda shows on the Formations page.
 export async function publicState(db) {
   const [stockRows, courses, settingsRows] = await Promise.all([db.list('StockItem'), db.list('Course'), db.list('ShopSettings')]);
-  const soldOut = [...new Set(stockRows.filter(r => r.soldOut || r.stock === 0).map(r => r.productId))];
+  const soldOut = [...new Set(stockRows.filter(r => r.soldOut || (r.stock != null && r.stock - (r.reserved || 0) <= 0)).map(r => r.productId))];
   return {
     ok: true, soldOut, deliveryFee: settingsRows[0]?.deliveryFee ?? DELIVERY_FEE,
     courses: courses.filter(c => c.status !== 'hidden')
@@ -63,24 +67,58 @@ export function clientProblems(client, q) {
   return problems;
 }
 
-// Claims each counted piece, then the promo code's use; undoes everything on the first refusal.
-async function claim(db, q, state) {
-  const done = [];
-  const undo = async () => { for (const step of done.reverse()) await step(); };
-  for (const move of stockMoves(q.selection, state.stockMap, -1)) {
-    const row = state.stockMap[move.productId];
-    const changed = await db.updateWhere('StockItem', { id: row.id, stock: move.from }, { stock: move.to, soldOut: move.soldOut });
-    if (!changed) { await undo(); return { ok: false, reason: 'stock_changed' }; }
-    done.push(() => db.update('StockItem', row.id, { stock: move.from, soldOut: move.from === 0 }));
+// Moves each counted product's stock and reserved count for an order going from one status to another (see
+// stockDelta). Every write holds only if the numbers read are still there, so two orders can't take the same last
+// piece; a write that finds them changed reads again, three times. The first refusal undoes the moves already made.
+// Returns the products left at LOW_STOCK or fewer by a confirmation, for the message to Rayda.
+export async function moveStock(db, items, fromStatus, toStatus) {
+  const done = [], low = [];
+  const undo = async () => {
+    for (const back of done.reverse()) {
+      const row = await db.get('StockItem', back.id);
+      if (row) await db.update('StockItem', back.id, { stock: Math.max(0, (row.stock || 0) - back.stock), reserved: Math.max(0, (row.reserved || 0) - back.reserved) });
+    }
+  };
+  for (const [productId, qty] of Object.entries(quantities(items))) {
+    const delta = stockDelta(fromStatus, toStatus, qty);
+    if (!delta.stock && !delta.reserved) continue;
+    let moved = false, normalized = false;
+    for (let tries = 0; tries < 3 && !moved; tries++) {
+      const row = (await db.list('StockItem', { productId }))[0];
+      if (!row || row.stock == null) { moved = true; break; } // not counted
+      // A row saved before reservations existed gets its count of 0 first, so the next write can be held to it.
+      if (row.reserved == null && !normalized) { normalized = true; await db.update('StockItem', row.id, { reserved: 0 }); tries--; continue; }
+      const stock = Math.max(0, Math.floor(Number(row.stock) || 0)), reserved = Math.max(0, Math.floor(Number(row.reserved) || 0));
+      const next = { stock: stock + delta.stock, reserved: Math.max(0, reserved + delta.reserved) };
+      const lessLeft = delta.stock - delta.reserved < 0;
+      if (next.stock < 0 || (lessLeft && next.stock - next.reserved < 0)) {
+        await undo();
+        return { ok: false, reason: 'not_enough', productId, left: Math.max(0, stock - reserved), stock };
+      }
+      const condition = row.reserved == null ? { id: row.id, stock: row.stock } : { id: row.id, stock: row.stock, reserved: row.reserved };
+      if (await db.updateWhere('StockItem', condition, next)) {
+        moved = true;
+        done.push({ id: row.id, stock: delta.stock, reserved: next.reserved - reserved });
+        if (delta.stock < 0 && next.stock <= LOW_STOCK) low.push({ productId, stock: next.stock });
+      }
+    }
+    if (!moved) { await undo(); return { ok: false, reason: 'stock_changed', productId }; }
   }
+  return { ok: true, low, undo };
+}
+
+// Holds the counted pieces of a new order, then claims the promo code's use; undoes everything on the first refusal.
+async function claim(db, q, state, products) {
+  const held = await moveStock(db, countedItems(q.selection, products), CANCELLED, 'Nouvelle');
+  if (!held.ok) return { ok: false, reason: held.reason === 'not_enough' ? 'stock_changed' : held.reason };
   if (q.promo) {
     const promo = state.promos.find(p => p.id === q.promo.id);
     const used = promo.used || 0;
     const changed = await db.updateWhere('PromoCode', { id: promo.id, used }, { used: used + 1 });
-    if (!changed) { await undo(); return { ok: false, reason: 'promo_changed' }; }
-    done.push(() => db.update('PromoCode', promo.id, { used }));
+    if (!changed) { await held.undo(); return { ok: false, reason: 'promo_changed' }; }
+    return { ok: true, undo: async () => { await db.update('PromoCode', promo.id, { used }); await held.undo(); } };
   }
-  return { ok: true, undo };
+  return { ok: true, undo: held.undo };
 }
 
 export function orderNumber(nowMs, random = Math.random) {
@@ -95,14 +133,15 @@ export function orderNumber(nowMs, random = Math.random) {
 export async function createOrder(db, catalog, input, nowMs) {
   for (let attempt = 0; attempt < 2; attempt++) {
     const state = await shopState(db);
+    const products = allProducts(catalog, state.custom);
     const q = quoteOrder({
-      items: input.items, products: allProducts(catalog, state.custom), stockMap: state.stockMap,
+      items: input.items, products, stockMap: state.stockMap,
       promoCode: input.promoCode, promos: state.promos, deliveryFee: state.settings.deliveryFee ?? DELIVERY_FEE
     });
     const client = input.client || {};
     const problems = q.problems.concat(clientProblems(client, q));
     if (problems.length) return { ok: false, problems, quote: q };
-    const claimed = await claim(db, q, state);
+    const claimed = await claim(db, q, state, products);
     if (!claimed.ok) { if (attempt === 0) continue; return { ok: false, problems: [{ reason: claimed.reason }] }; }
     try {
       const order = await db.create('Order', {
@@ -112,7 +151,7 @@ export async function createOrder(db, catalog, input, nowMs) {
         birthDate: q.needsBirthDate ? client.birthDate : undefined, goals: clean(client.goals, 2000) || undefined,
         items: q.lines.map(line => ({
           productId: line.productId, name: line.name, option: [line.variant, line.palette].filter(Boolean).join(' · '),
-          format: line.format || undefined, qty: line.qty, price: line.unit ? line.unit.min : 0,
+          format: line.format || undefined, custom: !!line.custom, digital: !!line.digital, qty: line.qty, price: line.unit ? line.unit.min : 0,
           priceMax: line.unit ? line.unit.max : undefined, priceToConfirm: !line.unit || line.unit.min !== line.unit.max
         })),
         promoCode: q.promo ? q.promo.code : undefined, discount: q.discount.min, discountMax: q.discount.max,
@@ -128,34 +167,23 @@ export async function createOrder(db, catalog, input, nowMs) {
   return { ok: false, problems: [{ reason: 'busy' }] };
 }
 
-// Rayda changes an order's status in the admin: cancelling gives the counted pieces back, un-cancelling takes them
-// again (refused if they are no longer there). A promo code's use is not given back.
-export async function setOrderStatus(db, orderId, status) {
+// Rayda changes an order's status (in the admin, or by answering her agent): confirming takes the order's pieces from
+// her stock, cancelling a confirmed order gives them back, and cancelling an order she hadn't confirmed frees the
+// pieces it held. Confirming is refused, saying how many are left, when the pieces aren't there any more. A promo
+// code's use is not given back. `products` is only needed for orders saved before their lines said what is custom.
+export async function setOrderStatus(db, orderId, status, products, nowMs = Date.now()) {
   if (!STATUSES.includes(status)) return { ok: false, reason: 'status' };
   const order = await db.get('Order', orderId);
   if (!order) return { ok: false, reason: 'missing' };
-  const sign = stockEffect(order.status, status);
-  if (sign) {
-    const state = await shopState(db);
-    const items = order.items.map(item => ({ productId: item.productId, quantity: item.qty }));
-    // Taking pieces again: every counted piece must still be there before anything moves.
-    if (sign < 0) {
-      const short = stockProblems(items, state.stockMap)[0];
-      if (short) return { ok: false, reason: 'not_enough', productId: short.productId, left: short.left };
-    }
-    const done = [];
-    for (const move of stockMoves(items, state.stockMap, sign)) {
-      const row = state.stockMap[move.productId];
-      const changed = await db.updateWhere('StockItem', { id: row.id, stock: move.from }, { stock: move.to, soldOut: move.soldOut });
-      if (!changed) {
-        for (const back of done.reverse()) await db.update('StockItem', back.id, { stock: back.from, soldOut: back.from === 0 });
-        return { ok: false, reason: 'stock_changed' };
-      }
-      done.push({ id: row.id, from: move.from });
-    }
-  }
-  const updated = await db.update('Order', orderId, { status });
-  return { ok: true, order: updated };
+  if (order.status === status) return { ok: true, order, low: [], unchanged: true };
+  const items = countedItems(order.items.map(item => ({ productId: item.productId, quantity: item.qty, format: item.format, custom: item.custom })), products);
+  const moved = await moveStock(db, items, order.status, status);
+  if (!moved.ok) return Object.assign({ name: order.items.find(i => i.productId === moved.productId)?.name }, moved, { undo: undefined });
+  const data = { status };
+  if (status === 'Confirmée' && !order.confirmedAt) data.confirmedAt = nowMs;
+  const updated = await db.update('Order', orderId, data);
+  const low = moved.low.map(l => Object.assign({ name: order.items.find(i => i.productId === l.productId)?.name || l.productId }, l));
+  return { ok: true, order: updated, low };
 }
 
 // The message Rayda receives for a new order: everything she needs to prepare and confirm it, nothing more.

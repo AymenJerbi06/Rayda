@@ -2,14 +2,27 @@
 // The checkout, the admin and the server (Base44 functions) all use them, so a total is the same everywhere.
 import { priceBounds, needsDelivery, normalizeSelection, isDigital, DELIVERY_FEE } from './commerce-core.js';
 
-// Stock for one product. A product with no stock entry, or a stock left empty (null), is not counted: it stays
-// available, like every piece today and every piece made to order. Rayda counts a piece by typing a number in the admin.
+// Stock for one product. `stock` is how many pieces Rayda has; `reserved` is how many are held by orders still waiting
+// for her OK. A visitor can order what is left between the two. A product with no stock entry, or a stock left empty
+// (null), is not counted: it stays available. Pieces made for one person and PDFs are never counted (countedItems).
 export function stockFor(productId, stockMap) {
   const entry = (stockMap || {})[productId];
   const tracked = !!entry && entry.stock != null;
-  const left = tracked ? Math.max(0, Math.floor(Number(entry.stock) || 0)) : null;
+  const stock = tracked ? Math.max(0, Math.floor(Number(entry.stock) || 0)) : null;
+  const reserved = tracked ? Math.max(0, Math.floor(Number(entry.reserved) || 0)) : 0;
+  const left = tracked ? Math.max(0, stock - reserved) : null;
   const soldOut = !!(entry && entry.soldOut) || (tracked && left === 0);
-  return { tracked, left, soldOut };
+  return { tracked, stock, reserved, left, soldOut };
+}
+
+// The lines that count for stock: a piece composed for one person (custom) and a PDF never do. An order's own lines
+// say whether they are custom; a basket's lines are looked up in the products.
+export function countedItems(items, products) {
+  return (items || []).filter(item => {
+    if (isDigital(item)) return false;
+    if (typeof item.custom === 'boolean') return !item.custom;
+    return !(products || []).find(p => p.id === item.productId)?.custom;
+  });
 }
 
 // Quantities per product in a selection (the same piece can be in the basket twice, with two options).
@@ -30,27 +43,15 @@ export function stockProblems(items, stockMap) {
   return problems;
 }
 
-// How each counted product's stock moves: an order takes pieces, a cancelled order gives them back.
-// Products not counted don't move. sign is -1 to take and +1 to give back.
-export function stockMoves(items, stockMap, sign) {
-  const moves = [];
-  for (const [productId, qty] of Object.entries(quantities(items))) {
-    const s = stockFor(productId, stockMap);
-    if (!s.tracked) continue;
-    const to = Math.max(0, s.left + sign * qty);
-    moves.push({ productId, from: s.left, to, soldOut: to === 0 });
-  }
-  return moves;
-}
-
-// An order's status change and its effect on stock: leaving « Annulée » takes the pieces again, entering it gives
-// them back, and every other change leaves the stock alone.
+// Where an order's pieces are, by its status: held while the order waits for Rayda's OK (« Nouvelle »), taken from her
+// stock once she confirms it (« Confirmée », then « Livrée »), back on the shelf when it is cancelled.
 export const CANCELLED = 'Annulée';
-export function stockEffect(fromStatus, toStatus) {
-  if (fromStatus === toStatus) return 0;
-  if (toStatus === CANCELLED) return +1;
-  if (fromStatus === CANCELLED) return -1;
-  return 0;
+export const holdOf = status => (status === 'Nouvelle' ? 'held' : status === CANCELLED ? 'none' : 'taken');
+// How one product's stock and reserved count change when an order of `qty` pieces goes from one status to another.
+export function stockDelta(fromStatus, toStatus, qty) {
+  const at = { none: [0, 0], held: [0, qty], taken: [-qty, 0] };
+  const [s1, r1] = at[holdOf(fromStatus)], [s2, r2] = at[holdOf(toStatus)];
+  return { stock: s2 - s1, reserved: r2 - r1 };
 }
 
 // A promo code, checked: it must exist (any letter case), be switched on and have uses left.
@@ -95,7 +96,7 @@ export function quoteOrder({ items, products, stockMap, promoCode, promos, deliv
   const discount = promoCheck.ok ? discountFor(promoCheck.promo, subtotal) : { min: 0, max: 0 };
   const delivery = needsDelivery(selection) ? deliveryFee : 0;
   const total = { min: subtotal.min - discount.min + delivery, max: subtotal.max - discount.max + delivery, unknown: subtotal.unknown };
-  const problems = stockProblems(selection, stockMap);
+  const problems = stockProblems(countedItems(selection, products), stockMap);
   if (!selection.length) problems.push({ reason: 'empty' });
   if (promoCode && !promoCheck.ok) problems.push({ reason: 'promo_' + promoCheck.reason, code: promoCode });
   return {

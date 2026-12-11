@@ -1,21 +1,24 @@
-// ---- « agendaReminder »: run by a scheduled Base44 workflow every Sunday at 18:00 (Tunis). It sends Rayda next
-// week's days with her usual hours, and the link to the admin's week page, where she confirms or changes them.
-// With weekly confirmation on, that week opens for booking only once she confirms it.
-// (Answering with her hours on WhatsApp would need the agent to write them into the site; not built yet.)
+// ---- « agendaReminder »: run by a scheduled Base44 workflow every Sunday at 12:00 (Tunis). If Rayda hasn't put next
+// week's hours online yet (she answers the Saturday message, « weeklyReport »), she is asked once more. With weekly
+// confirmation on, that week stays closed to bookings until she does; otherwise her usual hours stay open.
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const db = makeDb(base44);
   const settings = (await db.list('CoachingSettings'))[0] || {};
   const core = __mods['src/coaching-core.js'];
-  const today = core.tunisNow(Date.now()).date;
-  const monday = core.addDays(core.weekOf(today), 7);
+  const monday = core.addDays(core.weekOf(core.tunisNow(Date.now()).date), 7);
+  if ((settings.confirmedWeeks || []).includes(monday)) return json({ ok: true, online: true });
   if (settings.reminderSentFor === monday) return json({ ok: true, already: true });
-  const origin = (secrets.get('SITE_URL') || new URL(req.url).origin).replace(/\/$/, '');
-  const body = ['Bonsoir Rayda,', '', 'Voici vos horaires habituels pour la semaine du ' + monday.slice(8) + '/' + monday.slice(5, 7) + ' :', '',
-    ...coaching.weekSummary(settings, monday), '',
-    'Pour les confirmer ou les changer, ouvrez : ' + origin + '/admin/coaching/?semaine=' + monday,
-    settings.confirmWeeks ? 'Tant que la semaine n’est pas confirmée, elle reste fermée aux réservations.' : 'Sans réponse, vos horaires habituels restent ouverts.'].join('\n');
-  const log = await notifyRayda(base44, db, { kind: 'agenda', refId: monday, subject: 'Vos disponibilités pour la semaine du ' + monday.slice(8) + '/' + monday.slice(5, 7), body });
+  const ddmm = d => d.slice(8) + '/' + d.slice(5, 7);
+  const body = ['Bonjour Rayda,', '', 'Vos horaires de coaching pour la semaine du ' + ddmm(monday) + ' au ' + ddmm(core.addDays(monday, 6)) + ' ne sont pas encore en ligne.',
+    ...(settings.confirmWeeks
+      ? ['Tant qu’ils ne le sont pas, cette semaine reste fermée aux réservations.']
+      : ['Sans réponse, vos horaires habituels restent ouverts :', '', ...coaching.weekSummary(settings, monday)])].join('\n');
+  const log = await notifyRayda(base44, db, {
+    kind: 'agenda', refId: monday, subject: 'Vos horaires de la semaine du ' + ddmm(monday), body,
+    agentNote: 'Répondez-moi vos jours et vos heures, par exemple : « lundi 10h–13h et 15h–18h, mercredi 9h–12h, le reste fermé ».',
+    emailNote: 'Mettez-les en ligne dans l’espace admin : ' + siteOrigin(req) + '/admin/coaching/?semaine=' + monday
+  });
   const sent = log?.status === 'sent';
   if (sent && settings.id) await db.update('CoachingSettings', settings.id, { reminderSentFor: monday });
   return json({ ok: true, sent, channel: log?.channel || null });

@@ -136,3 +136,5 @@ button.g-button.a-full{width:100%;justify-content:center}
 .a-week-confirm.is-done{background:#e4f0df;color:#2e5c3e}
 .a-badge[data-agent-badge]:empty{display:none}
 [data-notify-form]{margin-bottom:18px}
+/* Pieces held by orders waiting for Rayda's OK, under the stock field (11 December 2026). */
+.a-stock-held{display:block;margin-top:4px;font:500 11px/1.3 var(--sans);color:var(--green)}

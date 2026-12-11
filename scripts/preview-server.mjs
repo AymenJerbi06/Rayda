@@ -43,7 +43,7 @@ globalThis.__b44 = {
 globalThis.Deno = { serve: fn => fn };
 const work = mkdtempSync(path.join(tmpdir(), 'issolatej-preview-'));
 const handlers = {};
-for (const name of ['shop', 'admin', 'coaching', 'konnectWebhook', 'agendaReminder', 'notifyWatchdog']) {
+for (const name of ['shop', 'admin', 'assistant', 'coaching', 'konnectWebhook', 'weeklyReport', 'agendaReminder', 'notifyWatchdog']) {
   const src = readFileSync(path.join(root, 'base44/functions', name, 'entry.ts'), 'utf8')
     .replace('import { createClientFromRequest } from "npm:@base44/sdk";', 'const { createClientFromRequest } = globalThis.__b44;')
     .replace('import { secrets, waitUntil } from "base44:runtime";', 'const { secrets, waitUntil } = globalThis.__b44;')

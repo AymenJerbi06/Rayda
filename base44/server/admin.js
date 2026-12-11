@@ -18,11 +18,14 @@ async function saveOne(db, entity, data) {
   return row ? db.update(entity, row.id, data) : db.create(entity, data);
 }
 
-// The stock of one piece. No number means made to order (or not counted): that row keeps only « épuisé ».
-async function setStock(db, productId, stock, soldOut) {
+// The stock of one piece: how many Rayda has. No number means not counted: that row keeps only « épuisé ». The pieces
+// held by orders waiting for her OK (`reserved`) stay held. `soldOut` is her own switch; at 0 left the site says
+// « Indisponible » anyway.
+export async function setStock(db, productId, stock, soldOut) {
   const rows = await db.list('StockItem', { productId });
   const count = whole(stock);
-  const data = count == null ? { productId, soldOut: !!soldOut } : { productId, stock: count, soldOut: !!soldOut || count === 0 };
+  const reserved = rows[0]?.reserved || 0;
+  const data = count == null ? { productId, soldOut: !!soldOut } : { productId, stock: count, reserved, soldOut: !!soldOut };
   // Base44 can't blank a number, so a piece going back to "not counted" gets a fresh row.
   if (rows.length && count == null && rows[0].stock != null) { for (const r of rows) await db.remove('StockItem', r.id); return db.create('StockItem', data); }
   return rows.length ? db.update('StockItem', rows[0].id, data) : db.create('StockItem', data);
@@ -35,7 +38,12 @@ export async function handle(db, input, nowMs, deps = {}) {
   switch (input.action) {
     /* ---------------- orders */
     case 'orders': return { ok: true, orders: (await db.list('Order')).sort(newest) };
-    case 'orderStatus': return setOrderStatus(db, String(input.id || ''), input.status);
+    case 'orderStatus': {
+      const r = await setOrderStatus(db, String(input.id || ''), input.status, deps.products, nowMs);
+      // Confirmed here rather than through her agent: the agent tells her what is running low.
+      if (r.ok && r.low?.length && deps.lowStock) await deps.lowStock(r.low);
+      return r;
+    }
 
     /* ---------------- pieces, stock and packs */
     case 'catalog': {

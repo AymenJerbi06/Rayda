@@ -22,22 +22,25 @@ async function deliver(db, channels, log, nowMs) {
   let agentError = !channels.agent ? 'agent pas encore branché' : settings.notifyAgent === false ? 'agent désactivé' : '';
   if (!agentError) {
     await db.update('Notification', log.id, { agentTriedAt: nowMs });
-    const r = await attempt(() => channels.agent.send(agentText(log)));
+    const r = await attempt(() => channels.agent.send(agentText(log) + (log.agentNote ? '\n\n' + log.agentNote : '')));
     if (r.ok) return db.update('Notification', log.id, { status: 'sent', channel: 'agent', sentAt: nowMs, error: '' });
     agentError = r.error || 'erreur de l’agent';
   }
   const to = String(settings.backupEmail || '').trim();
   if (!to) return db.update('Notification', log.id, { status: 'failed', channel: 'none', error: agentError + ' · aucun e-mail de secours' });
-  const r = await attempt(() => channels.email.send(to, log.subject, log.body));
+  const r = await attempt(() => channels.email.send(to, log.subject, log.body + (log.emailNote ? '\n\n' + log.emailNote : '')));
   return db.update('Notification', log.id, r.ok
     ? { status: 'sent', channel: 'email', sentAt: nowMs, error: agentError }
     : { status: 'failed', channel: 'email', error: agentError + ' · e-mail : ' + (r.error || 'erreur') });
 }
 
-// Sends one message (agent first, the backup e-mail only if the agent fails) and returns its log.
-export async function notify(db, channels, { kind, refId, subject, body }, nowMs) {
+// Sends one message (agent first, the backup e-mail only if the agent fails) and returns its log. A note can follow
+// the message on one channel only: on WhatsApp, how to answer the agent (« répondez OK »); by e-mail, where to do
+// it in the admin, since answering an e-mail changes nothing.
+export async function notify(db, channels, { kind, refId, subject, body, agentNote, emailNote }, nowMs) {
   const log = await db.create('Notification', {
     kind, refId: String(refId || ''), subject: String(subject).slice(0, 200), body: String(body).slice(0, 4000),
+    agentNote: agentNote ? String(agentNote).slice(0, 600) : undefined, emailNote: emailNote ? String(emailNote).slice(0, 600) : undefined,
     status: 'sending', createdAt: nowMs, tries: 1
   });
   return deliver(db, channels, log, nowMs);
