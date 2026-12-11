@@ -4,3 +4,4 @@ backups/
 /*.png
 /*.log
 .DS_Store
+base44/.app.jsonc
