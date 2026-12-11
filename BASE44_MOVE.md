@@ -41,8 +41,10 @@ Prepared on 10 December 2026, on the branch `base44-move`. Nothing here changes 
   backend's 22 and the functions' 9.
 - **Careful with Base44's AI chat in the editor:** this site is static pages written by `build.mjs`, not Base44's
   React template, and the chat may try to turn it into that template. Make site changes in this repository.
-- **Before pressing Publish:** check what Base44 builds from GitHub (the 50 MB limit and the page routing). Until
-  then, the Base44 address serves the test copy deployed by hand.
+- **Publish from the editor works** (tested the same evening): Base44 built `main` from GitHub, past the 50 MB
+  limit and with the page routing. Compared with Vercel: the same ten pages on phone and laptop, no differences
+  and no errors, and the home pages pixel-identical. The functions answer (a quote for two key rings: 60 + 7 = 67
+  TND). From now on: push to `main`, then press **Publish** in the Base44 editor.
 
 ### Hosting: tested and working
 
