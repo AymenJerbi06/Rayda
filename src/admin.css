@@ -123,3 +123,16 @@ button.g-button.a-full{width:100%;justify-content:center}
 .a-icon-btn.is-armed{background:#8a3a2f;border-color:#8a3a2f;color:#fff;width:auto;padding:0 10px;font:700 12px/1 var(--sans)}
 .a-inline-select{padding:7px 10px!important;font-size:13px!important}
 @media(max-width:860px){.a-weekly-row{grid-template-columns:1fr}}
+
+/* The admin on Base44 (10 December 2026): sign-in with Google or e-mail, who is signed in, refusals said in words. */
+.a-google{display:flex;width:100%;justify-content:center;margin-bottom:6px}
+.a-login-or{display:flex;align-items:center;gap:12px;margin:16px 0;color:#9aa49d;font-size:12px;text-transform:lowercase}
+.a-login-or::before,.a-login-or::after{content:"";flex:1;height:1px;background:var(--line)}
+.a-user{margin:0;color:#cfdccf;font:500 12.5px/1.4 var(--sans)}
+.a-load-error,.a-form-error{background:#f2e3e1;color:#8a3a2f;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:600;margin:0 0 18px}
+.a-load-error[hidden],.a-form-error[hidden]{display:none}
+.a-week-confirm{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin:0 0 16px;padding:14px 18px;border-radius:12px;background:#fdecc8;color:#6b5111;font-size:13.5px}
+.a-week-confirm p{margin:0;max-width:62ch}
+.a-week-confirm.is-done{background:#e4f0df;color:#2e5c3e}
+.a-badge[data-agent-badge]:empty{display:none}
+[data-notify-form]{margin-bottom:18px}

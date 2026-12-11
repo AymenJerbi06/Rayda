@@ -2,23 +2,21 @@
   "name": "ShopSettings",
   "type": "object",
   "title": "Réglages de la boutique",
-  "description": "One record: the shop's settings (admin_settings).",
+  "description": "One record: the shop's settings: the delivery fee, and how Rayda is told about orders and sessions.",
   "properties": {
     "deliveryFee": {
       "type": "number",
       "minimum": 0,
       "default": 7
     },
-    "notifyWhatsapp": {
+    "backupEmail": {
       "type": "string",
-      "description": "Rayda's WhatsApp number for new orders (kept private)"
+      "description": "Where a message to Rayda goes only when her agent can't take it (kept private: never in the code)"
     },
-    "notifyEmail": {
-      "type": "string"
-    },
-    "emailsEnabled": {
+    "notifyAgent": {
       "type": "boolean",
-      "default": false
+      "default": true,
+      "description": "Messages go to Rayda through her agent first"
     }
   },
   "rls": {

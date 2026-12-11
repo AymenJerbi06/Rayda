@@ -7,7 +7,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const MODULES = ['src/commerce-core.js', 'src/shop-core.js', 'src/coaching-core.js', 'base44/server/shop.js', 'base44/server/coaching.js', 'base44/server/payments.js'];
+const MODULES = ['src/commerce-core.js', 'src/shop-core.js', 'src/coaching-core.js', 'base44/server/shop.js', 'base44/server/coaching.js', 'base44/server/payments.js', 'base44/server/notify.js', 'base44/server/admin.js'];
 
 function inline(file) {
   let code = readFileSync(path.join(root, file), 'utf8');
@@ -38,11 +38,11 @@ const bundle = '// ---- shared rules, inlined from the repository (do not edit h
 const header = name => `// Base44 backend function « ${name} », written by scripts/build-functions.mjs from base44/functions-src/${name}.js.
 // Do not edit: change the sources and run the script again.
 import { createClientFromRequest } from "npm:@base44/sdk";
-import { secrets } from "base44:runtime";
+import { secrets, waitUntil } from "base44:runtime";
 `;
 
 const adapter = readFileSync(path.join(root, 'base44/functions-src/_adapter.js'), 'utf8');
-for (const name of ['shop', 'adminOrders', 'coaching', 'konnectWebhook', 'agendaReminder']) {
+for (const name of ['shop', 'admin', 'coaching', 'konnectWebhook', 'agendaReminder', 'notifyWatchdog']) {
   const handler = readFileSync(path.join(root, 'base44/functions-src', name + '.js'), 'utf8');
   const out = header(name) + bundle + '\n' + adapter + '\n' + handler;
   mkdirSync(path.join(root, 'base44/functions', name), { recursive: true });

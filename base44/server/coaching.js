@@ -69,11 +69,43 @@ export async function cancel(db, bookingId, by, nowMs) {
   return { ok: true, booking: result.booking };
 }
 
-// What the confirmation page may show: the state, the time and the length. Nothing about the client.
+// What the payment and confirmation pages may show, to whoever holds the booking's id: the state, the time, the
+// length, the price and where to pay. Nothing about the client.
 export async function status(db, bookingId, nowMs) {
   const booking = await db.get('CoachingBooking', bookingId);
   if (!booking) return { ok: false, reason: 'missing' };
-  return { ok: true, state: bookingState(booking, nowMs), date: booking.date, start: booking.start, end: booking.end, minutes: booking.minutes, startMs: booking.startMs, endMs: booking.endMs };
+  return {
+    ok: true, state: bookingState(booking, nowMs),
+    booking: {
+      id: booking.id, status: booking.status === 'conflict' ? 'cancelled' : booking.status, holdUntil: booking.holdUntil,
+      minutes: booking.minutes, date: booking.date, start: booking.start, end: booking.end, startMs: booking.startMs, endMs: booking.endMs,
+      price: booking.price ?? null, createdAt: booking.createdAt ?? null, paidAt: booking.paidAt ?? null,
+      provider: booking.payment?.provider || null, payUrl: booking.status === 'pending' ? booking.payment?.payUrl || null : null,
+      conflict: booking.status === 'conflict'
+    }
+  };
+}
+
+// The settings a visitor's browser needs to draw the agenda: hours, sessions, prices and booking rules. Rayda's own
+// notes on her days off, and the records' bookkeeping (who saved them, when), stay out.
+const PUBLIC_SETTINGS = ['sessions', 'weekly', 'exceptions', 'stepMinutes', 'bufferMinutes', 'minNoticeHours', 'horizonDays', 'holdMinutes', 'example', 'confirmWeeks', 'confirmedWeeks'];
+export function publicSettings(settings) {
+  const out = {};
+  for (const key of PUBLIC_SETTINGS) if (settings[key] !== undefined) out[key] = settings[key];
+  if (out.exceptions) out.exceptions = out.exceptions.map(({ note, ...day }) => day);
+  return out;
+}
+
+// What the coaching page draws the agenda from, in the browser, with the same rules as here: Rayda's settings, and
+// the times already taken (paid, or held while someone pays). Nothing about who took them, nor the bookings' ids.
+export async function agenda(db, nowMs) {
+  const settings = await settingsOf(db);
+  const today = tunisNow(nowMs).date;
+  const last = addDays(today, Number(settings.horizonDays) || 42);
+  const busy = (await db.list('CoachingBooking'))
+    .filter(b => b.date >= today && b.date <= last && active(b, nowMs))
+    .map(b => ({ date: b.date, startMs: b.startMs, endMs: b.endMs, status: b.status, holdUntil: b.holdUntil }));
+  return { ok: true, settings: publicSettings(settings), busy };
 }
 
 // Rayda confirms a week (from the admin, the weekly e-mail's button, or the WhatsApp agent): the Monday is added to

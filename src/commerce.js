@@ -1,4 +1,5 @@
-import { escapeHtml as esc, priceLabel, priceLabelAr, priceBounds, selectionTotal, selectionTotalAr, selectionTotalWithDelivery, selectionTotalWithDeliveryAr, DELIVERY_FEE, normalizeSelection, filterProducts, thumbSrc, needsDelivery, hasDigital, formatLabels } from './commerce-core.js';
+import { escapeHtml as esc, priceLabel, priceLabelAr, priceBounds, selectionTotal, selectionTotalAr, selectionTotalWithDelivery, selectionTotalWithDeliveryAr, normalizeSelection, filterProducts, thumbSrc, needsDelivery, hasDigital, formatLabels } from './commerce-core.js';
+import { call } from './backend.js';
 const isAr = document.documentElement.lang === 'ar';
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const priceLabelAuto = isAr ? priceLabelAr : priceLabel;
@@ -8,6 +9,11 @@ const totalWithDeliveryAuto = isAr ? selectionTotalWithDeliveryAr : selectionTot
 const products = window.STORE_CATALOG.products;
 const key = 'atelier-cart'; // Keep selections made in the previous storefront.
 let items = [];
+// The checkout's promo code and its server quote (see refreshQuote below).
+let appliedCode = '';
+let quoteTimer = null;
+let quoteRun = 0;
+let stateRequest = null;
 try { items = normalizeSelection(JSON.parse(localStorage.getItem(key) || '[]'), products); } catch { /* A malformed or blocked store starts empty. */ }
 const selection = document.getElementById('s-selection');
 let dialogTrigger;
@@ -80,6 +86,7 @@ function renderSelection() {
     box.querySelector('[data-personal-bazi]').hidden = !hasBazi;
     box.querySelector('[data-personal-wallet]').hidden = !hasWallet;
   });
+  scheduleQuote();
   const form = document.querySelector('[data-selection-form]');
   if (form) {
     form.hidden = !items.length;
@@ -241,10 +248,21 @@ if (productRoot) {
     showPrice();
     if (picked('variant')) showVariantText(picked('variant'));
   }
-  if (p.availability==='sold-out') form.querySelectorAll('[type="submit"]').forEach(button => { button.disabled = true; });
+  // « Épuisé » comes from the catalog, or from Rayda's stock on the server (a counted piece that ran out).
+  let soldOut = p.availability === 'sold-out';
+  const markSoldOut = () => form.querySelectorAll('[type="submit"]').forEach(button => {
+    button.disabled = true;
+    if (button.dataset.intent === 'buy') button.innerHTML = (isAr ? 'غير متوفرة' : 'Indisponible') + ' <span aria-hidden="true">↗</span>';
+    else button.hidden = true;
+  });
+  if (soldOut) markSoldOut();
+  shopState().then(state => {
+    if (state?.soldOut?.includes(p.id)) { soldOut = true; markSoldOut(); }
+    if (state?.deliveryFee != null) productRoot.querySelectorAll('[data-delivery-fee]').forEach(el => { el.textContent = moneyAuto(state.deliveryFee); });
+  });
   form.addEventListener('submit',event=>{
     event.preventDefault();
-    if (!form.reportValidity() || p.availability==='sold-out') return;
+    if (!form.reportValidity() || soldOut) return;
     const intent = event.submitter?.dataset.intent || 'cart';
     const item = normalizeSelection([{productId:p.id,quantity:quantity.value,variant:form.elements.variant?.value,palette:form.elements.palette?.value,format:form.elements.format?.value}],products)[0];
     const existing = items.find(line=>line.productId===item.productId && line.variant===item.variant && line.palette===item.palette && line.format===item.format);
@@ -256,47 +274,102 @@ if (productRoot) {
   });
 }
 
-// Placing an order here is a demo: it records the order and decrements stock in the same
-// localStorage the admin panel reads, so the two stay in sync without a real backend yet.
-// Rayda reaches out to the customer directly — there is no WhatsApp hand-off at this step.
-function readAdminStore(storeKey, fallback) { try { const raw = localStorage.getItem(storeKey); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; } }
-function writeAdminStore(storeKey, value) { try { localStorage.setItem(storeKey, JSON.stringify(value)); } catch { /* Private browsing or a full quota: the order still completes for this visit. */ } }
-// Mirrors admin.js's STOCK_SEED so stock still decrements correctly even if nobody has opened
-// /admin/ on this browser yet (the two stay in sync whichever page is visited first).
-const STOCK_SEED = {
-  'bracelet-bazi': null, 'collier-bazi': null,
-  'bracelet-amour': 14, 'porte-cles-pierre': 9, 'porte-cles-arbre-vie': 11,
-  'portefeuille-hafidha': 6, 'carte-million-dollar': 20, 'decor-abondance': 8,
-  'cle-de-vie': 10, 'fleur-de-vie': 0, 'pendentif-voiture-fleur': 15, 'pendentif-voiture-ankh': 15,
-  'livre-excellence': null, 'livre-tajalliyati-2027': null, 'accessoires-apprentissage': null,
-  'bouteille-verre': null, 'collier-cle': null, 'pieces-feng-shui': null
-};
-function submitOrder({ name, phone, email, address, city, postalCode, birthDate, goals }) {
-  // Each line keeps its choices, so the admin sees the edition and whether it is the printed book or the PDF.
-  const orderItems = items.map(item => {
-    const p = products.find(product => product.id === item.productId);
-    return { productId: item.productId, qty: item.quantity, price: priceBounds(p, item.variant, item.format)?.min ?? 0, variant: item.variant, format: item.format };
-  });
-  // The same 7 TND the customer saw on the checkout page, only when something is delivered (not for PDFs alone).
-  const deliveryFee = needsDelivery(items) ? DELIVERY_FEE : 0;
-  const total = orderItems.reduce((sum, item) => sum + item.qty * item.price, 0) + deliveryFee;
-  const stock = readAdminStore('admin_stock', {});
-  orderItems.forEach(item => {
-    if (!stock[item.productId]) { const seed = STOCK_SEED[item.productId]; stock[item.productId] = { stock: seed, soldOut: seed === 0 }; }
-    const entry = stock[item.productId];
-    if (entry.stock == null) return;
-    entry.stock = Math.max(0, entry.stock - item.qty);
-    if (entry.stock === 0) entry.soldOut = true;
-  });
-  writeAdminStore('admin_stock', stock);
-  const orders = readAdminStore('admin_orders', []);
-  orders.push({ id: 'order-' + Math.random().toString(36).slice(2,9), name, phone, email, address, city, postalCode, birthDate, goals, items: orderItems, deliveryFee, status: 'Nouvelle', date: new Date().toISOString(), total });
-  writeAdminStore('admin_orders', orders);
+// What every page may know from the shop's server: the pieces that are « épuisé », the delivery fee and the courses.
+// One call per page, shared.
+function shopState() {
+  stateRequest ||= call('shop', { action: 'state' }).then(r => (r.ok ? r.data : null));
+  return stateRequest;
 }
 
+// The checkout's totals come from the server, which prices every piece from the catalog, applies the promo code and
+// knows Rayda's delivery fee: the browser's own sums show first and are replaced as soon as it answers.
+const moneyFr = value => new Intl.NumberFormat('fr-TN', { maximumFractionDigits: 0 }).format(value) + ' TND';
+const moneyAr = value => new Intl.NumberFormat('ar-TN', { maximumFractionDigits: 0 }).format(value) + ' د.ت';
+const moneyAuto = isAr ? moneyAr : moneyFr;
+function totalLabel(total) {
+  if (total.unknown && !total.min) return isAr ? 'الأسعار تُؤكَّد لاحقًا' : 'Tarifs à confirmer';
+  const range = total.min === total.max ? moneyAuto(total.min) : moneyAuto(total.min) + ' – ' + moneyAuto(total.max);
+  return range + (total.unknown ? (isAr ? ' + أسعار تُؤكَّد لاحقًا' : ' + tarifs à confirmer') : '');
+}
+const productName = id => { const p = products.find(product => product.id === id); return p ? (isAr ? window.STORE_PRODUCT_NAMES_AR?.[p.id] || p.name : p.name) : id; };
+const PROMO_WORDS = isAr ? {
+  promo_unknown: 'هذا الرمز غير موجود. تثبّتوا من كتابته.', promo_inactive: 'هذا الرمز لم يعد صالحًا.',
+  promo_used_up: 'استُعمل هذا الرمز بالعدد الأقصى المسموح به.', applied: (code, off) => 'تمّ تطبيق الرمز ' + code + ' : −' + off + '.'
+} : {
+  promo_unknown: 'Ce code n’existe pas. Vérifiez son orthographe.', promo_inactive: 'Ce code n’est plus actif.',
+  promo_used_up: 'Ce code a déjà été utilisé autant de fois que prévu.', applied: (code, off) => 'Code ' + code + ' appliqué : −' + off + '.'
+};
+function problemText(problem) {
+  const name = problem.productId ? productName(problem.productId) : '';
+  if (PROMO_WORDS[problem.reason]) return PROMO_WORDS[problem.reason];
+  const words = isAr ? {
+    sold_out: 'نفدت «' + name + '» للتوّ: أزيلوها من سلتكم للمواصلة.',
+    not_enough: 'لم يبقَ من «' + name + '» إلا ' + problem.left + ': عدّلوا الكمية للمواصلة.',
+    stock_changed: 'طُلبت قطعة للتوّ من قِبل شخص آخر. تثبّتوا من سلتكم وأعيدوا المحاولة.',
+    phone_mismatch: 'الرقمان غير متطابقين.', birth_date: 'أدخلوا تاريخ ميلادكم.', email: 'أدخلوا بريدًا إلكترونيًا صحيحًا.', address: 'أدخلوا عنوانكم الكامل ومدينتكم.'
+  } : {
+    sold_out: '« ' + name + ' » vient d’être épuisé : retirez-le de votre panier pour continuer.',
+    not_enough: 'Il ne reste que ' + problem.left + ' « ' + name + ' » : ajustez la quantité pour continuer.',
+    stock_changed: 'Une pièce vient d’être commandée par quelqu’un d’autre. Vérifiez votre panier et réessayez.',
+    phone_mismatch: 'Les deux numéros ne correspondent pas.', birth_date: 'Indiquez votre date de naissance.', email: 'Indiquez une adresse e-mail valide.', address: 'Indiquez votre adresse complète et votre ville.'
+  };
+  return words[problem.reason] || words.stock_changed;
+}
+const unreachable = isAr ? 'تعذّر إرسال الطلب. تثبّتوا من الاتصال وأعيدوا المحاولة بعد لحظات.' : 'La commande n’a pas pu être envoyée. Vérifiez votre connexion et réessayez dans un instant.';
+
 const selectionForm = document.querySelector('[data-selection-form]');
+const promoInput = selectionForm?.elements.promoCode;
+const promoMessage = document.querySelector('[data-promo-message]');
+const orderError = document.querySelector('[data-order-error]');
+function scheduleQuote() {
+  if (!document.querySelector('[data-checkout-grand-total]')) return;
+  clearTimeout(quoteTimer);
+  quoteTimer = setTimeout(refreshQuote, 150);
+}
+const selectionItems = () => items.map(item => ({ productId: item.productId, quantity: item.quantity, variant: item.variant, palette: item.palette, format: item.format }));
+function showPromo(text, good) {
+  if (!promoMessage) return;
+  promoMessage.textContent = text || '';
+  promoMessage.hidden = !text;
+  promoMessage.classList.toggle('is-good', !!good);
+}
+async function refreshQuote() {
+  if (!items.length) return;
+  const run = ++quoteRun;
+  const r = await call('shop', { action: 'quote', items: selectionItems(), promoCode: appliedCode });
+  if (run !== quoteRun || !r.ok) return; // unreachable: the browser's own sums stay
+  const q = r.data;
+  if (!q.total) return;
+  document.querySelectorAll('[data-delivery-fee]').forEach(el => { el.textContent = moneyAuto(q.delivery); });
+  const discountRow = document.querySelector('[data-discount-row]');
+  if (discountRow) {
+    discountRow.hidden = !q.promo;
+    if (q.promo) {
+      discountRow.querySelector('[data-discount-code]').textContent = q.promo.code;
+      discountRow.querySelector('[data-discount]').textContent = '−' + (q.discount.min === q.discount.max ? moneyAuto(q.discount.min) : moneyAuto(q.discount.min) + ' – ' + moneyAuto(q.discount.max));
+    }
+  }
+  document.querySelectorAll('[data-checkout-grand-total]').forEach(el => { el.textContent = totalLabel(q.total); });
+  const promoProblem = (q.problems || []).find(problem => String(problem.reason).startsWith('promo_'));
+  if (appliedCode) showPromo(promoProblem ? PROMO_WORDS[promoProblem.reason] || PROMO_WORDS.promo_unknown : q.promo ? PROMO_WORDS.applied(q.promo.code, moneyAuto(q.discount.min)) : '', !promoProblem);
+  if (promoProblem) appliedCode = '';
+  // A piece that ran out since it was chosen is said at once, not only when ordering.
+  const stockProblem = (q.problems || []).find(problem => problem.reason === 'sold_out' || problem.reason === 'not_enough');
+  if (orderError) { orderError.textContent = stockProblem ? problemText(stockProblem) : ''; orderError.hidden = !stockProblem; }
+}
+if (promoInput) {
+  const apply = () => { appliedCode = promoInput.value.trim(); if (!appliedCode) { showPromo(''); } refreshQuote(); };
+  selectionForm.querySelector('[data-promo-apply]').addEventListener('click', apply);
+  // Enter in the code's field applies the code; it never sends the order.
+  promoInput.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); apply(); } });
+  promoInput.addEventListener('input', () => { if (!promoInput.value.trim() && appliedCode) { appliedCode = ''; showPromo(''); refreshQuote(); } });
+}
+scheduleQuote();
+
 if (selectionForm) {
   const result = selectionForm.querySelector('.g-form-result');
+  const submit = selectionForm.querySelector('[type="submit"]');
+  const submitLabel = submit.innerHTML;
   selectionForm.addEventListener('input',event=>{ result.hidden=true;event.target.setCustomValidity?.(''); });
   // Rayda confirms every order by phone, so the number is typed twice and both must match.
   const digits = value => String(value).replace(/\D/g, '');
@@ -306,36 +379,47 @@ if (selectionForm) {
     phone.setCustomValidity(!phone.value || digits(phone.value).length >= 8 ? '' : isAr ? 'أدخلوا رقم هاتف كاملًا.' : 'Entrez un numéro de téléphone complet.');
     phoneConfirm.setCustomValidity(!phoneConfirm.value || digits(phoneConfirm.value).slice(-8) === digits(phone.value).slice(-8) ? '' : isAr ? 'الرقمان غير متطابقين.' : 'Les deux numéros ne correspondent pas.');
   };
-  selectionForm.addEventListener('submit',event=>{
+  const showOrderError = text => { if (!orderError) return; orderError.textContent = text; orderError.hidden = !text; if (text) orderError.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'center' }); };
+  selectionForm.addEventListener('submit', async event => {
     event.preventDefault();
     checkPhones();
-    if (!items.length || !selectionForm.reportValidity()) return;
-    const name = selectionForm.elements.name.value.trim();
-    const phone = selectionForm.elements.phone.value.trim();
+    if (!items.length || !selectionForm.reportValidity() || submit.disabled) return;
+    showOrderError('');
     // A disabled field (the address for PDFs only, the email without a PDF) is left out.
     const field = fieldName => { const el = selectionForm.elements[fieldName]; return !el || el.disabled ? '' : el.value.trim(); };
-    submitOrder({
-      name, phone,
-      email: field('email'),
-      address: field('address'),
-      city: field('city'),
-      postalCode: field('postalCode'),
+    const client = {
+      name: field('name'), phone: field('phone'), phoneConfirm: field('phoneConfirm'), email: field('email'),
+      address: field('address'), city: field('city'), postalCode: field('postalCode'),
       // Empty unless the selection holds a custom piece (the fields are disabled otherwise).
-      birthDate: selectionForm.elements.birthDate?.disabled ? '' : selectionForm.elements.birthDate?.value || '',
-      goals: selectionForm.elements.goals?.disabled ? '' : selectionForm.elements.goals?.value.trim() || ''
-    });
+      birthDate: field('birthDate'), goals: field('goals')
+    };
+    submit.disabled = true;
+    submit.innerHTML = '';
+    submit.append(window.IssolatejLeaf?.loader(isAr ? 'جارٍ إرسال طلبكم…' : 'Envoi de votre commande…', true) || (isAr ? 'جارٍ الإرسال…' : 'Envoi…'));
+    const r = await call('shop', { action: 'order', items: selectionItems(), promoCode: promoInput?.value.trim() || '', client, lang: isAr ? 'ar' : 'fr' });
+    submit.disabled = false;
+    submit.innerHTML = submitLabel;
+    if (!r.ok) {
+      const problems = r.data?.problems || [];
+      showOrderError(problems.length ? [...new Set(problems.map(problemText))].join(' ') : unreachable);
+      if (problems.length) refreshQuote();
+      return;
+    }
     items = [];
     persist();
     // persist() just hid the form (empty selection) and the result panel — show the confirmation instead.
     // The filled-in fields are cleared and folded away so the confirmation is the one thing left to read,
     // and it is brought into view, since on a phone it would otherwise sit below the fold.
     selectionForm.reset();
+    appliedCode = '';
+    showPromo('');
+    result.querySelectorAll('[data-order-number]').forEach(el => { el.textContent = r.data.number || ''; });
     selectionForm.classList.add('is-complete');
     selectionForm.hidden = false;
     result.hidden = false;
     // The order is in: the site's leaf blooms above the message.
     window.IssolatejLeaf?.bloom(result);
-    selectionForm.querySelector('[type="submit"]').disabled = true;
+    submit.disabled = true;
     result.tabIndex = -1;
     result.focus({ preventScroll: true });
     result.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'center' });

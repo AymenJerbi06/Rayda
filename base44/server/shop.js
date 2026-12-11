@@ -18,6 +18,19 @@ async function shopState(db) {
   return { stockMap, stockRows, promos, settings, custom: custom.filter(p => p.active !== false) };
 }
 
+// What every visitor's page may know: which pieces are « épuisé » (not how many are left), the delivery fee, and the
+// courses Rayda shows on the Formations page.
+export async function publicState(db) {
+  const [stockRows, courses, settingsRows] = await Promise.all([db.list('StockItem'), db.list('Course'), db.list('ShopSettings')]);
+  const soldOut = [...new Set(stockRows.filter(r => r.soldOut || r.stock === 0).map(r => r.productId))];
+  return {
+    ok: true, soldOut, deliveryFee: settingsRows[0]?.deliveryFee ?? DELIVERY_FEE,
+    courses: courses.filter(c => c.status !== 'hidden')
+      .sort((a, b) => String(a.created_date || '').localeCompare(String(b.created_date || '')))
+      .map(c => ({ id: c.courseId, status: c.status, fr: c.fr || {}, ar: c.ar || {}, price: c.price ?? null }))
+  };
+}
+
 // Products the site sells: the catalog, plus the pieces Rayda added in the admin.
 export function allProducts(catalog, custom) {
   return catalog.concat((custom || []).map(p => ({

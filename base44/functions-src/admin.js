@@ -1,0 +1,24 @@
+// ---- « admin »: Rayda only. Her Base44 login (role admin) travels with each request from the admin pages.
+// POST { action, ... }: me · orders · orderStatus · catalog · stock · addProduct · removeProduct · addBundle ·
+// removeBundle · promos · addPromo · promoActive · removePromo · settings · saveSettings · notifications · testNotify ·
+// coaching · saveCoaching · cancelBooking · confirmWeek · courses · saveCourse · removeCourse (base44/server/admin.js)
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
+  const base44 = createClientFromRequest(req);
+  const user = await currentUser(base44);
+  if (!user) return json({ error: 'signed_out' }, 401);
+  if (user.role !== 'admin') return json({ error: 'forbidden' }, 403);
+  const db = makeDb(base44);
+  const input = await readBody(req);
+  try {
+    if (input.action === 'me') return json({ ok: true, user: { name: user.full_name || '', email: user.email || '' } });
+    const result = await admin.handle(db, input, Date.now(), {
+      agentReady: !!agentChannel(),
+      notify: payload => notifyRayda(base44, db, payload)
+    });
+    return json(result, result.ok === false ? 409 : 200);
+  } catch (error) {
+    console.log('admin error', error?.message);
+    return json({ error: 'server' }, 500);
+  }
+});

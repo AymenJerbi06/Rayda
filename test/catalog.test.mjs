@@ -858,7 +858,8 @@ test("coaching: slots come from Rayda's hours, a slot is held during payment and
 
 test("coaching and Formations pages in both languages, linked from every page, with the logic's words and no promises (24 November 2026)", async () => {
   if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
-  assert.equal(configContext.window.STORE_CONFIG.coaching.mode, 'preview');
+  // The server says which payment is on (the demo step until Konnect's keys are saved): the site holds no mode.
+  assert.equal(configContext.window.STORE_CONFIG.checkoutMode, 'base44');
   const page = (file) => readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
   for (const [prefix, coaching, formations] of [['', 'Coaching', 'Formations'], ['ar/', 'الكوتشينغ', 'الدورات']]) {
     for (const file of ['', 'contact', 'products/cle-de-vie', 'coaching', 'formations']) {
@@ -897,9 +898,9 @@ test("coaching and Formations pages in both languages, linked from every page, w
   const js = await readFile(path.join(root, 'src/coaching.js'), 'utf8');
   assert.ok(js.includes('Nous vous contactons avant la séance') && js.includes('يقع الاتصال بكم قبل الجلسة'));
   for (const file of ['coaching.css', 'src/coaching.js', 'src/coaching-core.js', 'src/coaching-store.js', 'src/admin-coaching.js', 'src/courses-data.js']) await access(path.join(root, 'dist', file));
-  // The admin: Rayda's hours, days off, prices, rules, bookings and the e-mails Resend will send; and her courses.
+  // The admin: Rayda's hours, days off, prices, rules, bookings and the weekly confirmation; and her courses.
   const admin = await readFile(path.join(root, 'dist/admin/coaching/index.html'), 'utf8');
-  for (const hook of ['data-week', 'data-bookings-table', 'data-weekly-form', 'data-exception-form', 'data-sessions-form', 'data-rules-form', 'data-outbox-table']) assert.ok(admin.includes(hook), hook);
+  for (const hook of ['data-week', 'data-bookings-table', 'data-weekly-form', 'data-exception-form', 'data-sessions-form', 'data-rules-form', 'data-week-confirm', 'name="confirmWeeks"']) assert.ok(admin.includes(hook), hook);
   assert.match(admin, /<script type="module" src="\/src\/admin-coaching\.js"><\/script>/);
   assert.match(await readFile(path.join(root, 'dist/admin/formations/index.html'), 'utf8'), /data-add-course-form/);
   assert.match(await readFile(path.join(root, 'dist/admin/index.html'), 'utf8'), /href="\/admin\/coaching\/"/);
@@ -976,12 +977,13 @@ test("books come as a printed book or a PDF: the PDF is sent by email after paym
     assert.match(html, /<p class="s-total s-total-delivery" data-if-digital hidden>/, file);
   }
   const js = await readFile(path.join(root, 'src/commerce.js'), 'utf8');
-  for (const hook of ["querySelectorAll('[data-if-digital]')", "querySelectorAll('[data-delivery-fields]')", "querySelectorAll('[data-email-field]')", 'format:form.elements.format?.value', 'needsDelivery(items) ? DELIVERY_FEE : 0']) assert.ok(js.includes(hook), hook);
+  // The order and its delivery fee are the server's (base44/server/shop.js): the page shows the fee it answers with.
+  for (const hook of ["querySelectorAll('[data-if-digital]')", "querySelectorAll('[data-delivery-fields]')", "querySelectorAll('[data-email-field]')", 'format:form.elements.format?.value', "call('shop', { action: 'order'", "querySelectorAll('[data-delivery-fee]')"]) assert.ok(js.includes(hook), hook);
   const css = await readFile(path.join(root, 'commerce.css'), 'utf8');
   assert.ok(css.includes('[data-for-formats][hidden],[data-if-delivery][hidden],[data-if-digital][hidden],[data-delivery-fields][hidden],[data-email-field][hidden]{display:none!important}'));
   // The admin sees each line's edition and format, and the email a PDF goes to.
   const admin = await readFile(path.join(root, 'src/admin.js'), 'utf8');
-  assert.ok(admin.includes('[item.variant, item.format]') && admin.includes('PDF par e-mail : '));
+  assert.ok(admin.includes('[item.option, item.format]') && admin.includes('PDF par e-mail : '));
 });
 test("Tajalliyati 2027: Rayda's new book at 60 TND printed, her text word for word in Arabic and in French translation, a scene and four photos with her real cover (3 December 2026)", async () => {
   const book = catalog.products.find((p) => p.id === 'livre-tajalliyati-2027');

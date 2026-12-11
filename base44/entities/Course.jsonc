@@ -11,7 +11,7 @@
       "type": "string",
       "enum": [
         "soon",
-        "live",
+        "published",
         "hidden"
       ],
       "default": "soon"
@@ -55,7 +55,11 @@
         "role": "admin"
       }
     },
-    "read": true,
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
     "update": {
       "user_condition": {
         "role": "admin"

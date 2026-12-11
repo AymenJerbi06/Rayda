@@ -70,15 +70,18 @@ Prepared on 10 December 2026, on the branch `base44-move`. Nothing here changes 
 | Today (`localStorage`) | Base44 entity | Who can read it |
 |---|---|---|
 | `admin_orders` | `Order` | Rayda (admin) only; created only by a function |
-| `admin_stock` | `StockItem` | everyone (to show « épuisé ») |
-| `admin_custom_products` | `CustomProduct` | everyone |
-| `admin_bundles` | `Bundle` | everyone |
+| `admin_stock` | `StockItem` | admin only; the site learns « épuisé » from the `shop` function |
+| `admin_custom_products` | `CustomProduct` | admin only |
+| `admin_bundles` | `Bundle` | admin only |
 | `admin_promo_codes` | `PromoCode` | admin only; a function checks a code |
-| `admin_settings` | `ShopSettings` | admin only |
-| `admin_coaching_settings` | `CoachingSettings` | everyone (her hours and prices) |
+| `admin_settings` | `ShopSettings` | admin only (delivery fee, backup e-mail, agent on/off) |
+| `admin_coaching_settings` | `CoachingSettings` | admin only; the `coaching` function gives the site her hours and prices |
 | `admin_coaching_bookings` | `CoachingBooking` | admin only; created only by functions |
-| `admin_courses` | `Course` | everyone |
-| `admin_outbox` | (none) | the functions send directly |
+| `admin_courses` | `Course` | admin only; the `shop` function gives the site the courses that aren't hidden |
+| `admin_outbox` | `Notification` | admin only: every message sent to Rayda, by which channel, and why one failed |
+
+Since the night of 10 December the site reads nothing from these tables directly: the pages call the functions,
+which give out only what a visitor may see.
 
 ## Backend functions to write (`base44/functions/<name>/entry.ts`, Deno)
 
@@ -173,8 +176,9 @@ The rules live in plain files that the site, the admin, the tests and the server
     demo payment step stays.
   - Another provider (Flouci, Paymee, ClicToPay) would be one more adapter with the same two methods.
 - **Checks:**
-  - `node test/backend.test.mjs`: 22 checks, with interleaved requests.
-  - `node test/functions.test.mjs`: 9 checks of the generated functions against a stand-in for Base44 and Konnect.
+  - `node test/backend.test.mjs`: 23 checks, with interleaved requests.
+  - `node test/functions.test.mjs`: 27 checks of the generated functions against a stand-in for Base44, Konnect,
+    the agent and the e-mail.
   - `npm test`: the site's 45.
 - **Checked on Base44 itself (10 December),** with a temporary check function that removed everything it made and
   was then deleted. The test records went to the app's trash.
@@ -192,6 +196,60 @@ The rules live in plain files that the site, the admin, the tests and the server
 - **Still to check:**
   - Konnect's webhook parameter name and sandbox URL
   - whether a WhatsApp agent can update the coaching hours when Rayda writes to it
+
+## The site on the backend (10 December 2026, night)
+
+The user's word that evening: Base44 is the main site from now on, and Vercel no longer matters. The checkout,
+coaching and admin pages now talk to the functions instead of the browser's `localStorage`.
+
+- **The functions** (`base44/functions/`, written by `scripts/build-functions.mjs`):
+  - `shop`: `state` (what's sold out, the delivery fee, the courses), `quote` (the total with a code) and `order`.
+  - `coaching`: `agenda`, `availability`, `hold`, `status`, `cancel` and, without Konnect, `confirmDemo`.
+  - `admin`: everything Rayda's pages do. Signed-out callers get 401, signed-in non-admins 403.
+  - `konnectWebhook`, `agendaReminder` (Sundays) and `notifyWatchdog` (every 15 minutes).
+  - `adminOrders` is gone: `admin` replaces it.
+- **Checkout:**
+  - The delivery fee comes from the settings. A sold-out piece says « Indisponible » and can't be added.
+  - A promo code field (« Code promo (facultatif) », « رمز التخفيض (اختياري) ») with « Appliquer »: the
+    discount line and the total change at once; an unknown, used-up or switched-off code says why.
+  - Before sending, the server prices the order again. If a piece ran out meanwhile, the client is told how many
+    are left. The confirmation shows the order number.
+- **Coaching:**
+  - Free times come from the server. A time someone is paying for, or has paid for, can't be booked again.
+  - Until the Konnect keys exist, the payment step is a preview: the confirmation says « Aperçu : aucun paiement
+    n’a été encaissé. Rayda est prévenue de votre réservation. », and Rayda's message says « aperçu, non
+    payée ».
+  - With the keys, « Payer » goes to Konnect's page and the webhook confirms.
+- **Rayda's admin (`/admin/`):**
+  - Sign-in with Google or with an e-mail and password: her Base44 account, which must have the role `admin` in
+    the app (App Users). The old demo password is gone.
+  - Orders (with the wallet's birth date and goals, and the code used), stock, pieces, packs, promo codes,
+    coaching hours and bookings, the week to confirm, courses and settings: all saved in Base44.
+  - Cancelling an order gives its stock back.
+- **Messages to Rayda** (`base44/server/notify.js`), for each order, each booked session, each refund to make and
+  the Sunday reminder:
+  1. **The agent first:** the function asks Rayda's Superagent to send the message to her on WhatsApp, word for
+     word. It counts as sent only when the agent answers « ENVOYÉ ».
+  2. **The backup e-mail only if the agent failed:** no agent set up, out of credits, an error, no answer within
+     four minutes, or the agent switched off in the settings. Never both.
+  3. **A log:** each message is a `Notification` (sent by the agent, sent by e-mail, or failed, with the reason),
+     shown under Settings › « Messages à Rayda ». A message still « sending » after ten minutes (a function cut
+     off mid-way) is sent again by `notifyWatchdog`, at most three tries.
+  - The backup address lives only in `ShopSettings.backupEmail`, typed in the admin. It is never in this
+    repository, which is public.
+  - Base44's e-mail reaches only people signed up to the app, unless the app has its own verified domain. The
+    backup address must belong to a user of the app (Rayda's account, invited as admin).
+  - The agent needs three secrets, typed into Base44 by the user: `SUPERAGENT_ID`,
+    `SUPERAGENT_CONVERSATION_ID` and `BASE44_API_TOKEN`. Until they exist, every message goes by e-mail.
+  - Settings › « Envoyer un message de test » checks the chain and shows which way the message went.
+- **Seeing it on your own computer:** `npm run build`, then `node scripts/preview-server.mjs --port 4180`, then
+  http://127.0.0.1:4180. It runs the real functions against data kept in memory, with two pieces counted (« Bracelet
+  Énergie Amour » 2 left, « Décor Fleur de Vie dorée » sold out) and the code BIENVENUE10. Admin sign-in for this preview only:
+  `rayda@preview.test`, password `preview`. Messages it would send are listed at `/__preview/mails`.
+- **Still to set up on Base44 after the push and Publish:**
+  - Rayda's account invited to the app as admin, and the backup address saved in the admin.
+  - Two workflows: `agendaReminder` on Sundays at 18:00 (Tunis), `notifyWatchdog` every 15 minutes.
+  - The Superagent and its three secrets; the Konnect keys when Rayda has them.
 
 ## Deploying (from a copy of this repository, logged in with `base44 login`)
 

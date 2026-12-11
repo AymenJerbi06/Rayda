@@ -209,7 +209,16 @@ await check('the confirmation page learns the state and time, never the client',
   const db = await agenda();
   const h = await coaching.hold(db, req('10:00'), NOW, newId);
   const s = await coaching.status(db, h.booking.id, NOW);
-  assert.equal(s.state, 'pending'); assert.equal(s.start, '10:00'); assert.equal(s.client, undefined);
+  assert.equal(s.state, 'pending'); assert.equal(s.booking.start, '10:00'); assert.equal(s.booking.client, undefined);
+  assert.equal(JSON.stringify(s).includes('a@b.tn'), false); assert.equal(JSON.stringify(s).includes('20123456'), false);
+});
+await check('the public agenda holds the times taken, not who took them, nor Rayda\'s notes', async () => {
+  const db = await agenda();
+  await coaching.hold(db, req('10:00'), NOW, newId);
+  db.tables.CoachingSettings[0].exceptions = [{ date: '2026-12-25', closed: true, note: 'Congé' }];
+  const a = await coaching.agenda(db, NOW);
+  assert.equal(a.busy.length, 1); assert.equal(a.busy[0].client, undefined); assert.equal(a.busy[0].id, undefined);
+  assert.deepEqual(a.settings.exceptions, [{ date: '2026-12-25', closed: true }]);
 });
 await check('weekly confirmation: a week opens only once Rayda confirms it; a day she changes wins', async () => {
   const db = await agenda({ confirmWeeks: true, confirmedWeeks: [] });

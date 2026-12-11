@@ -1,12 +1,14 @@
 // The coaching pages at work: the agenda on /coaching/, the payment step on /coaching/paiement/ and the confirmation
-// on /coaching/confirmation/, in French and Arabic. The rules live in coaching-core.js and the agenda in
-// coaching-store.js; this file only draws them and reacts to clicks.
+// on /coaching/confirmation/, in French and Arabic. The rules live in coaching-core.js and the agenda on the server
+// (coaching-store.js); this file only draws them and reacts to clicks.
 import { daysOverview, daySlots, sessionFor, bookingState, tunisNow, weekday, icsFor } from './coaching-core.js';
 import { coachingStore as store, paymentUrl, confirmationUrl } from './coaching-store.js';
+import { call } from './backend.js';
 
 const root = document.querySelector('[data-coaching]');
 const ar = root?.dataset.lang === 'ar';
-const live = (window.STORE_CONFIG?.coaching?.mode || 'preview') === 'live';
+// Konnect or the demo step: the server says which, with the agenda and with each booking.
+let live = false;
 const HOLD_KEY = 'coaching-hold';
 
 const T = ar ? {
@@ -23,7 +25,7 @@ const T = ar ? {
   noSlots: 'لا يوجد وقت متاح في هذا اليوم.', pickDay: 'اختاروا يومًا أولًا.', taken: 'محجوز',
   noDays: 'لا توجد أوقات متاحة حاليًا. أعيدوا المحاولة لاحقًا أو راسلوا رايدا عبر واتساب.',
   chooseSlot: 'اختاروا يومًا وساعة.', holding: 'جارٍ حجز الوقت لكم…',
-  errors: { taken: 'تمّ حجز هذا الوقت للتوّ. اختاروا وقتًا آخر.', closed: 'هذا الوقت لم يعد متاحًا. اختاروا وقتًا آخر.', horizon: 'هذا الوقت لم يعد متاحًا. اختاروا وقتًا آخر.', session: 'هذه المدة لم تعد مقترحة.', storage: 'تعذّر حفظ الحجز في هذا المتصفح.' },
+  errors: { taken: 'تمّ حجز هذا الوقت للتوّ. اختاروا وقتًا آخر.', closed: 'هذا الوقت لم يعد متاحًا. اختاروا وقتًا آخر.', horizon: 'هذا الوقت لم يعد متاحًا. اختاروا وقتًا آخر.', session: 'هذه المدة لم تعد مقترحة.', client: 'تثبّتوا من اسمكم ورقم هاتفكم.', offline: 'تعذّر إرسال الحجز. تثبّتوا من الاتصال وأعيدوا المحاولة.' },
   cancelledNotice: 'أُلغي الدفع، وعاد الوقت متاحًا.',
   heldNotice: until => 'نحتفظ لكم بوقت حتى الساعة ' + until + '.', resume: 'متابعة الدفع', release: 'إلغاء الحجز',
   session: 'جلسة كوتشينغ مع رايدا', duration: 'المدة', day: 'اليوم', time: 'الساعة', price: 'السعر', to: ' – ',
@@ -35,7 +37,7 @@ const T = ar ? {
   doneTitle: 'جلستكم محجوزة.', doneText: 'يقع الاتصال بكم قبل الجلسة لإعطائكم تفاصيلها.',
   addCalendar: 'أضيفوها إلى أجندتي', home: 'العودة إلى الصفحة الرئيسية', waiting: 'ننتظر تأكيد الدفع…',
   slow: 'يتأخر التأكيد. أعيدوا تحميل هذه الصفحة بعد لحظات.',
-  donePreview: 'معاينة: لم يُقتطع أي مبلغ، وسيُرسل بريد التأكيد عند ربط Resend.',
+  donePreview: 'معاينة: لم يُقتطع أي مبلغ. تمّ إعلام رايدا بحجزكم.',
   calendarTitle: 'جلسة كوتشينغ مع رايدا', file: 'جلسة-رايدا.ics'
 } : {
   months: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
@@ -51,7 +53,7 @@ const T = ar ? {
   noSlots: 'Aucun créneau libre ce jour-là.', pickDay: 'Choisissez d’abord un jour.', taken: 'Réservé',
   noDays: 'Aucun créneau libre pour le moment. Revenez bientôt ou écrivez à Rayda sur WhatsApp.',
   chooseSlot: 'Choisissez un jour et une heure.', holding: 'Nous vous gardons le créneau…',
-  errors: { taken: 'Ce créneau vient d’être pris. Choisissez-en un autre.', closed: 'Ce créneau n’est plus disponible. Choisissez-en un autre.', horizon: 'Ce créneau n’est plus disponible. Choisissez-en un autre.', session: 'Cette durée n’est plus proposée.', storage: 'La réservation n’a pas pu être enregistrée dans ce navigateur.' },
+  errors: { taken: 'Ce créneau vient d’être pris. Choisissez-en un autre.', closed: 'Ce créneau n’est plus disponible. Choisissez-en un autre.', horizon: 'Ce créneau n’est plus disponible. Choisissez-en un autre.', session: 'Cette durée n’est plus proposée.', client: 'Vérifiez votre nom et votre numéro de téléphone.', offline: 'La réservation n’a pas pu être envoyée. Vérifiez votre connexion et réessayez.' },
   cancelledNotice: 'Paiement annulé : le créneau est de nouveau libre.',
   heldNotice: until => 'Un créneau vous est gardé jusqu’à ' + until + '.', resume: 'Reprendre le paiement', release: 'Libérer le créneau',
   session: 'Séance de coaching avec Rayda', duration: 'Durée', day: 'Jour', time: 'Heure', price: 'Tarif', to: ' – ',
@@ -63,7 +65,7 @@ const T = ar ? {
   doneTitle: 'Votre séance est réservée.', doneText: 'Nous vous contactons avant la séance pour vous en donner les détails.',
   addCalendar: 'Ajouter à mon agenda', home: 'Retour à l’accueil', waiting: 'Nous attendons la confirmation du paiement…',
   slow: 'La confirmation tarde. Rechargez cette page dans quelques instants.',
-  donePreview: 'Aperçu : aucun paiement n’a été encaissé, et l’e-mail de confirmation partira une fois Resend branché.',
+  donePreview: 'Aperçu : aucun paiement n’a été encaissé. Rayda est prévenue de votre réservation.',
   calendarTitle: 'Séance de coaching avec Rayda', file: 'seance-rayda.ics'
 };
 
@@ -150,8 +152,10 @@ async function bookPage() {
   function showError(text) { error.textContent = text; error.hidden = !text; }
 
   async function load() {
-    state.settings = await store.settings();
-    state.bookings = await store.bookings();
+    const agenda = await store.load();
+    state.settings = agenda.settings;
+    state.bookings = agenda.busy;
+    live = agenda.payment === 'konnect';
   }
 
   const fields = () => ['name', 'phone', 'email'].map(name => form.elements[name]);
@@ -368,7 +372,8 @@ async function bookPage() {
       return;
     }
     try { sessionStorage.setItem(HOLD_KEY, result.booking.id); } catch { /* the hold still stands */ }
-    window.IssolatejLeaf ? window.IssolatejLeaf.go(paymentUrl(result.booking, lang), payButton) : (location.href = paymentUrl(result.booking, lang));
+    const payAt = result.payUrl || paymentUrl(result.booking, lang);
+    window.IssolatejLeaf ? window.IssolatejLeaf.go(payAt, payButton) : (location.href = payAt);
   });
 
   // A slot this visitor is already holding (they came back from the payment page): continue or let it go.
@@ -437,6 +442,9 @@ async function payPage() {
     if (!booking) return message(T.missing);
     const state = bookingState(booking, Date.now());
     if (state === 'confirmed') { location.replace(confirmationUrl(booking, lang)); return; }
+    // With Konnect, the payment happens on its own page.
+    if (state === 'pending' && booking.provider === 'konnect' && booking.payUrl) { location.replace(booking.payUrl); return; }
+    live = booking.provider === 'konnect';
     if (state === 'cancelled') return message(T.cancelled);
     if (state === 'expired') return message(T.expired);
     body.innerHTML = `<h2 class="c-pay-session">${T.session}</h2>${summaryList(booking)}<p class="c-hold">${T.holdLeft} <b data-countdown>${clock(booking.holdUntil - Date.now())}</b></p>
@@ -454,8 +462,8 @@ async function payPage() {
       clearInterval(timer);
       body.querySelector('.c-demo-pay').replaceChildren(loader(T.confirming));
       await new Promise(resolve => setTimeout(resolve, 1100)); // the time a payment page takes to answer
-      const result = await store.confirm(booking.id, { provider: 'demo', reference: 'DEMO-' + Date.now().toString(36).toUpperCase() });
-      if (!result.ok) return message(result.reason === 'conflict' ? T.conflict : T.expired);
+      const result = await store.confirm(booking.id);
+      if (!result.ok) return message(result.reason === 'conflict' ? T.conflict : result.reason === 'cancelled' ? T.cancelled : T.expired);
       try { sessionStorage.removeItem(HOLD_KEY); } catch { /* nothing to clear */ }
       go(confirmationUrl(booking, lang), from);
     });
@@ -489,9 +497,10 @@ async function donePage() {
       setTimeout(render, 1500);
       return;
     }
-    if (state !== 'confirmed') { body.innerHTML = `<p class="c-message">${esc(state === 'expired' ? T.expired : T.cancelled)}</p>${backLink}`; return; }
+    if (state !== 'confirmed') { body.innerHTML = `<p class="c-message">${esc(booking.conflict ? T.conflict : state === 'expired' ? T.expired : T.cancelled)}</p>${backLink}`; return; }
+    live = booking.provider === 'konnect';
     body.innerHTML = `<h1>${T.doneTitle}</h1>${summaryList(booking)}<p>${T.doneText}</p><div class="c-pay-actions"><a class="g-button" data-ics download="${T.file}">${T.addCalendar} ${arrow}</a><a class="g-text-link" href="${ar ? '/ar/' : '/'}">${T.home}</a></div>${live ? '' : `<p class="c-preview c-preview-small">${T.donePreview}</p>`}`;
-    const ics = icsFor(booking, T.calendarTitle, '');
+    const ics = icsFor(Object.assign({ createdAt: Date.now() }, booking, { createdAt: booking.createdAt || Date.now() }), T.calendarTitle, '');
     body.querySelector('[data-ics]').href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
     window.IssolatejLeaf?.bloom(body);
   }
@@ -499,29 +508,30 @@ async function donePage() {
 }
 
 /* ---------------------------------------------------------------- Formations: the list Rayda keeps in the admin ---------------------------------------------------------------- */
-// In this demo the admin keeps its list in the browser, like the agenda; later it comes from the server.
+// The courses come from the server once Rayda has saved her own list in the admin; until then the page keeps the list
+// it was built with.
 const courseGrid = document.querySelector('[data-courses]');
 if (courseGrid) {
-  let saved = null;
-  try { saved = JSON.parse(localStorage.getItem('admin_courses') || 'null'); } catch { /* the page keeps its own list */ }
-  const template = courseGrid.querySelector('.c-course');
-  if (Array.isArray(saved) && template) {
+  call('shop', { action: 'state' }).then(r => {
+    const saved = r.ok ? r.data.courses : null;
+    const template = courseGrid.querySelector('.c-course');
+    if (!Array.isArray(saved) || !saved.length || !template) return;
     const arabic = document.documentElement.lang === 'ar';
     courseGrid.replaceChildren(...saved.map(course => {
       const card = template.cloneNode(true);
       card.removeAttribute('data-reveal');
       card.removeAttribute('style');
       const text = (arabic ? course.ar : course.fr) || course.fr || {};
-      card.querySelector('h3').textContent = text.title || '';
-      card.querySelector('p').textContent = text.text || '';
-      if (course.status === 'published') {
-        const badge = card.querySelector('.c-soon');
-        badge.textContent = arabic ? 'متاحة' : 'Disponible';
-        badge.classList.add('is-live');
+      card.querySelector('h3').textContent = text.title || course.fr?.title || '';
+      card.querySelector('p').textContent = text.text || course.fr?.text || '';
+      const badge = card.querySelector('.c-soon');
+      if (badge) {
+        badge.textContent = course.status === 'published' ? (arabic ? 'متاحة' : 'Disponible') : (arabic ? 'قريبًا' : 'Bientôt');
+        badge.classList.toggle('is-live', course.status === 'published');
       }
       return card;
     }));
-  }
+  });
 }
 
 if (root) {

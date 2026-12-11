@@ -1,0 +1,29 @@
+// Every message to Rayda (a new order, a booked session, a refund to make, the weekly question about her hours), and
+// where it went: her agent, or the backup e-mail when the agent couldn't take it. Written only by the functions
+// (base44/server/notify.js); the admin lists them.
+{
+  "name": "Notification",
+  "type": "object",
+  "title": "Message à Rayda",
+  "description": "A message to Rayda and how it was delivered: agent first, backup e-mail only when the agent fails.",
+  "properties": {
+    "kind": { "type": "string", "enum": ["order", "booking", "refund", "agenda", "test"] },
+    "refId": { "type": "string", "description": "The order, booking or week it is about" },
+    "subject": { "type": "string", "maxLength": 200 },
+    "body": { "type": "string", "maxLength": 4000 },
+    "status": { "type": "string", "enum": ["sending", "sent", "failed"], "default": "sending" },
+    "channel": { "type": "string", "enum": ["agent", "email", "none"] },
+    "error": { "type": "string", "description": "Why the agent (or the e-mail) could not take it" },
+    "createdAt": { "type": "number" },
+    "agentTriedAt": { "type": "number" },
+    "sentAt": { "type": "number" },
+    "tries": { "type": "integer", "minimum": 1, "default": 1 }
+  },
+  "required": ["kind", "subject", "status"],
+  "rls": {
+    "create": false,
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

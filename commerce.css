@@ -263,3 +263,19 @@ body.s-dialog-open{overflow:hidden}.s-selection,.s-lightbox{color:var(--ink);bac
 .s-formats{margin-top:18px}
 .s-format-note{margin:10px 0 0;max-width:46ch}
 .s-email{margin-top:4px}
+
+/* The checkout's promo code (10 December 2026): the field and its button on one line, the answer under them. The
+   totals on the left come from the server once it answers, with the code's discount on its own line. */
+.s-promo{margin:4px 0 22px;padding-top:20px;border-top:1px solid var(--line)}
+.s-promo>label{margin-bottom:8px}
+.s-promo-row{display:flex;gap:10px;align-items:stretch}
+.s-promo-row input{flex:1 1 auto;text-transform:uppercase;letter-spacing:.04em}
+.s-promo-row input::placeholder{text-transform:none;letter-spacing:0}
+.s-promo-row .g-text-link{flex:0 0 auto;min-height:52px;background:transparent;color:var(--forest);cursor:pointer}
+.s-promo-row .g-text-link:hover{background:var(--forest);color:var(--paper)}
+.s-promo-message{margin:10px 0 0}
+.s-promo-message.is-good{color:var(--green);font-weight:600}
+.s-total-discount b{font-weight:700;letter-spacing:.04em}
+.s-total-discount strong{color:var(--green)}
+.s-order-error{margin:0 0 18px;padding:12px 14px;border-radius:9px;border-inline-start:3px solid #a24c38;background:#f3e3dc;color:#6f2f23;font-size:13px;font-weight:600}
+.s-order-error[hidden]{display:none}

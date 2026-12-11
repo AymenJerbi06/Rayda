@@ -72,6 +72,10 @@
         "ref": {
           "type": "string"
         },
+        "payUrl": {
+          "type": "string",
+          "description": "Where the client pays: the site's demo step, or Konnect's page"
+        },
         "amount": {
           "type": "number"
         }

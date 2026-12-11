@@ -1,7 +1,7 @@
 // Base44 backend function « shop », written by scripts/build-functions.mjs from base44/functions-src/shop.js.
 // Do not edit: change the sources and run the script again.
 import { createClientFromRequest } from "npm:@base44/sdk";
-import { secrets } from "base44:runtime";
+import { secrets, waitUntil } from "base44:runtime";
 // ---- shared rules, inlined from the repository (do not edit here; edit the sources and rebuild)
 const __mods = {};
 __mods["src/commerce-core.js"] = (() => {
@@ -438,6 +438,19 @@ async function shopState(db) {
   return { stockMap, stockRows, promos, settings, custom: custom.filter(p => p.active !== false) };
 }
 
+// What every visitor's page may know: which pieces are « épuisé » (not how many are left), the delivery fee, and the
+// courses Rayda shows on the Formations page.
+async function publicState(db) {
+  const [stockRows, courses, settingsRows] = await Promise.all([db.list('StockItem'), db.list('Course'), db.list('ShopSettings')]);
+  const soldOut = [...new Set(stockRows.filter(r => r.soldOut || r.stock === 0).map(r => r.productId))];
+  return {
+    ok: true, soldOut, deliveryFee: settingsRows[0]?.deliveryFee ?? DELIVERY_FEE,
+    courses: courses.filter(c => c.status !== 'hidden')
+      .sort((a, b) => String(a.created_date || '').localeCompare(String(b.created_date || '')))
+      .map(c => ({ id: c.courseId, status: c.status, fr: c.fr || {}, ar: c.ar || {}, price: c.price ?? null }))
+  };
+}
+
 // Products the site sells: the catalog, plus the pieces Rayda added in the admin.
 function allProducts(catalog, custom) {
   return catalog.concat((custom || []).map(p => ({
@@ -589,7 +602,7 @@ function orderMessage(order) {
   return lines.join('\n');
 }
 
-return { allProducts, quote, clientProblems, orderNumber, createOrder, setOrderStatus, orderMessage };
+return { publicState, allProducts, quote, clientProblems, orderNumber, createOrder, setOrderStatus, orderMessage };
 })();
 
 __mods["base44/server/coaching.js"] = (() => {
@@ -663,11 +676,43 @@ async function cancel(db, bookingId, by, nowMs) {
   return { ok: true, booking: result.booking };
 }
 
-// What the confirmation page may show: the state, the time and the length. Nothing about the client.
+// What the payment and confirmation pages may show, to whoever holds the booking's id: the state, the time, the
+// length, the price and where to pay. Nothing about the client.
 async function status(db, bookingId, nowMs) {
   const booking = await db.get('CoachingBooking', bookingId);
   if (!booking) return { ok: false, reason: 'missing' };
-  return { ok: true, state: bookingState(booking, nowMs), date: booking.date, start: booking.start, end: booking.end, minutes: booking.minutes, startMs: booking.startMs, endMs: booking.endMs };
+  return {
+    ok: true, state: bookingState(booking, nowMs),
+    booking: {
+      id: booking.id, status: booking.status === 'conflict' ? 'cancelled' : booking.status, holdUntil: booking.holdUntil,
+      minutes: booking.minutes, date: booking.date, start: booking.start, end: booking.end, startMs: booking.startMs, endMs: booking.endMs,
+      price: booking.price ?? null, createdAt: booking.createdAt ?? null, paidAt: booking.paidAt ?? null,
+      provider: booking.payment?.provider || null, payUrl: booking.status === 'pending' ? booking.payment?.payUrl || null : null,
+      conflict: booking.status === 'conflict'
+    }
+  };
+}
+
+// The settings a visitor's browser needs to draw the agenda: hours, sessions, prices and booking rules. Rayda's own
+// notes on her days off, and the records' bookkeeping (who saved them, when), stay out.
+const PUBLIC_SETTINGS = ['sessions', 'weekly', 'exceptions', 'stepMinutes', 'bufferMinutes', 'minNoticeHours', 'horizonDays', 'holdMinutes', 'example', 'confirmWeeks', 'confirmedWeeks'];
+function publicSettings(settings) {
+  const out = {};
+  for (const key of PUBLIC_SETTINGS) if (settings[key] !== undefined) out[key] = settings[key];
+  if (out.exceptions) out.exceptions = out.exceptions.map(({ note, ...day }) => day);
+  return out;
+}
+
+// What the coaching page draws the agenda from, in the browser, with the same rules as here: Rayda's settings, and
+// the times already taken (paid, or held while someone pays). Nothing about who took them, nor the bookings' ids.
+async function agenda(db, nowMs) {
+  const settings = await settingsOf(db);
+  const today = tunisNow(nowMs).date;
+  const last = addDays(today, Number(settings.horizonDays) || 42);
+  const busy = (await db.list('CoachingBooking'))
+    .filter(b => b.date >= today && b.date <= last && active(b, nowMs))
+    .map(b => ({ date: b.date, startMs: b.startMs, endMs: b.endMs, status: b.status, holdUntil: b.holdUntil }));
+  return { ok: true, settings: publicSettings(settings), busy };
 }
 
 // Rayda confirms a week (from the admin, the weekly e-mail's button, or the WhatsApp agent): the Monday is added to
@@ -698,7 +743,7 @@ function weekSummary(settings, monday) {
   return lines;
 }
 
-return { availability, hold, confirm, cancel, status, confirmWeek, weekSummary };
+return { availability, hold, confirm, cancel, status, publicSettings, agenda, confirmWeek, weekSummary };
 })();
 
 __mods["base44/server/payments.js"] = (() => {
@@ -765,14 +810,250 @@ function webhookRef(url) {
 return { konnect, demoPayment, webhookRef };
 })();
 
+__mods["base44/server/notify.js"] = (() => {
+// Telling Rayda: a new order, a booked session, the weekly question about her hours.
+// First through her agent, which writes to her on WhatsApp. The backup e-mail (ShopSettings.backupEmail) gets the
+// message only when the agent can't take it: not set up yet, switched off, out of credits, an error, or no
+// confirmation that it went out. Never both.
+// Every message is logged in Notification, so the admin shows what went where. A message whose sending was cut
+// short (the function stopped half-way) is picked up again by the watchdog.
+//
+// The channels come from the function's glue (base44/functions-src/_adapter.js):
+//   agent: { send(text) } → { ok, error? }   (absent until its keys are saved as secrets)
+//   email: { send(to, subject, body) } → { ok, error? }
+
+const STALE_MS = 10 * 60000;
+const MAX_TRIES = 3;
+
+async function attempt(fn) {
+  try { const r = await fn(); return r && typeof r === 'object' ? r : { ok: !!r }; }
+  catch (error) { return { ok: false, error: String(error?.message || error).slice(0, 300) }; }
+}
+
+async function deliver(db, channels, log, nowMs) {
+  const settings = (await db.list('ShopSettings'))[0] || {};
+  let agentError = !channels.agent ? 'agent pas encore branché' : settings.notifyAgent === false ? 'agent désactivé' : '';
+  if (!agentError) {
+    await db.update('Notification', log.id, { agentTriedAt: nowMs });
+    const r = await attempt(() => channels.agent.send(log.subject + '\n\n' + log.body));
+    if (r.ok) return db.update('Notification', log.id, { status: 'sent', channel: 'agent', sentAt: nowMs, error: '' });
+    agentError = r.error || 'erreur de l’agent';
+  }
+  const to = String(settings.backupEmail || '').trim();
+  if (!to) return db.update('Notification', log.id, { status: 'failed', channel: 'none', error: agentError + ' · aucun e-mail de secours' });
+  const r = await attempt(() => channels.email.send(to, log.subject, log.body));
+  return db.update('Notification', log.id, r.ok
+    ? { status: 'sent', channel: 'email', sentAt: nowMs, error: agentError }
+    : { status: 'failed', channel: 'email', error: agentError + ' · e-mail : ' + (r.error || 'erreur') });
+}
+
+// Sends one message (agent first, the backup e-mail only if the agent fails) and returns its log.
+async function notify(db, channels, { kind, refId, subject, body }, nowMs) {
+  const log = await db.create('Notification', {
+    kind, refId: String(refId || ''), subject: String(subject).slice(0, 200), body: String(body).slice(0, 4000),
+    status: 'sending', createdAt: nowMs, tries: 1
+  });
+  return deliver(db, channels, log, nowMs);
+}
+
+// Run every few minutes by a scheduled workflow: a message still "sending" after 10 minutes was cut short, so it is
+// sent again, through the agent first, as always. After three tries it is left for the admin to see.
+async function retryStale(db, channels, nowMs) {
+  const stale = (await db.list('Notification', { status: 'sending' }))
+    .filter(n => nowMs - (n.createdAt || 0) > STALE_MS);
+  const done = [];
+  for (const log of stale) {
+    if ((log.tries || 1) >= MAX_TRIES) { done.push(await db.update('Notification', log.id, { status: 'failed', error: (log.error ? log.error + ' · ' : '') + 'abandonné après 3 essais' })); continue; }
+    const claimed = await db.updateWhere('Notification', { id: log.id, status: 'sending', tries: log.tries || 1 }, { tries: (log.tries || 1) + 1 });
+    if (!claimed) continue; // another run took it
+    done.push(await deliver(db, channels, Object.assign({}, log, { tries: (log.tries || 1) + 1 }), nowMs));
+  }
+  return done;
+}
+
+// What the agent is asked to do with a message: pass it on to Rayda on WhatsApp, word for word, then confirm.
+// Its answer must contain ENVOYÉ, or the message counts as not delivered and goes to the backup e-mail.
+function agentRequest(text) {
+  return [
+    'Transmets le message ci-dessous à Rayda sur WhatsApp, mot pour mot, sans rien ajouter.',
+    'Quand c’est fait, réponds seulement : ENVOYÉ. Si tu ne peux pas l’envoyer, réponds : ÉCHEC, puis la raison.',
+    '',
+    '-----',
+    text
+  ].join('\n');
+}
+const agentDelivered = reply => /ENVOY[ÉE]/i.test(String(reply || '')) && !/ÉCHEC|ECHEC/i.test(String(reply || ''));
+
+return { notify, retryStale, agentRequest, agentDelivered };
+})();
+
+__mods["base44/server/admin.js"] = (() => {
+// Rayda's admin on the server: orders, stock, added pieces, packs, promo codes, the shop's settings, the coaching
+// agenda and the courses. The function checks her Base44 login (role admin) before anything here runs; this file
+// only reads and writes the records, over the same `db` interface as the shop and the coaching:
+//   list · get · create · update · updateWhere · remove(entity, id)
+const { setOrderStatus } = __mods["base44/server/shop.js"];
+const { cancel: cancelBooking, confirmWeek } = __mods["base44/server/coaching.js"];
+const text = (value, max) => String(value ?? '').trim().slice(0, max);
+const amount = value => { const n = Number(value); return value !== '' && value != null && Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null; };
+const whole = value => { const n = Number(value); return value !== '' && value != null && Number.isInteger(n) && n >= 0 ? n : null; };
+const isEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+const newest = (a, b) => String(b.created_date || '').localeCompare(String(a.created_date || ''));
+const fail = reason => ({ ok: false, reason });
+
+async function first(db, entity) { return (await db.list(entity))[0] || null; }
+async function saveOne(db, entity, data) {
+  const row = await first(db, entity);
+  return row ? db.update(entity, row.id, data) : db.create(entity, data);
+}
+
+// The stock of one piece. No number means made to order (or not counted): that row keeps only « épuisé ».
+async function setStock(db, productId, stock, soldOut) {
+  const rows = await db.list('StockItem', { productId });
+  const count = whole(stock);
+  const data = count == null ? { productId, soldOut: !!soldOut } : { productId, stock: count, soldOut: !!soldOut || count === 0 };
+  // Base44 can't blank a number, so a piece going back to "not counted" gets a fresh row.
+  if (rows.length && count == null && rows[0].stock != null) { for (const r of rows) await db.remove('StockItem', r.id); return db.create('StockItem', data); }
+  return rows.length ? db.update('StockItem', rows[0].id, data) : db.create('StockItem', data);
+}
+
+// Only what the coaching pages read; anything else sent is ignored.
+const COACHING_FIELDS = ['sessions', 'weekly', 'exceptions', 'stepMinutes', 'bufferMinutes', 'minNoticeHours', 'horizonDays', 'holdMinutes', 'confirmWeeks'];
+
+async function handle(db, input, nowMs, deps = {}) {
+  switch (input.action) {
+    /* ---------------- orders */
+    case 'orders': return { ok: true, orders: (await db.list('Order')).sort(newest) };
+    case 'orderStatus': return setOrderStatus(db, String(input.id || ''), input.status);
+
+    /* ---------------- pieces, stock and packs */
+    case 'catalog': {
+      const [stock, custom, bundles] = await Promise.all([db.list('StockItem'), db.list('CustomProduct'), db.list('Bundle')]);
+      return { ok: true, stock, custom: custom.sort(newest), bundles: bundles.sort(newest) };
+    }
+    case 'stock': {
+      const productId = text(input.productId, 80);
+      if (!productId) return fail('product');
+      return { ok: true, row: await setStock(db, productId, input.stock, input.soldOut) };
+    }
+    case 'addProduct': {
+      const name = text(input.name, 160), price = amount(input.price);
+      if (!name || !price) return fail('fields');
+      const slug = 'piece-' + nowMs.toString(36) + Math.random().toString(36).slice(2, 5);
+      const custom = !!input.custom;
+      const product = await db.create('CustomProduct', {
+        slug, name, nameAr: text(input.nameAr, 160), eyebrow: 'Ajouté depuis l’espace admin', custom,
+        price: { min: price, max: price, currency: 'TND' }, collections: input.collection ? [text(input.collection, 60)] : [], active: true
+      });
+      if (!custom) await setStock(db, slug, input.stock === '' || input.stock == null ? 0 : input.stock, false);
+      return { ok: true, product };
+    }
+    case 'removeProduct': {
+      const slug = text(input.slug, 80);
+      for (const p of await db.list('CustomProduct', { slug })) await db.remove('CustomProduct', p.id);
+      for (const s of await db.list('StockItem', { productId: slug })) await db.remove('StockItem', s.id);
+      return { ok: true };
+    }
+    case 'addBundle': {
+      const name = text(input.name, 160), price = amount(input.price);
+      const productIds = [...new Set((input.productIds || []).map(id => text(id, 80)).filter(Boolean))];
+      if (!name || !price || productIds.length < 2) return fail('fields');
+      return { ok: true, bundle: await db.create('Bundle', { name, price, productIds, active: true }) };
+    }
+    case 'removeBundle': await db.remove('Bundle', String(input.id || '')); return { ok: true };
+
+    /* ---------------- promo codes */
+    case 'promos': return { ok: true, promos: (await db.list('PromoCode')).sort(newest) };
+    case 'addPromo': {
+      const code = text(input.code, 40).toUpperCase().replace(/\s+/g, '');
+      const type = input.type === 'amount' ? 'amount' : 'percent';
+      const value = amount(input.value), limit = whole(input.limit);
+      if (!code || !value || (type === 'percent' && value > 100) || !limit) return fail('fields');
+      if ((await db.list('PromoCode')).some(p => String(p.code).toUpperCase() === code)) return fail('exists');
+      return { ok: true, promo: await db.create('PromoCode', { code, type, value, limit, used: 0, active: true }) };
+    }
+    case 'promoActive': return { ok: true, promo: await db.update('PromoCode', String(input.id || ''), { active: !!input.active }) };
+    case 'removePromo': await db.remove('PromoCode', String(input.id || '')); return { ok: true };
+
+    /* ---------------- the shop's settings and the messages to Rayda */
+    case 'settings': {
+      const s = (await first(db, 'ShopSettings')) || {};
+      return { ok: true, settings: { deliveryFee: s.deliveryFee ?? 7, backupEmail: s.backupEmail || '', notifyAgent: s.notifyAgent !== false }, agentReady: !!deps.agentReady };
+    }
+    case 'saveSettings': {
+      const data = {};
+      if ('deliveryFee' in input) { const fee = amount(input.deliveryFee); if (fee == null) return fail('deliveryFee'); data.deliveryFee = fee; }
+      if ('backupEmail' in input) { const email = text(input.backupEmail, 200).toLowerCase(); if (email && !isEmail(email)) return fail('backupEmail'); data.backupEmail = email; }
+      if ('notifyAgent' in input) data.notifyAgent = !!input.notifyAgent;
+      const saved = await saveOne(db, 'ShopSettings', data);
+      return { ok: true, settings: { deliveryFee: saved.deliveryFee ?? 7, backupEmail: saved.backupEmail || '', notifyAgent: saved.notifyAgent !== false } };
+    }
+    case 'notifications': return { ok: true, notifications: (await db.list('Notification')).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 100) };
+    case 'testNotify': {
+      if (!deps.notify) return fail('unavailable');
+      const log = await deps.notify({ kind: 'test', refId: 'test', subject: 'Message de test — Issolatej', body: 'Ceci est un message de test envoyé depuis l’espace admin. Si vous le lisez, les notifications fonctionnent.' });
+      return { ok: true, notification: log };
+    }
+
+    /* ---------------- coaching */
+    case 'coaching': {
+      const [settings, bookings] = await Promise.all([first(db, 'CoachingSettings'), db.list('CoachingBooking')]);
+      return { ok: true, settings: settings || {}, bookings };
+    }
+    case 'saveCoaching': {
+      const incoming = input.settings || {};
+      const data = { example: false };
+      for (const key of COACHING_FIELDS) if (key in incoming) data[key] = incoming[key];
+      // A session without a price is « Tarif à confirmer »: the price is left out rather than sent empty.
+      if (Array.isArray(data.sessions)) data.sessions = data.sessions.map(s => {
+        const session = { minutes: Number(s.minutes), enabled: s.enabled !== false };
+        if (amount(s.price) != null) session.price = amount(s.price);
+        return session;
+      });
+      return { ok: true, settings: await saveOne(db, 'CoachingSettings', data) };
+    }
+    case 'cancelBooking': return cancelBooking(db, String(input.id || ''), 'rayda', nowMs);
+    case 'confirmWeek': return confirmWeek(db, { week: String(input.week || ''), days: input.days || [] });
+
+    /* ---------------- courses */
+    case 'courses': return { ok: true, courses: (await db.list('Course')).sort((a, b) => String(a.created_date || '').localeCompare(String(b.created_date || ''))) };
+    case 'saveCourse': {
+      const c = input.course || {};
+      const course = {
+        courseId: text(c.courseId, 80) || 'formation-' + nowMs.toString(36),
+        status: ['soon', 'published', 'hidden'].includes(c.status) ? c.status : 'soon',
+        fr: { title: text(c.fr?.title, 120), text: text(c.fr?.text, 600) },
+        ar: { title: text(c.ar?.title, 120) || text(c.fr?.title, 120), text: text(c.ar?.text, 600) || text(c.fr?.text, 600) },
+        video: text(c.video, 500)
+      };
+      const price = amount(c.price);
+      if (price != null) course.price = price;
+      if (!course.fr.title) return fail('fields');
+      const rows = await db.list('Course', { courseId: course.courseId });
+      // Base44 can't blank a number: a course losing its price is saved afresh.
+      if (rows.length && price == null && rows[0].price != null) { await db.remove('Course', rows[0].id); rows.length = 0; }
+      return { ok: true, course: rows.length ? await db.update('Course', rows[0].id, course) : await db.create('Course', course) };
+    }
+    case 'removeCourse': {
+      for (const r of await db.list('Course', { courseId: text(input.courseId, 80) })) await db.remove('Course', r.id);
+      return { ok: true };
+    }
+    default: return fail('action');
+  }
+}
+
+return { handle };
+})();
+
 const CATALOG = [{"id":"bracelet-bazi","name":"Bracelet BaZi sur mesure","custom":true,"price":{"min":140,"max":180,"currency":"TND","confirmationRequired":true},"options":{"variant":["Composition sur mesure"]},"availability":"made-to-order"},{"id":"collier-bazi","name":"Collier BaZi complet","custom":true,"price":{"min":320,"max":320,"currency":"TND","confirmationRequired":false},"options":{"variant":["Composition sur mesure"]},"availability":"made-to-order"},{"id":"bracelet-amour","name":"Bracelet Énergie Amour","custom":false,"price":{"min":100,"max":100,"currency":"TND","confirmationRequired":false},"variantPrices":{"Quartz rose uni · 100 TND":100,"Composition avec cœur · tarif à confirmer":null},"options":{"variant":["Quartz rose uni · 100 TND","Composition avec cœur · tarif à confirmer"]},"availability":"quote"},{"id":"porte-cles-pierre","name":"Porte-clés Pierre","custom":false,"price":null,"options":{},"availability":"quote"},{"id":"porte-cles-arbre-vie","name":"Porte-clés Arbre de Vie","custom":false,"price":null,"options":{},"availability":"quote"},{"id":"portefeuille-hafidha","name":"Portefeuille Hafidha El Mel","custom":true,"price":{"min":120,"max":120,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"carte-million-dollar","name":"Carte Million Dollar dorée","custom":false,"price":{"min":45,"max":50,"currency":"TND","confirmationRequired":false},"variantPrices":{"Petite · 16 × 5,5 cm":45,"Grande · 19 × 6 cm":50},"options":{"variant":["Petite · 16 × 5,5 cm","Grande · 19 × 6 cm"]},"availability":"quote"},{"id":"decor-abondance","name":"Décor Abondance doré","custom":false,"price":{"min":60,"max":60,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"cle-de-vie","name":"Clé de Vie dorée · Ankh","custom":false,"price":{"min":70,"max":70,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"fleur-de-vie","name":"Décor Fleur de Vie dorée","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"pendentif-voiture-fleur","name":"Pendentif voiture · Fleur de Vie","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"pendentif-voiture-ankh","name":"Pendentif voiture · Clé de Vie","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"livre-tajalliyati-2027","name":"Livre « Tajalliyati 2027 »","custom":false,"price":{"min":60,"max":60,"currency":"TND","confirmationRequired":false},"formatPrices":{"PDF":null},"options":{"format":["Livre imprimé","PDF"]},"availability":"quote"},{"id":"livre-excellence","name":"Livre « Votre excellence est votre choix »","custom":false,"price":{"min":35,"max":45,"currency":"TND","confirmationRequired":false},"variantPrices":{"Primaire":35,"Collège et lycée":42,"Baccalauréat":45},"formatPrices":{"PDF":null},"options":{"variant":["Primaire","Collège et lycée","Baccalauréat"],"format":["Livre imprimé","PDF"]},"availability":"quote"},{"id":"accessoires-apprentissage","name":"Accessoires Énergie d’apprentissage","custom":true,"price":{"min":100,"max":130,"currency":"TND","confirmationRequired":false},"variantPrices":{"Bracelet":100,"Collier sur cordon":100,"Collier sur chaîne dorée":130},"options":{"variant":["Bracelet","Collier sur cordon","Collier sur chaîne dorée"]},"availability":"made-to-order"},{"id":"bouteille-verre","name":"Bouteille d’eau en verre","custom":false,"price":{"min":55,"max":55,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"collier-cle","name":"Collier Clé","custom":false,"price":{"min":45,"max":55,"currency":"TND","confirmationRequired":false},"variantPrices":{"Collier standard":45,"Collier long":55},"options":{"variant":["Collier standard","Collier long"]},"availability":"quote"},{"id":"pieces-feng-shui","name":"Pièces chinoises Feng Shui","custom":false,"price":{"min":45,"max":45,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"grenouille-fortune","name":"Grenouille de la fortune","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"trophee-amour","name":"Trophée d’Amour","custom":false,"price":{"min":115,"max":115,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"bouteille-amour","name":"Bouteille de l’Amour","custom":false,"price":{"min":55,"max":55,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-amour","name":"Porte-clés Amour","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-chance","name":"Porte-clés Chance","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-voyage","name":"Porte-clés Voyage","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-protection","name":"Porte-clés Protection","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"}];
 
 // ---- Base44 glue, shared by every function
 // The `db` interface the rules expect, on Base44's entities with the service role (the functions check who may do
 // what themselves). updateWhere uses updateMany with the conditions that must still hold, and counts what changed.
 // Base44's updateMany takes update operators ({ $set: ... }) and answers { success, updated, has_more }.
-const { shop, coaching, payments } = {
-  shop: __mods['base44/server/shop.js'], coaching: __mods['base44/server/coaching.js'], payments: __mods['base44/server/payments.js']
+const { shop, coaching, payments, notify, admin } = {
+  shop: __mods['base44/server/shop.js'], coaching: __mods['base44/server/coaching.js'], payments: __mods['base44/server/payments.js'],
+  notify: __mods['base44/server/notify.js'], admin: __mods['base44/server/admin.js']
 };
 function makeDb(base44) {
   const E = name => base44.asServiceRole.entities[name];
@@ -782,22 +1063,54 @@ function makeDb(base44) {
     get: async (name, id) => { try { return await E(name).get(id); } catch { return null; } },
     create: (name, data) => E(name).create(data),
     update: (name, id, data) => E(name).update(id, data),
-    updateWhere: async (name, conditions, data) => changedCount(await E(name).updateMany(conditions, { $set: data }))
+    updateWhere: async (name, conditions, data) => changedCount(await E(name).updateMany(conditions, { $set: data })),
+    remove: (name, id) => E(name).delete(id)
   };
 }
 const json = (body, status = 200) => Response.json(body, { status });
 async function readBody(req) { try { return await req.json(); } catch { return {}; } }
-async function isAdmin(base44) { try { const user = await base44.auth.me(); return user?.role === 'admin'; } catch { return false; } }
-async function shopSettings(db) { return (await db.list('ShopSettings'))[0] || {}; }
-// Tells Rayda by e-mail; her Superagent passes it on to WhatsApp (see BASE44_MOVE.md). Never fails the request.
-async function tellRayda(base44, db, subject, body) {
-  try {
-    const to = (await shopSettings(db)).notifyEmail;
-    if (!to) return false;
-    await base44.asServiceRole.integrations.Core.SendEmail({ to, subject, body });
-    return true;
-  } catch (error) { console.log('notify failed', error?.message); return false; }
+// Who is calling: Rayda's Base44 login travels with the admin's requests (Authorization: Bearer …).
+async function currentUser(base44) { try { return await base44.auth.me(); } catch { return null; } }
+async function isAdmin(base44) { return (await currentUser(base44))?.role === 'admin'; }
+
+// Work that goes on after the answer is sent (telling Rayda), so the client never waits for it.
+async function later(promise) {
+  const guarded = promise.catch(error => console.log('background work failed', error?.message));
+  if (typeof waitUntil === 'function') { waitUntil(guarded); return; }
+  await guarded;
 }
+
+// How messages reach Rayda (base44/server/notify.js decides which, and logs each one):
+// - the agent: her Superagent, through Base44's API, which passes the message on to her on WhatsApp and confirms.
+//   It is on once three secrets exist: SUPERAGENT_ID, SUPERAGENT_CONVERSATION_ID and BASE44_API_TOKEN (a personal
+//   access token with full access). Out of credits, Base44 answers 400 and the backup e-mail takes over.
+// - the backup e-mail: Base44's own e-mail, to ShopSettings.backupEmail, only when the agent fails.
+function agentChannel() {
+  const agentId = secrets.get('SUPERAGENT_ID'), conversationId = secrets.get('SUPERAGENT_CONVERSATION_ID'), token = secrets.get('BASE44_API_TOKEN');
+  if (!agentId || !conversationId || !token) return null;
+  return {
+    async send(text) {
+      const res = await fetch('https://app.base44.com/api/agents/' + encodeURIComponent(agentId) + '/conversations/' + encodeURIComponent(conversationId) + '/messages', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: notify.agentRequest(text) }),
+        signal: AbortSignal.timeout(240000)
+      });
+      const reply = await res.json().catch(() => ({}));
+      if (!res.ok) return { ok: false, error: 'agent ' + res.status + (reply?.detail || reply?.error ? ' : ' + String(reply.detail || reply.error?.message || reply.error).slice(0, 160) : '') };
+      return notify.agentDelivered(reply.content) ? { ok: true } : { ok: false, error: 'l’agent n’a pas confirmé l’envoi : ' + String(reply.content || '').slice(0, 160) };
+    }
+  };
+}
+function channels(base44) {
+  return {
+    agent: agentChannel(),
+    email: { async send(to, subject, body) { await base44.asServiceRole.integrations.Core.SendEmail({ to, subject, body }); return { ok: true }; } }
+  };
+}
+// Tells Rayda (agent first, backup e-mail only if the agent fails) and returns the message's log.
+function notifyRayda(base44, db, payload) { return notify.notify(db, channels(base44), payload, Date.now()); }
+
 // The payment provider: Konnect once its keys are saved as secrets, else the site's demo step.
 function paymentProvider(origin) {
   const apiKey = secrets.get('KONNECT_API_KEY'), walletId = secrets.get('KONNECT_WALLET_ID');
@@ -805,23 +1118,28 @@ function paymentProvider(origin) {
   return payments.demoPayment(origin);
 }
 
-// ---- « shop »: public. POST { action: 'quote' | 'order', items, promoCode, client, lang }
+// ---- « shop »: public. POST { action: 'state' } · { action: 'quote' | 'order', items, promoCode, client, lang }
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const base44 = createClientFromRequest(req);
   const db = makeDb(base44);
   const input = await readBody(req);
   try {
+    // Which pieces are sold out, and the courses: what every page may know.
+    if (input.action === 'state') return json(await shop.publicState(db));
     if (input.action === 'quote') {
       const q = await shop.quote(db, CATALOG, input);
-      return json({ ok: !q.problems.length, problems: q.problems, subtotal: q.subtotal, discount: q.discount, delivery: q.delivery, total: q.total, promo: q.promo });
+      return json({ ok: !q.problems.length, problems: q.problems, subtotal: q.subtotal, discount: q.discount, delivery: q.delivery, total: q.total, promo: q.promo ? { code: q.promo.code } : null });
     }
     if (input.action === 'order') {
       const r = await shop.createOrder(db, CATALOG, input, Date.now());
       if (!r.ok) return json({ ok: false, problems: r.problems }, 409);
-      const told = await tellRayda(base44, db, 'Nouvelle commande ' + r.order.number, shop.orderMessage(r.order));
-      if (told) await db.update('Order', r.order.id, { notifiedAt: new Date().toISOString() });
-      return json({ ok: true, number: r.order.number, total: r.order.total, totalMax: r.order.totalMax, priceToConfirm: r.order.priceToConfirm });
+      // Rayda is told after the answer: the client sees the confirmation at once.
+      await later((async () => {
+        const log = await notifyRayda(base44, db, { kind: 'order', refId: r.order.id, subject: 'Nouvelle commande ' + r.order.number, body: shop.orderMessage(r.order) });
+        if (log?.status === 'sent') await db.update('Order', r.order.id, { notifiedAt: new Date().toISOString() });
+      })());
+      return json({ ok: true, number: r.order.number, total: r.order.total, totalMax: r.order.totalMax, discount: r.order.discount, priceToConfirm: r.order.priceToConfirm });
     }
     return json({ error: 'unknown action' }, 400);
   } catch (error) {
