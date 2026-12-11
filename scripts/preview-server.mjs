@@ -10,8 +10,9 @@ import { readFile, stat } from 'node:fs/promises';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
 const port = Number(process.argv[process.argv.indexOf('--port') + 1]) || 4180;
 const ADMIN_TOKEN = 'preview-admin', ADMIN = { role: 'admin', full_name: 'Rayda (aperçu)', email: 'rayda@preview.test' };
@@ -49,7 +50,7 @@ for (const name of ['shop', 'admin', 'coaching', 'konnectWebhook', 'agendaRemind
     .replace('Deno.serve(', 'export default (');
   const file = path.join(work, name + '.mjs');
   writeFileSync(file, src);
-  handlers[name] = (await import(file)).default;
+  handlers[name] = (await import(pathToFileURL(file).href)).default;
 }
 // A shop to try things with: the backup e-mail set, one counted piece, a promo code, and Rayda's prices.
 await entity('ShopSettings').create({ deliveryFee: 7, backupEmail: 'secours@preview.test', notifyAgent: true });
@@ -72,7 +73,7 @@ async function servePage(url, res) {
 }
 
 const server = createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://localhost:' + port);
+  const url = new URL(req.url, 'http://' + (req.headers.host || '127.0.0.1:' + port));
   try {
     if (url.pathname.startsWith('/functions/')) {
       const name = url.pathname.split('/')[2];
@@ -107,4 +108,5 @@ const server = createServer(async (req, res) => {
     res.writeHead(500); res.end('preview error');
   }
 });
-server.listen(port, () => console.log('Issolatej preview: http://localhost:' + port + '/  ·  admin: rayda@preview.test / preview'));
+// Only this computer can open it (127.0.0.1), not the rest of the network.
+server.listen(port, '127.0.0.1', () => console.log('Issolatej preview: http://127.0.0.1:' + port + '/  ·  admin: rayda@preview.test / preview'));

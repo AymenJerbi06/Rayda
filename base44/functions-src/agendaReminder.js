@@ -1,6 +1,7 @@
 // ---- « agendaReminder »: run by a scheduled Base44 workflow every Sunday at 18:00 (Tunis). It sends Rayda next
-// week's days with her usual hours, and the two ways to answer: a button to the admin's week page, or a message to
-// her assistant on WhatsApp. With weekly confirmation on, that week opens for booking only once she answers.
+// week's days with her usual hours, and the link to the admin's week page, where she confirms or changes them.
+// With weekly confirmation on, that week opens for booking only once she confirms it.
+// (Answering with her hours on WhatsApp would need the agent to write them into the site; not built yet.)
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const db = makeDb(base44);
@@ -13,7 +14,6 @@ Deno.serve(async (req) => {
   const body = ['Bonsoir Rayda,', '', 'Voici vos horaires habituels pour la semaine du ' + monday.slice(8) + '/' + monday.slice(5, 7) + ' :', '',
     ...coaching.weekSummary(settings, monday), '',
     'Pour les confirmer ou les changer, ouvrez : ' + origin + '/admin/coaching/?semaine=' + monday,
-    'Ou écrivez-les à votre assistante sur WhatsApp, par exemple « lundi 10h–13h, mercredi fermé ».',
     settings.confirmWeeks ? 'Tant que la semaine n’est pas confirmée, elle reste fermée aux réservations.' : 'Sans réponse, vos horaires habituels restent ouverts.'].join('\n');
   const log = await notifyRayda(base44, db, { kind: 'agenda', refId: monday, subject: 'Vos disponibilités pour la semaine du ' + monday.slice(8) + '/' + monday.slice(5, 7), body });
   const sent = log?.status === 'sent';

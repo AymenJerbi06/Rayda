@@ -22,7 +22,7 @@ async function deliver(db, channels, log, nowMs) {
   let agentError = !channels.agent ? 'agent pas encore branché' : settings.notifyAgent === false ? 'agent désactivé' : '';
   if (!agentError) {
     await db.update('Notification', log.id, { agentTriedAt: nowMs });
-    const r = await attempt(() => channels.agent.send(log.subject + '\n\n' + log.body));
+    const r = await attempt(() => channels.agent.send(agentText(log)));
     if (r.ok) return db.update('Notification', log.id, { status: 'sent', channel: 'agent', sentAt: nowMs, error: '' });
     agentError = r.error || 'erreur de l’agent';
   }
@@ -58,15 +58,35 @@ export async function retryStale(db, channels, nowMs) {
   return done;
 }
 
+// The text Rayda reads on WhatsApp: the subject, then the body, without saying the first line twice (an order's
+// body already starts with « Nouvelle commande IS-… »).
+export function agentText(log) {
+  const subject = String(log.subject || '').trim(), body = String(log.body || '').trim();
+  return !subject || body.startsWith(subject) ? body : subject + '\n\n' + body;
+}
+
 // What the agent is asked to do with a message: pass it on to Rayda on WhatsApp, word for word, then confirm.
-// Its answer must contain ENVOYÉ, or the message counts as not delivered and goes to the backup e-mail.
+// Its answer must say ENVOYÉ, or the message counts as not delivered and goes to the backup e-mail.
 export function agentRequest(text) {
   return [
-    'Transmets le message ci-dessous à Rayda sur WhatsApp, mot pour mot, sans rien ajouter.',
-    'Quand c’est fait, réponds seulement : ENVOYÉ. Si tu ne peux pas l’envoyer, réponds : ÉCHEC, puis la raison.',
+    'Envoie le message ci-dessous à Rayda sur WhatsApp (la discussion WhatsApp reliée à toi), mot pour mot, sans rien ajouter ni enlever.',
+    'Quand il est parti, réponds seulement : ENVOYÉ. Si tu ne peux pas l’envoyer, réponds : ÉCHEC, puis la raison.',
     '',
     '-----',
     text
   ].join('\n');
 }
-export const agentDelivered = reply => /ENVOY[ÉE]/i.test(String(reply || '')) && !/ÉCHEC|ECHEC/i.test(String(reply || ''));
+
+// « ENVOYÉ » as a word of its own (not « envoyer »), with no « ÉCHEC » and no « pas envoyé » / « non envoyé ».
+export function agentDelivered(reply) {
+  const s = String(reply || '').normalize('NFC');
+  if (/[ÉE]CHEC/i.test(s)) return false;
+  if (/\b(pas|non|jamais|impossible|aucun|rien)\b[^.!?\n]{0,40}envoy/i.test(s)) return false;
+  return /(^|[^\p{L}])ENVOY[ÉE](?!\p{L})/iu.test(s);
+}
+
+// Base44 answers 429 when the agent is already taking another message (or after 20 messages in a minute): nothing
+// ran, so the same message is tried again after these pauses before the backup e-mail takes over. Other errors
+// go straight to the e-mail: after a 5xx or a timeout the agent may have sent it already, and trying again would
+// risk a second WhatsApp message.
+export const AGENT_BUSY_WAITS_MS = [10000, 20000, 40000];

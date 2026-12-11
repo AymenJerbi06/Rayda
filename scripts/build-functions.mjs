@@ -4,9 +4,10 @@
 //   node scripts/build-functions.mjs
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MODULES = ['src/commerce-core.js', 'src/shop-core.js', 'src/coaching-core.js', 'base44/server/shop.js', 'base44/server/coaching.js', 'base44/server/payments.js', 'base44/server/notify.js', 'base44/server/admin.js'];
 
 function inline(file) {

@@ -66,10 +66,12 @@ const realFetch = globalThis.fetch;
 let agentCalls = [];
 function agentAnswers(status, content) {
   globalThis.fetch = async (url, init) => {
+    if (/\/api\/agents\/[^/]+\/conversations$/.test(String(url))) { conversationCalls.push(JSON.parse(init.body)); return new Response(JSON.stringify({ id: 'conv-main', title: null, metadata: {} }), { status: 200 }); }
     if (String(url).startsWith('https://app.base44.com/api/agents/')) { agentCalls.push({ url: String(url), body: JSON.parse(init.body) }); return new Response(JSON.stringify(status === 200 ? { id: 'm1', role: 'assistant', content } : { detail: content }), { status }); }
     return realFetch(url, init);
   };
 }
+let conversationCalls = [];
 const agentSecrets = { SUPERAGENT_ID: 'agent-1', SUPERAGENT_CONVERSATION_ID: 'conv-1', BASE44_API_TOKEN: 'token-1' };
 
 await entity('ShopSettings').create({ deliveryFee: 7, backupEmail: 'backup@example.tn' });
@@ -118,6 +120,15 @@ await check('agent: once set up, an order goes to Rayda through the agent only, 
   assert.equal(mails.length, before);
   assert.deepEqual([tables.Notification.at(-1).channel, tables.Notification.at(-1).status], ['agent', 'sent']);
 });
+await check('agent: with only the agent and the token saved, the main conversation is asked for once, then used', async () => {
+  secretValues = { SUPERAGENT_ID: 'agent-1', BASE44_API_TOKEN: 'token-1' }; agentCalls = []; conversationCalls = []; agentAnswers(200, 'ENVOYÉ');
+  const before = mails.length;
+  try { assert.equal((await admin({ action: 'testNotify' })).status, 200); await settle(); }
+  finally { globalThis.fetch = realFetch; secretValues = Object.assign({}, agentSecrets); }
+  assert.equal(conversationCalls.length, 1); assert.equal(agentCalls.length, 1);
+  assert.match(agentCalls[0].url, /\/api\/agents\/agent-1\/conversations\/conv-main\/messages$/);
+  assert.equal(mails.length, before); assert.equal(tables.Notification.at(-1).channel, 'agent');
+});
 await check('agent: out of credits (Base44 answers 400), the backup e-mail takes over, once', async () => {
   agentCalls = []; agentAnswers(400, 'workspace out of credits');
   const before = mails.length;
@@ -126,6 +137,39 @@ await check('agent: out of credits (Base44 answers 400), the backup e-mail takes
   assert.equal(agentCalls.length, 1); assert.equal(mails.length, before + 1);
   const log = tables.Notification.at(-1);
   assert.deepEqual([log.channel, log.status], ['email', 'sent']); assert.match(log.error, /agent 400/);
+});
+await check('agent: busy with another message (429), the same message is tried again, and the e-mail stays quiet', async () => {
+  let calls = 0; agentCalls = [];
+  const realTimeout = globalThis.setTimeout; const waits = [];
+  globalThis.setTimeout = (fn, ms, ...rest) => { waits.push(ms); return realTimeout(fn, 0, ...rest); };
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).startsWith('https://app.base44.com/api/agents/')) return realFetch(url, init);
+    agentCalls.push({ url: String(url), body: JSON.parse(init.body) });
+    return ++calls < 3 ? new Response(JSON.stringify({ detail: 'busy' }), { status: 429 }) : new Response(JSON.stringify({ id: 'm2', role: 'assistant', content: 'ENVOYÉ' }), { status: 200 });
+  };
+  const before = mails.length;
+  try { await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], client }); await settle(); }
+  finally { globalThis.fetch = realFetch; globalThis.setTimeout = realTimeout; }
+  assert.equal(agentCalls.length, 3); assert.deepEqual(waits.filter(ms => ms >= 10000), [10000, 20000]);
+  assert.equal(mails.length, before);
+  assert.deepEqual([tables.Notification.at(-1).channel, tables.Notification.at(-1).status], ['agent', 'sent']);
+  assert.equal(agentCalls[0].body.content.match(/Nouvelle commande IS-/g).length, 1, 'the first line is not doubled');
+});
+await check('agent: still busy after three pauses, the backup e-mail takes over', async () => {
+  agentCalls = []; agentAnswers(429, 'busy');
+  const realTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms, ...rest) => realTimeout(fn, 0, ...rest);
+  const before = mails.length;
+  try { await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], client }); await settle(); }
+  finally { globalThis.fetch = realFetch; globalThis.setTimeout = realTimeout; }
+  assert.equal(agentCalls.length, 4); assert.equal(mails.length, before + 1); assert.match(tables.Notification.at(-1).error, /agent 429/);
+});
+await check('agent: « je ne peux pas envoyer » is not a confirmation', async () => {
+  agentAnswers(200, 'Je ne peux pas envoyer ce message : WhatsApp n’est pas relié.');
+  const before = mails.length;
+  try { await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], client }); await settle(); }
+  finally { globalThis.fetch = realFetch; }
+  assert.equal(mails.length, before + 1); assert.equal(tables.Notification.at(-1).channel, 'email');
 });
 await check('agent: a reply that does not confirm the sending counts as a failure', async () => {
   agentAnswers(200, 'ÉCHEC : WhatsApp n’est pas connecté');

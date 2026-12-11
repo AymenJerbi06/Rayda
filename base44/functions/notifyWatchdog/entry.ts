@@ -835,7 +835,7 @@ async function deliver(db, channels, log, nowMs) {
   let agentError = !channels.agent ? 'agent pas encore branché' : settings.notifyAgent === false ? 'agent désactivé' : '';
   if (!agentError) {
     await db.update('Notification', log.id, { agentTriedAt: nowMs });
-    const r = await attempt(() => channels.agent.send(log.subject + '\n\n' + log.body));
+    const r = await attempt(() => channels.agent.send(agentText(log)));
     if (r.ok) return db.update('Notification', log.id, { status: 'sent', channel: 'agent', sentAt: nowMs, error: '' });
     agentError = r.error || 'erreur de l’agent';
   }
@@ -871,20 +871,40 @@ async function retryStale(db, channels, nowMs) {
   return done;
 }
 
+// The text Rayda reads on WhatsApp: the subject, then the body, without saying the first line twice (an order's
+// body already starts with « Nouvelle commande IS-… »).
+function agentText(log) {
+  const subject = String(log.subject || '').trim(), body = String(log.body || '').trim();
+  return !subject || body.startsWith(subject) ? body : subject + '\n\n' + body;
+}
+
 // What the agent is asked to do with a message: pass it on to Rayda on WhatsApp, word for word, then confirm.
-// Its answer must contain ENVOYÉ, or the message counts as not delivered and goes to the backup e-mail.
+// Its answer must say ENVOYÉ, or the message counts as not delivered and goes to the backup e-mail.
 function agentRequest(text) {
   return [
-    'Transmets le message ci-dessous à Rayda sur WhatsApp, mot pour mot, sans rien ajouter.',
-    'Quand c’est fait, réponds seulement : ENVOYÉ. Si tu ne peux pas l’envoyer, réponds : ÉCHEC, puis la raison.',
+    'Envoie le message ci-dessous à Rayda sur WhatsApp (la discussion WhatsApp reliée à toi), mot pour mot, sans rien ajouter ni enlever.',
+    'Quand il est parti, réponds seulement : ENVOYÉ. Si tu ne peux pas l’envoyer, réponds : ÉCHEC, puis la raison.',
     '',
     '-----',
     text
   ].join('\n');
 }
-const agentDelivered = reply => /ENVOY[ÉE]/i.test(String(reply || '')) && !/ÉCHEC|ECHEC/i.test(String(reply || ''));
 
-return { notify, retryStale, agentRequest, agentDelivered };
+// « ENVOYÉ » as a word of its own (not « envoyer »), with no « ÉCHEC » and no « pas envoyé » / « non envoyé ».
+function agentDelivered(reply) {
+  const s = String(reply || '').normalize('NFC');
+  if (/[ÉE]CHEC/i.test(s)) return false;
+  if (/\b(pas|non|jamais|impossible|aucun|rien)\b[^.!?\n]{0,40}envoy/i.test(s)) return false;
+  return /(^|[^\p{L}])ENVOY[ÉE](?!\p{L})/iu.test(s);
+}
+
+// Base44 answers 429 when the agent is already taking another message (or after 20 messages in a minute): nothing
+// ran, so the same message is tried again after these pauses before the backup e-mail takes over. Other errors
+// go straight to the e-mail: after a 5xx or a timeout the agent may have sent it already, and trying again would
+// risk a second WhatsApp message.
+const AGENT_BUSY_WAITS_MS = [10000, 20000, 40000];
+
+return { notify, retryStale, agentText, agentRequest, agentDelivered, AGENT_BUSY_WAITS_MS };
 })();
 
 __mods["base44/server/admin.js"] = (() => {
@@ -1082,23 +1102,45 @@ async function later(promise) {
 
 // How messages reach Rayda (base44/server/notify.js decides which, and logs each one):
 // - the agent: her Superagent, through Base44's API, which passes the message on to her on WhatsApp and confirms.
-//   It is on once three secrets exist: SUPERAGENT_ID, SUPERAGENT_CONVERSATION_ID and BASE44_API_TOKEN (a personal
-//   access token with full access). Out of credits, Base44 answers 400 and the backup e-mail takes over.
+//   It is on once two secrets exist: SUPERAGENT_ID and BASE44_API_TOKEN (a personal access token with full access,
+//   made in the agent's Agent Settings › Developer). The messages go into the token owner's main conversation with
+//   the agent, which Base44 creates on the first call; SUPERAGENT_CONVERSATION_ID can name another one.
+//   Out of credits, Base44 answers 400 and the backup e-mail takes over.
 // - the backup e-mail: Base44's own e-mail, to ShopSettings.backupEmail, only when the agent fails.
 function agentChannel() {
-  const agentId = secrets.get('SUPERAGENT_ID'), conversationId = secrets.get('SUPERAGENT_CONVERSATION_ID'), token = secrets.get('BASE44_API_TOKEN');
-  if (!agentId || !conversationId || !token) return null;
+  const agentId = secrets.get('SUPERAGENT_ID'), token = secrets.get('BASE44_API_TOKEN');
+  if (!agentId || !token) return null;
+  const base = 'https://app.base44.com/api/agents/' + encodeURIComponent(agentId) + '/conversations';
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  let conversationId = secrets.get('SUPERAGENT_CONVERSATION_ID') || '';
+  // The main conversation: the same one on every call (Base44 returns it again rather than making a new one).
+  async function conversation() {
+    if (conversationId) return conversationId;
+    const res = await fetch(base, { method: 'POST', headers, body: JSON.stringify({ metadata: { source: 'issolatej' } }), signal: AbortSignal.timeout(30000) });
+    const r = await res.json().catch(() => ({}));
+    if (!res.ok || !r.id) throw new Error('agent ' + res.status + ' (conversation)' + (r.detail ? ' : ' + String(typeof r.detail === 'string' ? r.detail : JSON.stringify(r.detail)).slice(0, 120) : ''));
+    return (conversationId = r.id);
+  }
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   return {
     async send(text) {
-      const res = await fetch('https://app.base44.com/api/agents/' + encodeURIComponent(agentId) + '/conversations/' + encodeURIComponent(conversationId) + '/messages', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: notify.agentRequest(text) }),
-        signal: AbortSignal.timeout(240000)
-      });
-      const reply = await res.json().catch(() => ({}));
-      if (!res.ok) return { ok: false, error: 'agent ' + res.status + (reply?.detail || reply?.error ? ' : ' + String(reply.detail || reply.error?.message || reply.error).slice(0, 160) : '') };
-      return notify.agentDelivered(reply.content) ? { ok: true } : { ok: false, error: 'l’agent n’a pas confirmé l’envoi : ' + String(reply.content || '').slice(0, 160) };
+      const url = base + '/' + encodeURIComponent(await conversation()) + '/messages';
+      for (let busy = 0; ; busy++) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ content: notify.agentRequest(text) }),
+          signal: AbortSignal.timeout(240000)
+        });
+        const reply = await res.json().catch(() => ({}));
+        // Busy with another message, or 20 in a minute: nothing ran, so wait and try again.
+        if (res.status === 429 && busy < notify.AGENT_BUSY_WAITS_MS.length) { await pause(notify.AGENT_BUSY_WAITS_MS[busy]); continue; }
+        if (!res.ok) {
+          const why = reply?.detail || reply?.error?.message || reply?.error || reply?.message;
+          return { ok: false, error: 'agent ' + res.status + (why ? ' : ' + (typeof why === 'string' ? why : JSON.stringify(why)).slice(0, 160) : '') };
+        }
+        return notify.agentDelivered(reply.content) ? { ok: true } : { ok: false, error: 'l’agent n’a pas confirmé l’envoi : ' + String(reply.content || '').slice(0, 160) };
+      }
     }
   };
 }

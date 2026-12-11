@@ -33,23 +33,45 @@ async function later(promise) {
 
 // How messages reach Rayda (base44/server/notify.js decides which, and logs each one):
 // - the agent: her Superagent, through Base44's API, which passes the message on to her on WhatsApp and confirms.
-//   It is on once three secrets exist: SUPERAGENT_ID, SUPERAGENT_CONVERSATION_ID and BASE44_API_TOKEN (a personal
-//   access token with full access). Out of credits, Base44 answers 400 and the backup e-mail takes over.
+//   It is on once two secrets exist: SUPERAGENT_ID and BASE44_API_TOKEN (a personal access token with full access,
+//   made in the agent's Agent Settings › Developer). The messages go into the token owner's main conversation with
+//   the agent, which Base44 creates on the first call; SUPERAGENT_CONVERSATION_ID can name another one.
+//   Out of credits, Base44 answers 400 and the backup e-mail takes over.
 // - the backup e-mail: Base44's own e-mail, to ShopSettings.backupEmail, only when the agent fails.
 function agentChannel() {
-  const agentId = secrets.get('SUPERAGENT_ID'), conversationId = secrets.get('SUPERAGENT_CONVERSATION_ID'), token = secrets.get('BASE44_API_TOKEN');
-  if (!agentId || !conversationId || !token) return null;
+  const agentId = secrets.get('SUPERAGENT_ID'), token = secrets.get('BASE44_API_TOKEN');
+  if (!agentId || !token) return null;
+  const base = 'https://app.base44.com/api/agents/' + encodeURIComponent(agentId) + '/conversations';
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  let conversationId = secrets.get('SUPERAGENT_CONVERSATION_ID') || '';
+  // The main conversation: the same one on every call (Base44 returns it again rather than making a new one).
+  async function conversation() {
+    if (conversationId) return conversationId;
+    const res = await fetch(base, { method: 'POST', headers, body: JSON.stringify({ metadata: { source: 'issolatej' } }), signal: AbortSignal.timeout(30000) });
+    const r = await res.json().catch(() => ({}));
+    if (!res.ok || !r.id) throw new Error('agent ' + res.status + ' (conversation)' + (r.detail ? ' : ' + String(typeof r.detail === 'string' ? r.detail : JSON.stringify(r.detail)).slice(0, 120) : ''));
+    return (conversationId = r.id);
+  }
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   return {
     async send(text) {
-      const res = await fetch('https://app.base44.com/api/agents/' + encodeURIComponent(agentId) + '/conversations/' + encodeURIComponent(conversationId) + '/messages', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: notify.agentRequest(text) }),
-        signal: AbortSignal.timeout(240000)
-      });
-      const reply = await res.json().catch(() => ({}));
-      if (!res.ok) return { ok: false, error: 'agent ' + res.status + (reply?.detail || reply?.error ? ' : ' + String(reply.detail || reply.error?.message || reply.error).slice(0, 160) : '') };
-      return notify.agentDelivered(reply.content) ? { ok: true } : { ok: false, error: 'l’agent n’a pas confirmé l’envoi : ' + String(reply.content || '').slice(0, 160) };
+      const url = base + '/' + encodeURIComponent(await conversation()) + '/messages';
+      for (let busy = 0; ; busy++) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ content: notify.agentRequest(text) }),
+          signal: AbortSignal.timeout(240000)
+        });
+        const reply = await res.json().catch(() => ({}));
+        // Busy with another message, or 20 in a minute: nothing ran, so wait and try again.
+        if (res.status === 429 && busy < notify.AGENT_BUSY_WAITS_MS.length) { await pause(notify.AGENT_BUSY_WAITS_MS[busy]); continue; }
+        if (!res.ok) {
+          const why = reply?.detail || reply?.error?.message || reply?.error || reply?.message;
+          return { ok: false, error: 'agent ' + res.status + (why ? ' : ' + (typeof why === 'string' ? why : JSON.stringify(why)).slice(0, 160) : '') };
+        }
+        return notify.agentDelivered(reply.content) ? { ok: true } : { ok: false, error: 'l’agent n’a pas confirmé l’envoi : ' + String(reply.content || '').slice(0, 160) };
+      }
     }
   };
 }
