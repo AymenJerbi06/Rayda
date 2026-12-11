@@ -249,10 +249,16 @@ async function settings() {
   const notify = document.querySelector('[data-notify-form]');
   const error = notify.querySelector('[data-notify-error]');
   const kinds = { order: 'Commande', booking: 'Séance', refund: 'Remboursement', agenda: 'Disponibilités', report: 'Chiffres de la semaine', stock: 'Stock', test: 'Test' };
+  // A message « Chez l’agent » usually goes out within a minute: the list looks again every 10 seconds (two minutes
+  // at most) until the agent has confirmed it, so nobody has to reload the page.
+  let refreshTimer = 0, refreshes = 0;
   async function loadMessages() {
+    clearTimeout(refreshTimer);
     const r = await admin('notifications');
     if (!r.ok) return;
     const list = r.data.notifications;
+    if (list.some(n => n.status === 'relayed') && refreshes < 12) { refreshes++; refreshTimer = setTimeout(loadMessages, 10000); }
+    else refreshes = 0;
     document.querySelector('[data-notifications-empty]').hidden = list.length > 0;
     document.querySelector('[data-notifications-table]').innerHTML = list.slice(0, 30).map(n => {
       const by = n.channel === 'agent' ? 'Agent (WhatsApp)' : n.channel === 'email' ? 'E-mail de secours' : '—';
@@ -293,6 +299,7 @@ async function settings() {
     button.textContent = 'Envoyer un message de test';
     error.textContent = sent.ok ? '' : reasonText(sent);
     error.hidden = sent.ok;
+    refreshes = 0;
     loadMessages();
   });
   loadMessages();
