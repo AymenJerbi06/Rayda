@@ -19,15 +19,33 @@ Prepared on 10 December 2026, on the branch `base44-move`. Nothing here changes 
   - Base44's own commits come back to `main`, so pull before pushing.
 - **Vercel stays live** until Base44 serves every page correctly.
 
-## Test first: can Base44 host the pages as they are?
+## The app on Base44 (created 10 December 2026)
 
-Deploy `dist/` once with `base44 site deploy`, before linking, and check:
-- every page in its folder: `/products/<slug>/`, `/collections/<name>/`, `/ar/...`, with the trailing slash
-- `/`, `/ar/`, a page that doesn't exist (404), the assets (about 125 MB) and the videos
-- the opening curtain and the leaf
+- App `Issolatej`, created with the command-line tool in the Builder workspace. Test address:
+  https://issolatej-a4401c64.base44.app
+- The nine entities are pushed and the five functions deployed. The test copy of the site is published there.
+- The first `entities push` removed Base44's default `User` schema, because `base44/entities/` has none. The
+  built-in users are untouched: the owner is still listed as admin. To add fields to users later, add
+  `base44/entities/User.jsonc` with only the extra fields.
 
-If Base44 can't serve the multi-page site, fall back to this: keep the pages on Vercel and use Base44 only for the
-data and the functions. The pages then call `https://<app>/functions/<name>`.
+### Hosting: tested and working
+
+- **Size:** a plain `base44 site deploy` sends one archive and refuses sites over 50 MB unpacked. `dist/` is about
+  64 MB, so deploy file by file with the commit's id. Only new or changed files are uploaded:
+  `base44 site deploy --yes --no-build --publish --git-hash <commit>` (add `--overwrite` to redeploy the same
+  commit).
+- **Page addresses:** on its own, Base44 answers every address with the home page (it expects a one-page app). The
+  small worker in `base44/site-worker/`, found through `.wrangler/deploy/config.json`, serves each address from its
+  own folder:
+  - `/products/<slug>/` opens its page, and `/products/<slug>` redirects to it
+  - an address that doesn't exist answers 404
+  - `/functions/*` and `/api/*` still go to Base44
+- **What Base44 adds to each page:** it re-writes the HTML (attribute order, `&amp;`) and adds two small scripts: a
+  sign-out helper, and a banner shown only to visitors of a Base44 demo. Nothing visible changes.
+- **Checked on 10 December:**
+  - ten pages, phone and laptop, against Vercel: the same titles, heights and links, and no errors
+  - the home, Arabic home, product and checkout pages: pixel-identical to Vercel on a phone
+  - add to cart, then checkout: same result on both
 
 ## The data: from the admin demo to Base44 entities (`base44/entities/`)
 
@@ -140,8 +158,28 @@ The rules live in plain files that the site, the admin, the tests and the server
   - `node test/backend.test.mjs`: 22 checks, with interleaved requests.
   - `node test/functions.test.mjs`: 9 checks of the generated functions against a stand-in for Base44 and Konnect.
   - `npm test`: the site's 45.
-- **Still to check on Base44 itself:**
-  - what `updateMany` returns
-  - reading secrets from `base44:runtime`
+- **Checked on Base44 itself (10 December),** with a temporary check function that removed everything it made and
+  was then deleted. The test records went to the app's trash.
+  - `updateMany` takes update operators: plain fields are refused (« Unsupported update operator »). The adapter now
+    sends `{ $set: ... }` and reads `{ success, updated, has_more }`. A condition that no longer holds changes 0
+    records.
+  - `secrets.get()` from `base44:runtime` works.
+  - The shop: one key ring counted at 1 and a 10 % code usable once. Quote: 30 − 3 + 7 = 34 TND. The first order is
+    saved and stock drops to 0 (« épuisé »). The second order is refused: sold out, and the code is used up.
+  - Coaching: free slots for 42 days. The first hold gets the demo payment link. A second hold on the same time is
+    refused, and the slot shows as taken. Status and cancel work.
+  - Rayda-only actions (order status, cancelling a booking) refuse anonymous callers.
+  - The webhook without Konnect answers « not paid ». The Sunday reminder runs, and sends nothing until
+    `ShopSettings.notifyEmail` is set.
+- **Still to check:**
   - Konnect's webhook parameter name and sandbox URL
   - whether a WhatsApp agent can update the coaching hours when Rayda writes to it
+
+## Deploying (from a copy of this repository, logged in with `base44 login`)
+
+```
+npm run build
+base44 entities push --yes
+node scripts/build-functions.mjs && base44 functions deploy
+base44 site deploy --yes --no-build --publish --git-hash $(git rev-parse HEAD)
+```

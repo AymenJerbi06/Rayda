@@ -1,0 +1,12 @@
+{
+  "name": "issolatej",
+  "main": "index.js",
+  "no_bundle": true,
+  "compatibility_date": "2025-06-01",
+  "assets": {
+    "directory": "../../dist",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

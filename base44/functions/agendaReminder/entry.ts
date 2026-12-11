@@ -770,7 +770,7 @@ const CATALOG = [{"id":"bracelet-bazi","name":"Bracelet BaZi sur mesure","custom
 // ---- Base44 glue, shared by every function
 // The `db` interface the rules expect, on Base44's entities with the service role (the functions check who may do
 // what themselves). updateWhere uses updateMany with the conditions that must still hold, and counts what changed.
-// To check against Base44 on the first deploy: the shape updateMany returns.
+// Base44's updateMany takes update operators ({ $set: ... }) and answers { success, updated, has_more }.
 const { shop, coaching, payments } = {
   shop: __mods['base44/server/shop.js'], coaching: __mods['base44/server/coaching.js'], payments: __mods['base44/server/payments.js']
 };
@@ -782,7 +782,7 @@ function makeDb(base44) {
     get: async (name, id) => { try { return await E(name).get(id); } catch { return null; } },
     create: (name, data) => E(name).create(data),
     update: (name, id, data) => E(name).update(id, data),
-    updateWhere: async (name, conditions, data) => changedCount(await E(name).updateMany(conditions, data))
+    updateWhere: async (name, conditions, data) => changedCount(await E(name).updateMany(conditions, { $set: data }))
   };
 }
 const json = (body, status = 200) => Response.json(body, { status });

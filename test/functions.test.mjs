@@ -18,7 +18,13 @@ const entity = name => {
     get: async id => { const r = t.find(x => x.id === id); if (!r) throw new Error('not found'); return copy(r); },
     create: async d => { const r = Object.assign(copy(d), { id: name + '-' + (++n) }); t.push(r); return copy(r); },
     update: async (id, d) => { const r = t.find(x => x.id === id); Object.assign(r, copy(d)); return copy(r); },
-    updateMany: async (q, d) => { const rows = t.filter(r => matches(r, q)); rows.forEach(r => Object.assign(r, copy(d))); return { updated: rows.length }; }
+    // Like Base44's: update operators only, and { success, updated, has_more } back.
+    updateMany: async (q, d) => {
+      const ops = Object.keys(d || {});
+      if (!ops.length || ops.some(k => !k.startsWith('$'))) throw new Error('updateMany takes update operators such as $set');
+      const rows = t.filter(r => matches(r, q)); rows.forEach(r => Object.assign(r, copy(d.$set || {})));
+      return { success: true, updated: rows.length, has_more: false };
+    }
   };
 };
 globalThis.__b44 = {
