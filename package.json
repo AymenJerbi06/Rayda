@@ -9,5 +9,9 @@
     "typecheck": "node scripts/check-syntax.mjs",
     "lint": "node scripts/verify-catalog.mjs",
     "test": "node test/catalog.test.mjs"
+  },
+  "dependencies": {
+    "@base44/sdk": "^0.8.65",
+    "@base44/vite-plugin": "^1.0.56"
   }
 }
