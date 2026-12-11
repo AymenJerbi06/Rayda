@@ -1,0 +1,171 @@
+{
+  "name": "CoachingSettings",
+  "type": "object",
+  "title": "Réglages du coaching",
+  "description": "One record: Rayda's hours, sessions and booking rules (admin_coaching_settings, same shape as DEFAULT_COACHING in src/coaching-core.js).",
+  "properties": {
+    "sessions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "type": "integer"
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "minutes"
+        ]
+      }
+    },
+    "weekly": {
+      "type": "object",
+      "description": "JavaScript day number (0 Sunday to 6 Saturday) to [from, to] ranges",
+      "properties": {
+        "0": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "1": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "2": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "3": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "4": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "5": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "6": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "exceptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "ranges": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date"
+        ]
+      }
+    },
+    "stepMinutes": {
+      "type": "integer",
+      "default": 30
+    },
+    "bufferMinutes": {
+      "type": "integer",
+      "default": 0
+    },
+    "minNoticeHours": {
+      "type": "integer",
+      "default": 24
+    },
+    "horizonDays": {
+      "type": "integer",
+      "default": 42
+    },
+    "holdMinutes": {
+      "type": "integer",
+      "default": 15
+    },
+    "example": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": true,
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

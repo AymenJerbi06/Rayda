@@ -1,0 +1,13 @@
+// Rayda's shop on Base44.
+// The site stays the same static site: Base44 builds it with `npm run build` and serves the `dist` folder.
+// Orders, stock, promo codes, coaching and the admin move to Base44's database and backend functions.
+// The name must stay exactly the Base44 app's name, or linking this repository to the app fails.
+{
+  "name": "Issolatej",
+  "description": "Issolatej, avec Rayda : la boutique, le coaching et les formations",
+  "visibility": "public",
+  "site": {
+    "buildCommand": "npm run build",
+    "outputDirectory": "./dist"
+  }
+}

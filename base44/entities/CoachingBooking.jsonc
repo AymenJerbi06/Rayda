@@ -1,0 +1,113 @@
+{
+  "name": "CoachingBooking",
+  "type": "object",
+  "title": "Réservation",
+  "description": "A coaching session: a 15-minute hold while paying, then confirmed by the Konnect webhook (admin_coaching_bookings). Created only by backend functions.",
+  "properties": {
+    "minutes": {
+      "type": "integer"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "start": {
+      "type": "string"
+    },
+    "end": {
+      "type": "string"
+    },
+    "startMs": {
+      "type": "number"
+    },
+    "endMs": {
+      "type": "number"
+    },
+    "price": {
+      "type": "number",
+      "minimum": 0
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "confirmed",
+        "cancelled",
+        "conflict"
+      ],
+      "default": "pending"
+    },
+    "holdUntil": {
+      "type": "number"
+    },
+    "paidAt": {
+      "type": "number"
+    },
+    "cancelledAt": {
+      "type": "number"
+    },
+    "cancelledBy": {
+      "type": "string"
+    },
+    "client": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        }
+      }
+    },
+    "payment": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number"
+        }
+      }
+    },
+    "lang": {
+      "type": "string",
+      "enum": [
+        "fr",
+        "ar"
+      ],
+      "default": "fr"
+    }
+  },
+  "required": [
+    "minutes",
+    "date",
+    "start",
+    "status"
+  ],
+  "rls": {
+    "create": false,
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

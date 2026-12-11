@@ -1,0 +1,93 @@
+# Moving Issolatej to Base44
+
+Prepared on 10 December 2026, on the branch `base44-move`. Nothing here changes the site's pages.
+
+## The route
+
+- **The site stays exactly as it is.** `build.mjs` still writes the static pages to `dist/`. Base44 builds them with
+  `npm run build` and hosts `dist/` (see `base44/config.jsonc`).
+- **What moves to Base44:** everything the admin demo keeps in the browser today (`localStorage`):
+  - orders, stock, packs, promo codes and the shop's settings
+  - coaching hours and bookings
+  - courses
+  - plus a real login for Rayda's admin, and the notifications
+- **The app is created once with Base44's command-line tool** in Rayda's workspace, with the name `Issolatej`. That
+  name must match `base44/config.jsonc`.
+- **Then this repository is linked to the app** (Base44 Builder plan, GitHub two-way sync):
+  - A merge to `main` reaches Base44.
+  - **Publish** in the Base44 editor makes it live, which backend functions need.
+  - Base44's own commits come back to `main`, so pull before pushing.
+- **Vercel stays live** until Base44 serves every page correctly.
+
+## Test first: can Base44 host the pages as they are?
+
+Deploy `dist/` once with `base44 site deploy`, before linking, and check:
+- every page in its folder: `/products/<slug>/`, `/collections/<name>/`, `/ar/...`, with the trailing slash
+- `/`, `/ar/`, a page that doesn't exist (404), the assets (about 125 MB) and the videos
+- the opening curtain and the leaf
+
+If Base44 can't serve the multi-page site, fall back to this: keep the pages on Vercel and use Base44 only for the
+data and the functions. The pages then call `https://<app>/functions/<name>`.
+
+## The data: from the admin demo to Base44 entities (`base44/entities/`)
+
+| Today (`localStorage`) | Base44 entity | Who can read it |
+|---|---|---|
+| `admin_orders` | `Order` | Rayda (admin) only; created only by a function |
+| `admin_stock` | `StockItem` | everyone (to show « épuisé ») |
+| `admin_custom_products` | `CustomProduct` | everyone |
+| `admin_bundles` | `Bundle` | everyone |
+| `admin_promo_codes` | `PromoCode` | admin only; a function checks a code |
+| `admin_settings` | `ShopSettings` | admin only |
+| `admin_coaching_settings` | `CoachingSettings` | everyone (her hours and prices) |
+| `admin_coaching_bookings` | `CoachingBooking` | admin only; created only by functions |
+| `admin_courses` | `Course` | everyone |
+| `admin_outbox` | (none) | the functions send directly |
+
+## Backend functions to write (`base44/functions/<name>/entry.ts`, Deno)
+
+- `createOrder`:
+  - Takes the cart and the client's details.
+  - Re-prices everything from the catalog on the server.
+  - Checks stock and the promo code.
+  - Saves the `Order` with the service role.
+  - Tells Rayda (see WhatsApp below).
+- `coachingAvailability`: Rayda's free slots, computed with `src/coaching-core.js`.
+- `coachingHold`:
+  - Re-checks the slot and saves a `pending` booking for 15 minutes.
+  - Creates the Konnect payment, and returns the booking and the link to pay.
+- `konnectWebhook`:
+  - Public URL `https://<app>/functions/konnectWebhook`.
+  - Checks the payment with Konnect, then confirms the booking.
+  - Flags a conflict for a refund.
+  - Ignores a second report of the same payment.
+- `bookingStatus`: what `/coaching/confirmation/` checks.
+- **Secrets:** the Konnect API key and wallet id. Rayda or the user types them into Base44 (`secrets set`, or the
+  dashboard); they are never written in code or in chat.
+- **The browser side:** `src/coaching-store.js` already returns promises in the server's shape, and the orders follow
+  the same pattern. Each store swaps `localStorage` for calls to these functions. The admin pages use the Base44 SDK
+  with Rayda's login (role `admin`).
+
+## WhatsApp instead of e-mail (Rayda's request, 10 December)
+
+- **Base44's rule:** an app's AI agent on WhatsApp only replies. "People must send the first message", so it can't
+  push each new order by itself.
+- **What works:**
+  1. **The agent as her order desk:** she writes to it on WhatsApp (« nouvelles commandes ? », « marque la 12
+     livrée ») and it answers from `Order`. It's free on all plans and uses integration credits per message.
+  2. **Push through her Superagent:**
+     - The shop e-mails each order to her Gmail.
+     - Her Superagent, connected to that Gmail and to WhatsApp, has a workflow triggered by those e-mails.
+     - The workflow posts the order into a WhatsApp group with only her in it. Workflows can post to groups, after her
+       approval.
+     - Each run uses message credits. To be tested.
+  3. **Meta's WhatsApp Business Platform,** called from `createOrder` with an approved "new order" template:
+     - It's a true push, at a small cost per message.
+     - It needs a Meta Business account and a number.
+- **What each message says:**
+  - the order number
+  - the pieces, with option and quantity
+  - the total
+  - « paiement à la livraison » or « payé en ligne »
+  - the client's name, phone and city
+- The wallet's goals stay out of WhatsApp: only the admin shows them, as the checkout promises.

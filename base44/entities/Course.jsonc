@@ -1,0 +1,70 @@
+{
+  "name": "Course",
+  "type": "object",
+  "title": "Formation",
+  "description": "A video course (admin_courses). Titles and texts in French and Arabic.",
+  "properties": {
+    "courseId": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "soon",
+        "live",
+        "hidden"
+      ],
+      "default": "soon"
+    },
+    "fr": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "ar": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "price": {
+      "type": "number",
+      "minimum": 0
+    },
+    "video": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "courseId"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": true,
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

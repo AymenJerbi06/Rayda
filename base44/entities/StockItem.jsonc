@@ -1,0 +1,40 @@
+{
+  "name": "StockItem",
+  "type": "object",
+  "title": "Stock",
+  "description": "Stock per product (admin_stock). No stock count means the piece is made to order.",
+  "properties": {
+    "productId": {
+      "type": "string"
+    },
+    "stock": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "soldOut": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "required": [
+    "productId"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": true,
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

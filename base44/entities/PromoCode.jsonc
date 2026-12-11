@@ -1,0 +1,63 @@
+{
+  "name": "PromoCode",
+  "type": "object",
+  "title": "Code promo",
+  "description": "Promo codes (admin_promo_codes). Never readable from the site: the createOrder function checks a code.",
+  "properties": {
+    "code": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "percent",
+        "amount"
+      ]
+    },
+    "value": {
+      "type": "number",
+      "minimum": 0
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "used": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+    },
+    "active": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "code",
+    "type",
+    "value"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

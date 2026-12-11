@@ -1,0 +1,49 @@
+{
+  "name": "Bundle",
+  "type": "object",
+  "title": "Pack",
+  "description": "A pack of products at one price (admin_bundles).",
+  "properties": {
+    "name": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "productIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "price": {
+      "type": "number",
+      "minimum": 0
+    },
+    "active": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "name",
+    "productIds",
+    "price"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": true,
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "name": "CustomProduct",
+  "type": "object",
+  "title": "Produit ajouté",
+  "description": "A product Rayda adds from the admin (admin_custom_products).",
+  "properties": {
+    "slug": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "nameAr": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "eyebrow": {
+      "type": "string"
+    },
+    "custom": {
+      "type": "boolean",
+      "default": false,
+      "description": "Composed for the buyer (needs a birth date)"
+    },
+    "price": {
+      "type": "object",
+      "properties": {
+        "min": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max": {
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string",
+          "default": "TND"
+        }
+      }
+    },
+    "images": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "collections": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "active": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": true,
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "name": "ShopSettings",
+  "type": "object",
+  "title": "Réglages de la boutique",
+  "description": "One record: the shop's settings (admin_settings).",
+  "properties": {
+    "deliveryFee": {
+      "type": "number",
+      "minimum": 0,
+      "default": 7
+    },
+    "notifyWhatsapp": {
+      "type": "string",
+      "description": "Rayda's WhatsApp number for new orders (kept private)"
+    },
+    "notifyEmail": {
+      "type": "string"
+    },
+    "emailsEnabled": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
