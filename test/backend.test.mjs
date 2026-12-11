@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import * as shop from '../base44/server/shop.js';
 import * as coaching from '../base44/server/coaching.js';
 import { webhookRef } from '../base44/server/payments.js';
-import { agentDelivered, agentText } from '../base44/server/notify.js';
+import { agentText } from '../base44/server/notify.js';
 import { DEFAULT_COACHING, weekOf, addDays, tunisNow, instant } from '../src/coaching-core.js';
 
 const sandbox = { window: {} };
@@ -276,9 +276,7 @@ await check('the weekly question lists next week with her usual hours', async ()
 await check('the payment reference is read from the webhook address', async () => {
   assert.equal(webhookRef('https://x.base44.app/functions/konnectWebhook?payment_ref=abc'), 'abc');
 });
-await check('the agent\'s answer counts as sent only when it says ENVOYÉ, as a word, with no failure', async () => {
-  for (const yes of ['ENVOYÉ', 'Envoyé ✅', 'ENVOYE', 'C’est fait, message envoyé.']) assert.equal(agentDelivered(yes), true, yes);
-  for (const no of ['', 'ÉCHEC : WhatsApp non relié', 'Je ne peux pas envoyer ce message', 'Le message n’a pas été envoyé', 'Message non envoyé', 'ENVOYÉ puis ÉCHEC', 'Je vais l’envoyer']) assert.equal(agentDelivered(no), false, no);
+await check('the text Rayda reads on WhatsApp starts with the subject, never twice', async () => {
   assert.equal(agentText({ subject: 'Nouvelle commande IS-1', body: 'Nouvelle commande IS-1\n• Collier' }), 'Nouvelle commande IS-1\n• Collier');
   assert.equal(agentText({ subject: 'Message de test', body: 'Bonjour' }), 'Message de test\n\nBonjour');
 });

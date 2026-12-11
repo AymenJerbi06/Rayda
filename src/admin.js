@@ -248,7 +248,7 @@ async function settings() {
   const delivery = document.querySelector('[data-delivery-form]');
   const notify = document.querySelector('[data-notify-form]');
   const error = notify.querySelector('[data-notify-error]');
-  const kinds = { order: 'Commande', booking: 'Séance', refund: 'Remboursement', agenda: 'Disponibilités', test: 'Test' };
+  const kinds = { order: 'Commande', booking: 'Séance', refund: 'Remboursement', agenda: 'Disponibilités', report: 'Chiffres de la semaine', stock: 'Stock', test: 'Test' };
   async function loadMessages() {
     const r = await admin('notifications');
     if (!r.ok) return;
@@ -256,7 +256,7 @@ async function settings() {
     document.querySelector('[data-notifications-empty]').hidden = list.length > 0;
     document.querySelector('[data-notifications-table]').innerHTML = list.slice(0, 30).map(n => {
       const by = n.channel === 'agent' ? 'Agent (WhatsApp)' : n.channel === 'email' ? 'E-mail de secours' : '—';
-      const badge = n.status === 'sent' ? '<span class="a-badge ok">Envoyé</span>' : n.status === 'failed' ? '<span class="a-badge off">Non envoyé</span>' : '<span class="a-badge warn">En cours</span>';
+      const badge = n.status === 'sent' ? '<span class="a-badge ok">Envoyé</span>' : n.status === 'failed' ? '<span class="a-badge off">Non envoyé</span>' : n.status === 'relayed' ? '<span class="a-badge warn">Chez l’agent</span>' : '<span class="a-badge warn">En cours</span>';
       const why = n.error && (n.status !== 'sent' || n.channel === 'email') ? '<small class="a-note">' + esc(n.error) + '</small>' : '';
       return '<tr><td>' + dateTime(n.createdAt) + '</td><td><b>' + esc(kinds[n.kind] || n.kind) + '</b> · ' + esc(n.subject) + '</td><td>' + by + '</td><td>' + badge + why + '</td></tr>';
     }).join('');

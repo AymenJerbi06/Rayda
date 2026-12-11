@@ -234,44 +234,47 @@ coaching and admin pages now talk to the functions instead of the browser's `loc
     coaching hours and bookings, the week to confirm, courses and settings: all saved in Base44.
   - Confirming an order takes its pieces from the stock; cancelling a confirmed order gives them back. The products
     page shows how many pieces are held by orders waiting for her OK.
-- **Messages to Rayda** (`base44/server/notify.js`), for each order, each booked session, each refund to make and
-  the Sunday reminder:
-  1. **The agent first:** the function asks Rayda's Superagent to send the message to her on WhatsApp, word for
-     word. It counts as sent only when the agent answers « ENVOYÉ » (as a word: « je ne peux pas envoyer » or
-     « non envoyé » don't count). When Base44 answers that the agent is busy with another message (429), the
-     same message is tried again after 10, 20 and 40 seconds.
-  2. **The backup e-mail only if the agent failed:** no agent set up, out of credits (Base44 answers 400), still
-     busy after the three pauses, an error, no answer within four minutes, or the agent switched off in the
-     settings. Never both on purpose; the one case that could give both is an error after the agent already sent
-     it (a 5xx or a timeout), where a missed order would be worse.
-  3. **A log:** each message is a `Notification` (sent by the agent, sent by e-mail, or failed, with the reason),
-     shown under Settings › « Messages à Rayda ». A message still « sending » after ten minutes (a function cut
-     off mid-way) is sent again by `notifyWatchdog`, at most three tries.
+- **Messages to Rayda** (`base44/server/notify.js`), for each order, each booked session, each refund to make, stock
+  running low, the Saturday numbers and the Sunday reminder:
+  1. **The agent first, through its relay:** the function posts `{ token, body, agentNote }` to the relay, a function
+     in the agent's own space (`relaisRayda`). It answers `{ ok: true, id }`, and a workflow there (« Message à Rayda
+     vers WhatsApp ») writes the text, then the note, to Rayda on WhatsApp and marks the message sent, about 20
+     seconds later. The log says « Chez l’agent » until the agent confirms. (An agent can't start a WhatsApp message
+     from a chat, only from a workflow, and a workflow can't watch another app's tables: hence the relay.)
+  2. **The backup e-mail only if the agent failed:** no relay set up, the agent switched off in the settings, the
+     relay refusing the message or not answering (at once), or no word from the agent that it went out within ten
+     minutes, for instance out of credits (`notifyWatchdog`, which asks the relay
+     `{ token, action: 'status', ids }` → `{ ok: true, status: { id: 'sent' | 'pending' | 'unknown' } }`). If the
+     relay can't even be asked, it waits an hour. A message is claimed before it is e-mailed, so never twice.
+  3. **A log:** each message is a `Notification` (with the agent, sent by the agent, sent by e-mail, or failed, with
+     the reason), shown under Settings › « Messages à Rayda »; opening that list asks the relay what went out. A
+     message still « sending » after ten minutes (a function cut off mid-way) is sent again by `notifyWatchdog`, at
+     most three tries; one the relay already had goes to the e-mail, so it never reaches her WhatsApp twice.
   - The backup address lives only in `ShopSettings.backupEmail`, typed in the admin. It is never in this
     repository, which is public.
   - Base44's e-mail reaches only people signed up to the app, unless the app has its own verified domain. The
     backup address must belong to a user of the app (Rayda's account, invited as admin).
-  - The agent needs two secrets, typed into Base44 by the user: `SUPERAGENT_ID` and `BASE44_API_TOKEN` (a personal
-    access token with full access, from the agent's Agent Settings › Developer). The messages go into the token
-    owner's main conversation with the agent, which Base44 makes on the first call (`SUPERAGENT_CONVERSATION_ID`
-    can name another). Until they exist, every message goes by e-mail.
+  - The relay needs two secrets in the Issolatej app, typed by the user: `RELAIS_URL` (the relay's address) and
+    `RELAIS_TOKEN` (the code it shares with the agent). Until both exist, every message goes by e-mail.
   - Settings › « Envoyer un message de test » checks the chain and shows which way the message went.
 - **Seeing it on your own computer:** `npm run build`, then `node scripts/preview-server.mjs --port 4180`, then
   http://127.0.0.1:4180. It runs the real functions against data kept in memory, with two pieces counted (« Bracelet
   Énergie Amour » 2 left, « Décor Fleur de Vie dorée » sold out) and the code BIENVENUE10. Admin sign-in for this preview only:
   `rayda@preview.test`, password `preview`. Messages it would send are listed at `/__preview/mails`. Only this
-  computer can open it.
+  computer can open it. To try the relay, start it with `PREVIEW_SECRETS='{"RELAIS_URL":"…","RELAIS_TOKEN":"…"}'`
+  pointing at a stand-in (not port 4190: `fetch` refuses it).
 - **Still to set up on Base44 after the push and Publish:**
   - Rayda's account invited to the app as admin, and the backup address saved in the admin.
   - Three workflows: `weeklyReport` on Saturdays at 10:00 (Tunis, 09:00 UTC), `agendaReminder` on Sundays at 12:00
     (11:00 UTC), `notifyWatchdog` every 15 minutes.
-  - The Superagent (see « Rayda's agent » below) and its two secrets; the Konnect keys when Rayda has them.
+  - The Konnect keys when Rayda has them. (The agent, its relay and the relay's secrets: done on 11 December, see
+    « Rayda's agent » below.)
 
 ## Rayda's agent (WhatsApp), and the backup e-mail
 
 **What it does** (the user's design, 11 December): the agent is Rayda's line to her site, both ways.
 
-- **The site tells her**, on WhatsApp:
+- **The site tells her**, on WhatsApp, through the agent's relay (see « Messages to Rayda » above):
   - each new order: the pieces with option and quantity, the code used, the delivery, the total, « Paiement à la
     livraison » or « Payé en ligne », the client's name, phone, city and address, then « Pour confirmer cette
     commande, répondez à ce message : OK. Pour l’annuler : ANNULER. »;
@@ -281,43 +284,40 @@ coaching and admin pages now talk to the functions instead of the browser's `loc
     waiting, the share of visits that ordered, confirmed revenue, the most ordered pieces, promo codes used,
     coaching sessions) and the question about next week's hours; on Sunday at 12:00, a reminder only if they
     aren't online yet.
-- **She answers, and the site changes at once** (the agent runs the app's `assistant` function as her):
+- **She answers, and the site changes at once** (the agent runs the app's `assistant` function, as the app's owner):
   - « OK » in reply to an order: the order becomes « Confirmée » and its pieces leave the stock. If 2 or fewer are
     left, the agent asks whether she has more; a number adds them, « non » leaves it (at 0 the site says
-    « Indisponible »). « non » rather than « ok », so it is never taken for the OK to another order. « ANNULER » cancels; she can also say an order was delivered.
+    « Indisponible »). « non » rather than « ok », so it is never taken for the OK to another order. « ANNULER »
+    cancels; she can also say an order was delivered.
   - A stock count for a piece (« j’ai 10 bracelets Énergie Amour »), a piece to mark épuisée or back on sale.
   - A promo code to create (« un code NOEL15 de 15 % pour 20 clientes ») or to stop.
   - Her free times for next week, in her own words (« lundi 10h–13h et 15h–18h, mercredi 9h–12h, le reste
     fermé »): the week goes online for bookings as she said it; a day she doesn't name is closed unless she says
     « comme d’habitude ».
   - Questions: orders waiting, the last orders, the stock, the codes, the week's numbers, her hours.
-- **If the agent can't send a message** (out of message credits, not linked, an error), the same message goes once
-  to the backup e-mail, with a link to the admin page where she does the same thing. The agent spends **message
-  credits**; the e-mail spends **integration credits** (about 1 per e-mail, 3,000 e-mails a month on Builder).
-  They are separate, so the e-mail still works when the agent's credits run out.
+- **If the agent can't send a message** (out of message credits, an error, no word that it went out), the same
+  message goes once to the backup e-mail, with a link to the admin page where she does the same thing. The agent
+  spends **message credits**; the e-mail spends **integration credits** (about 1 per e-mail, 3,000 e-mails a month
+  on Builder). They are separate, so the e-mail still works when the agent's credits run out.
 
-**Setting it up** (about fifteen minutes, with Rayda's phone at hand):
+**What was set up on 11 December** (with Rayda's phone):
 
-1. In Rayda's Base44 account, the one that holds Issolatej, click **Agent** at the top of the sidebar. If Base44
-   offers assistant types, click **Skip without choosing**, and skip the Google, Microsoft and routines steps.
-2. **Agent Settings › Cross-app data access:** choose the Issolatej app, so the agent can run its functions.
-3. In the agent's chat, paste the text below. The agent renames itself and keeps the rule for every conversation.
-4. **Channels › WhatsApp › Connect**, then on **Rayda's phone**: scan the QR code (or tap **Open WhatsApp**) and send
-   the activation code. It must be her WhatsApp: the agent writes to the phone it's linked to.
-5. From her phone, she writes « Bonjour » to the agent. WhatsApp lets it write freely for 24 hours after her last
-   message there. After that, Base44 may send a shorter summary instead of the whole message; her « OK » to each
-   order keeps the window open, and every order is complete in the admin.
-6. **Agent Settings › Developer:** the agent's id is the last part of the **Base URL**, after `/agents/`. Click
-   **Create access token** and give it **Full access**.
-7. In the Issolatej app: **Dashboard › Secrets › Add Secret**, twice: `SUPERAGENT_ID` (the agent's id) and
-   `BASE44_API_TOKEN` (the token). Never paste the token into a chat or into this repository. Then press
-   **Publish**: the live app keeps the secrets it had at the last publish.
-8. In the admin, **Paramètres › Messages à Rayda**: the badge says « Agent branché ». Press « Envoyer un message de
-   test »: it should reach her WhatsApp, and the table says « agent ». Then from WhatsApp, ask « Quelles commandes
-   attendent mon OK ? »: the answer shows the agent can reach the site.
-9. Untick « Envoyer d’abord par l’agent », test again, and the backup e-mail should get it. Tick it again.
+1. On Base44, **Agent** (the Superagent, at app.base44.com/superagent): named « Commandes Issolatej »;
+   **Agent Settings › Cross-app data access:** only the Issolatej app.
+2. Its rule pasted in its chat (the text below). It renamed itself and keeps the rule for every conversation.
+3. **Channels › WhatsApp:** Rayda's phone scanned the QR code; she wrote « Bonjour ». WhatsApp lets the agent write
+   freely for 24 hours after her last message there; after that Base44 may send a shorter summary. Her « OK » to
+   each order keeps the window open, and every order is complete in the admin.
+4. The relay, which the agent built in its own space when asked from Rayda's WhatsApp: a function `relaisRayda`
+   (address saved as the secret `RELAIS_URL`), a table `RelaisMessage` and the workflow « Message à Rayda vers
+   WhatsApp », which fires on each new row, sends it and marks it sent. Its shared code is a secret on both sides:
+   `RELAIS_TOKEN` in the agent's space and in the Issolatej app. Never in a chat or in this repository.
+5. Checked: the agent ran the `assistant` function from her WhatsApp (« Quelles commandes attendent mon OK ? » →
+   « Aucune commande n’attend votre OK. »), and the relay's test message reached her phone without her writing first.
+6. No longer used by the site: the secrets `SUPERAGENT_ID` and `BASE44_API_TOKEN` (the agent's chat API) and the
+   access tokens made for them (« agentRaida », whose value was lost, and « Issolatej site »). They can be deleted.
 
-The text to paste in step 3:
+**Her rule** (pasted in step 2; part 1 belongs to the first route, through the chat, and no longer comes up):
 
 ```
 Renomme-toi « Commandes Issolatej ». Voici ta règle permanente, pour toutes nos conversations.
@@ -358,15 +358,9 @@ Tu es la ligne de Rayda avec sa boutique en ligne Issolatej (l’app Issolatej).
 3. Réponds-lui dans sa langue (français ou arabe), court et clair.
 ```
 
-**To check on Base44 once it's set up** (the documentation doesn't say):
-- that the agent can run the app's `assistant` function from a WhatsApp chat, as Rayda. Base44's page on apps says a
-  Superagent can « trigger a function your app already has » in chats, with the person's own access. If it can't,
-  the function also accepts the secret `ASSISTANT_KEY` sent as `key`, for a call by address
-  (`https://<site>/functions/assistant`), if the agent can make one;
-- whether the agent sees which message she replies to (if not, « OK » confirms the only order waiting, and with
-  several it asks which one by the last four characters of its number);
-- whether the API's main conversation is also the WhatsApp chat (then she might also see « ENVOYÉ »), and what she
-  gets after 24 hours without writing to the agent.
+**Still to see with a real order:** whether the agent sees which message she replies to (if not, « OK » confirms
+the only order waiting, and with several it asks which one by the last four characters of its number), and what she
+gets after 24 hours without writing to the agent.
 
 ## Deploying (from a copy of this repository, logged in with `base44 login`)
 

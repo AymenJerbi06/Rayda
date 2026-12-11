@@ -13,8 +13,10 @@ Deno.serve(async (req) => {
   try {
     if (input.action === 'me') return json({ ok: true, user: { name: user.full_name || '', email: user.email || '' } });
     const result = await admin.handle(db, input, Date.now(), {
-      agentReady: !!agentChannel(),
+      agentReady: !!relayChannel(),
       notify: payload => notifyRayda(base44, db, payload),
+      // Before listing the messages: which ones the agent says went out on WhatsApp (never e-mails from here).
+      confirmRelayed: () => notify.confirmRelayed(db, channels(base44), Date.now()),
       products: shop.allProducts(CATALOG, await db.list('CustomProduct')),
       // Confirmed in the admin: her agent asks whether she has more of what runs low (after the answer).
       lowStock: low => later(notifyRayda(base44, db, Object.assign(lowStockMessage(low), NOTES.stock(siteOrigin(req)))))

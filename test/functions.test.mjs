@@ -1,6 +1,6 @@
 // The generated Base44 functions (base44/functions/*/entry.ts), run in Node against a stand-in for Base44: its
 // entities, its e-mail, the caller's login, its secrets and its after-the-answer work; and stand-ins for Konnect and
-// for Rayda's agent (Base44's Superagent API). Run: node test/functions.test.mjs
+// for Rayda's agent (the relay in the agent's own space). Run: node test/functions.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -61,24 +61,36 @@ const asRayda = { 'x-test-admin': '1' };
 const admin = async (body, headers = asRayda) => { const res = await post('admin', body, headers); return { status: res.status, body: await res.json() }; };
 let pass = 0, fail = 0;
 async function check(name, fn) { try { await fn(); pass++; } catch (e) { fail++; console.log('FAIL', name, '\n  ', e.message); } }
-// Rayda's agent, as Base44's Superagent API answers: a reply, an error, or nothing usable.
-const realFetch = globalThis.fetch;
-let agentCalls = [];
-function agentAnswers(status, content) {
-  globalThis.fetch = async (url, init) => {
-    if (/\/api\/agents\/[^/]+\/conversations$/.test(String(url))) { conversationCalls.push(JSON.parse(init.body)); return new Response(JSON.stringify({ id: 'conv-main', title: null, metadata: {} }), { status: 200 }); }
-    if (String(url).startsWith('https://app.base44.com/api/agents/')) { agentCalls.push({ url: String(url), body: JSON.parse(init.body) }); return new Response(JSON.stringify(status === 200 ? { id: 'm1', role: 'assistant', content } : { detail: content }), { status }); }
-    return realFetch(url, init);
-  };
-}
-let conversationCalls = [];
-const agentSecrets = { SUPERAGENT_ID: 'agent-1', SUPERAGENT_CONVERSATION_ID: 'conv-1', BASE44_API_TOKEN: 'token-1' };
 
 await entity('ShopSettings').create({ deliveryFee: 7, backupEmail: 'backup@example.tn' });
 await entity('StockItem').create({ productId: 'collier-cle', stock: 1, reserved: 0, soldOut: false });
 await entity('PromoCode').create({ code: 'BIENVENUE10', type: 'percent', value: 10, limit: 50, used: 0, active: true });
 await entity('CoachingSettings').create({ sessions: [{ minutes: 60, price: 90, enabled: true }], confirmWeeks: false, example: false, exceptions: [{ date: addDays(MONDAY, 1), closed: true, note: 'Rendez-vous chez le médecin' }] });
 const client = { name: 'Sirine B.', phone: '20 123 456', phoneConfirm: '+216 20123456', address: '12 Rue de Marseille', city: 'Tunis' };
+// Rayda's agent: its relay (a function in the agent's own space), as it answers: { ok, id } for a message, { ok, status }
+// for « which went out? », a refusal, an error, or no answer at all.
+const realFetch = globalThis.fetch;
+const RELAY = 'https://relay.example/functions/relaisRayda';
+const relaySecrets = { RELAIS_URL: RELAY, RELAIS_TOKEN: 'code-1' };
+let relayCalls = [], relayState = {}, relayIds = 0, relayMode = { send: 'ok', status: 'ok' };
+const answer = (status, body) => new Response(JSON.stringify(body), { status });
+function relayOn(mode = { send: 'ok', status: 'ok' }) {
+  relayMode = mode;
+  globalThis.fetch = async (url, init) => {
+    if (String(url) !== RELAY) return realFetch(url, init);
+    const body = JSON.parse(init.body); relayCalls.push(body);
+    const how = body.action === 'status' ? relayMode.status : relayMode.send;
+    if (how === 'down') throw new Error('connect ECONNREFUSED');
+    if (body.token !== 'code-1') return answer(401, { ok: false, error: 'forbidden' });
+    if (how !== 'ok') return answer(how, { ok: false, error: 'boom' });
+    if (body.action === 'status') return answer(200, { ok: true, status: Object.fromEntries(body.ids.map(id => [id, relayState[id] || 'unknown'])) });
+    const id = 'relais-' + (++relayIds); relayState[id] = 'pending';
+    return answer(200, { ok: true, id });
+  };
+}
+const watchdog = async () => (await handlers.notifyWatchdog(new Request(site + '/functions/notifyWatchdog', { method: 'POST' }))).json();
+const bracelet = { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], client };
+const minutesAgo = m => Date.now() - m * 60000;
 
 /* ---------------------------------------------------------------- the shop */
 await check('shop: a quote with a promo code, without the code\'s record', async () => {
@@ -110,91 +122,107 @@ await check('shop: the next buyer of that piece is refused (sold out)', async ()
 });
 
 /* ---------------------------------------------------------------- the agent first, the backup e-mail only if it fails */
-await check('agent: once set up, an order goes to Rayda through the agent only, and the e-mail stays quiet', async () => {
-  secretValues = Object.assign({}, agentSecrets); agentCalls = []; agentAnswers(200, 'ENVOYÉ');
+let waitingId = '';
+await check('agent: once set up, an order goes to the agent\'s relay only, the text then how to answer, and the e-mail stays quiet', async () => {
+  secretValues = Object.assign({}, relaySecrets); relayCalls = []; relayOn();
   const before = mails.length;
-  try {
-    const res = await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], client });
-    assert.equal(res.status, 200); await settle();
-  } finally { globalThis.fetch = realFetch; }
-  assert.equal(agentCalls.length, 1); assert.match(agentCalls[0].url, /\/api\/agents\/agent-1\/conversations\/conv-1\/messages$/);
-  assert.match(agentCalls[0].body.content, /WhatsApp/); assert.match(agentCalls[0].body.content, /Bracelet/);
-  assert.match(agentCalls[0].body.content, /répondez à ce message : OK\. Pour l’annuler : ANNULER\./); assert.doesNotMatch(agentCalls[0].body.content, /\/admin\/orders/);
-  assert.equal(mails.length, before);
-  assert.deepEqual([tables.Notification.at(-1).channel, tables.Notification.at(-1).status], ['agent', 'sent']);
-});
-await check('agent: with only the agent and the token saved, the main conversation is asked for once, then used', async () => {
-  secretValues = { SUPERAGENT_ID: 'agent-1', BASE44_API_TOKEN: 'token-1' }; agentCalls = []; conversationCalls = []; agentAnswers(200, 'ENVOYÉ');
-  const before = mails.length;
-  try { assert.equal((await admin({ action: 'testNotify' })).status, 200); await settle(); }
-  finally { globalThis.fetch = realFetch; secretValues = Object.assign({}, agentSecrets); }
-  assert.equal(conversationCalls.length, 1); assert.equal(agentCalls.length, 1);
-  assert.match(agentCalls[0].url, /\/api\/agents\/agent-1\/conversations\/conv-main\/messages$/);
-  assert.equal(mails.length, before); assert.equal(tables.Notification.at(-1).channel, 'agent');
-});
-await check('agent: out of credits (Base44 answers 400), the backup e-mail takes over, once', async () => {
-  agentCalls = []; agentAnswers(400, 'workspace out of credits');
-  const before = mails.length;
-  try { await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], client }); await settle(); }
+  try { const res = await post('shop', bracelet); assert.equal(res.status, 200); await settle(); }
   finally { globalThis.fetch = realFetch; }
-  assert.equal(agentCalls.length, 1); assert.equal(mails.length, before + 1);
+  assert.equal(relayCalls.length, 1); const c = relayCalls[0];
+  assert.equal(c.token, 'code-1'); assert.match(c.body, /Bracelet/);
+  assert.equal(c.body.match(/Nouvelle commande IS-/g).length, 1, 'the first line is not doubled');
+  assert.match(c.agentNote, /répondez à ce message : OK\. Pour l’annuler : ANNULER\./); assert.doesNotMatch(c.body + c.agentNote, /\/admin\/orders/);
+  assert.equal(mails.length, before);
   const log = tables.Notification.at(-1);
-  assert.deepEqual([log.channel, log.status], ['email', 'sent']); assert.match(log.error, /agent 400/);
+  assert.deepEqual([log.channel, log.status, relayState[log.relayId]], ['agent', 'relayed', 'pending']); assert.ok(log.relayedAt);
+  assert.equal((await admin({ action: 'settings' })).body.agentReady, true);
 });
-await check('agent: busy with another message (429), the same message is tried again, and the e-mail stays quiet', async () => {
-  let calls = 0; agentCalls = [];
-  const realTimeout = globalThis.setTimeout; const waits = [];
-  globalThis.setTimeout = (fn, ms, ...rest) => { waits.push(ms); return realTimeout(fn, 0, ...rest); };
-  globalThis.fetch = async (url, init) => {
-    if (!String(url).startsWith('https://app.base44.com/api/agents/')) return realFetch(url, init);
-    agentCalls.push({ url: String(url), body: JSON.parse(init.body) });
-    return ++calls < 3 ? new Response(JSON.stringify({ detail: 'busy' }), { status: 429 }) : new Response(JSON.stringify({ id: 'm2', role: 'assistant', content: 'ENVOYÉ' }), { status: 200 });
-  };
-  const before = mails.length;
-  try { await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], client }); await settle(); }
-  finally { globalThis.fetch = realFetch; globalThis.setTimeout = realTimeout; }
-  assert.equal(agentCalls.length, 3); assert.deepEqual(waits.filter(ms => ms >= 10000), [10000, 20000]);
-  assert.equal(mails.length, before);
-  assert.deepEqual([tables.Notification.at(-1).channel, tables.Notification.at(-1).status], ['agent', 'sent']);
-  assert.equal(agentCalls[0].body.content.match(/Nouvelle commande IS-/g).length, 1, 'the first line is not doubled');
+await check('agent: the admin\'s list asks the relay what went out and marks it sent, without e-mailing the rest', async () => {
+  relayOn();
+  try {
+    const first = tables.Notification.at(-1); relayState[first.relayId] = 'sent';
+    assert.equal((await admin({ action: 'testNotify' })).status, 200); await settle();
+    waitingId = tables.Notification.at(-1).id;
+    const before = mails.length;
+    const r = await admin({ action: 'notifications' });
+    assert.equal(r.status, 200); assert.equal(mails.length, before);
+    assert.deepEqual([tables.Notification.find(x => x.id === first.id).status, tables.Notification.find(x => x.id === first.id).channel], ['sent', 'agent']);
+    assert.equal(tables.Notification.find(x => x.id === waitingId).status, 'relayed');
+    assert.equal(r.body.notifications.find(x => x.id === first.id).status, 'sent');
+  } finally { globalThis.fetch = realFetch; }
 });
-await check('agent: still busy after three pauses, the backup e-mail takes over', async () => {
-  agentCalls = []; agentAnswers(429, 'busy');
-  const realTimeout = globalThis.setTimeout;
-  globalThis.setTimeout = (fn, ms, ...rest) => realTimeout(fn, 0, ...rest);
-  const before = mails.length;
-  try { await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], client }); await settle(); }
-  finally { globalThis.fetch = realFetch; globalThis.setTimeout = realTimeout; }
-  assert.equal(agentCalls.length, 4); assert.equal(mails.length, before + 1); assert.match(tables.Notification.at(-1).error, /agent 429/);
+await check('watchdog: no word from the agent after 10 minutes (out of credits): the backup e-mail takes over, once; a fresh one waits', async () => {
+  relayOn();
+  try {
+    await entity('Notification').update(waitingId, { relayedAt: minutesAgo(15) });
+    const fresh = await entity('Notification').create({ kind: 'test', subject: 'Frais', body: 'Test', status: 'relayed', channel: 'agent', relayId: 'relais-frais', relayedAt: minutesAgo(1), createdAt: minutesAgo(1), tries: 1 });
+    relayState['relais-frais'] = 'pending';
+    const before = mails.length;
+    const r = await watchdog();
+    assert.equal(r.ok, true); assert.equal(mails.length, before + 1);
+    const late = tables.Notification.find(x => x.id === waitingId);
+    assert.deepEqual([late.status, late.channel], ['sent', 'email']); assert.match(late.error, /pas envoyé sur WhatsApp \(pending après 15 min\)/);
+    assert.match(mails.at(-1).subject, /Message de test/);
+    assert.equal(tables.Notification.find(x => x.id === fresh.id).status, 'relayed');
+    await watchdog();
+    assert.equal(mails.length, before + 1, 'never twice');
+    tables.Notification.splice(tables.Notification.findIndex(x => x.id === fresh.id), 1);
+  } finally { globalThis.fetch = realFetch; }
 });
-await check('agent: « je ne peux pas envoyer » is not a confirmation', async () => {
-  agentAnswers(200, 'Je ne peux pas envoyer ce message : WhatsApp n’est pas relié.');
+await check('watchdog: the relay can\'t be asked: a message waits up to an hour, then goes to the e-mail', async () => {
+  relayOn({ send: 'ok', status: 500 });
+  try {
+    const recent = await entity('Notification').create({ kind: 'test', subject: 'Récent', body: 'Test', status: 'relayed', channel: 'agent', relayId: 'relais-x1', relayedAt: minutesAgo(20), createdAt: minutesAgo(20), tries: 1 });
+    const old = await entity('Notification').create({ kind: 'test', subject: 'Ancien', body: 'Test', status: 'relayed', channel: 'agent', relayId: 'relais-x2', relayedAt: minutesAgo(70), createdAt: minutesAgo(70), tries: 1 });
+    const before = mails.length;
+    await watchdog();
+    assert.equal(mails.length, before + 1); assert.equal(mails.at(-1).subject, 'Ancien');
+    assert.equal(tables.Notification.find(x => x.id === recent.id).status, 'relayed');
+    assert.match(tables.Notification.find(x => x.id === old.id).error, /relais injoignable depuis 70 min : relais 500/);
+    tables.Notification.splice(tables.Notification.findIndex(x => x.id === recent.id), 1);
+  } finally { globalThis.fetch = realFetch; }
+});
+await check('agent: the relay refuses the message (wrong code): the backup e-mail takes over at once', async () => {
+  secretValues = Object.assign({}, relaySecrets, { RELAIS_TOKEN: 'wrong' }); relayOn();
   const before = mails.length;
-  try { await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], client }); await settle(); }
+  try { await post('shop', bracelet); await settle(); }
+  finally { globalThis.fetch = realFetch; secretValues = Object.assign({}, relaySecrets); }
+  assert.equal(mails.length, before + 1);
+  const log = tables.Notification.at(-1);
+  assert.deepEqual([log.channel, log.status], ['email', 'sent']); assert.match(log.error, /relais 401 : forbidden/);
+});
+await check('agent: the relay doesn\'t answer: the backup e-mail takes over at once', async () => {
+  relayOn({ send: 'down', status: 'ok' });
+  const before = mails.length;
+  try { await post('shop', bracelet); await settle(); }
   finally { globalThis.fetch = realFetch; }
-  assert.equal(mails.length, before + 1); assert.equal(tables.Notification.at(-1).channel, 'email');
+  assert.equal(mails.length, before + 1); assert.match(tables.Notification.at(-1).error, /ECONNREFUSED/);
 });
-await check('agent: a reply that does not confirm the sending counts as a failure', async () => {
-  agentAnswers(200, 'ÉCHEC : WhatsApp n’est pas connecté');
-  const before = mails.length;
-  try { await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], client }); await settle(); }
-  finally { globalThis.fetch = realFetch; }
-  assert.equal(mails.length, before + 1); assert.match(tables.Notification.at(-1).error, /pas confirmé/);
+await check('watchdog: a message cut short after the relay had it goes to the e-mail, never twice to WhatsApp', async () => {
+  relayOn(); relayCalls = [];
+  try {
+    const cut = await entity('Notification').create({ kind: 'test', subject: 'Coupé', body: 'Test', status: 'sending', channel: 'agent', relayId: 'relais-cut', createdAt: minutesAgo(20), tries: 1 });
+    const before = mails.length;
+    await watchdog();
+    assert.equal(relayCalls.filter(c => !c.action).length, 0, 'not sent to the relay again');
+    assert.equal(mails.length, before + 1); assert.equal(tables.Notification.find(x => x.id === cut.id).channel, 'email');
+  } finally { globalThis.fetch = realFetch; }
 });
 await check('agent: switched off in the settings, messages go to the backup e-mail', async () => {
-  agentCalls = []; agentAnswers(200, 'ENVOYÉ');
+  relayOn(); relayCalls = [];
   try {
     assert.equal((await admin({ action: 'saveSettings', notifyAgent: false })).status, 200);
     await admin({ action: 'testNotify' });
-    assert.equal(agentCalls.length, 0); assert.equal(tables.Notification.at(-1).channel, 'email');
+    assert.equal(relayCalls.length, 0); assert.equal(tables.Notification.at(-1).channel, 'email');
     await admin({ action: 'saveSettings', notifyAgent: true });
   } finally { globalThis.fetch = realFetch; secretValues = {}; }
+  assert.equal(tables.Notification.filter(x => x.status === 'relayed').length, 0, 'nothing left waiting for the next checks');
 });
 await check('watchdog: a message cut short is sent again later; a fresh one is left alone', async () => {
   const stale = await entity('Notification').create({ kind: 'order', refId: 'x', subject: 'Nouvelle commande IS-TEST', body: 'Test', status: 'sending', createdAt: Date.now() - 20 * 60000, tries: 1 });
   const fresh = await entity('Notification').create({ kind: 'order', refId: 'y', subject: 'Nouvelle commande IS-NEW', body: 'Test', status: 'sending', createdAt: Date.now(), tries: 1 });
   const before = mails.length;
-  const r = await (await handlers.notifyWatchdog(new Request(site + '/functions/notifyWatchdog', { method: 'POST' }))).json();
+  const r = await watchdog();
   assert.equal(r.retried, 1); assert.equal(mails.length, before + 1);
   assert.equal(tables.Notification.find(x => x.id === stale.id).status, 'sent');
   assert.equal(tables.Notification.find(x => x.id === fresh.id).status, 'sending');

@@ -18,7 +18,9 @@ const port = Number(process.argv[process.argv.indexOf('--port') + 1]) || 4180;
 const ADMIN_TOKEN = 'preview-admin', ADMIN = { role: 'admin', full_name: 'Rayda (aperçu)', email: 'rayda@preview.test' };
 
 /* ---------------------------------------------------------------- the stand-in for Base44 */
-const tables = {}; let n = 0; const mails = []; const secretValues = {};
+const tables = {}; let n = 0; const mails = [];
+// Secrets for a preview, as JSON (PREVIEW_SECRETS='{"RELAIS_URL":"…","RELAIS_TOKEN":"…"}'), to try the agent's relay.
+const secretValues = JSON.parse(process.env.PREVIEW_SECRETS || '{}');
 const copy = v => (v == null ? v : JSON.parse(JSON.stringify(v)));
 const matches = (row, cond) => Object.entries(cond || {}).every(([k, v]) => row[k] === v);
 const entity = name => {

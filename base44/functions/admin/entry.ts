@@ -841,39 +841,51 @@ return { konnect, demoPayment, webhookRef };
 
 __mods["base44/server/notify.js"] = (() => {
 // Telling Rayda: a new order, a booked session, the weekly question about her hours.
-// First through her agent, which writes to her on WhatsApp. The backup e-mail (ShopSettings.backupEmail) gets the
-// message only when the agent can't take it: not set up yet, switched off, out of credits, an error, or no
-// confirmation that it went out. Never both.
-// Every message is logged in Notification, so the admin shows what went where. A message whose sending was cut
-// short (the function stopped half-way) is picked up again by the watchdog.
+// First through her agent: the site hands each message to the agent's relay (a function in the agent's own space),
+// and a workflow there writes it to her on WhatsApp, then marks it sent. The backup e-mail (ShopSettings.backupEmail)
+// gets the message only when the agent can't take it: not set up yet, switched off, the relay refusing it, or no word
+// from the agent that it went out on WhatsApp (out of credits, for one). Never both.
+// Every message is logged in Notification, so the admin shows what went where. The watchdog asks the relay which
+// messages went out, and picks up a message whose sending was cut short (the function stopped half-way).
 //
 // The channels come from the function's glue (base44/functions-src/_adapter.js):
-//   agent: { send(text) } → { ok, error? }   (absent until its keys are saved as secrets)
-//   email: { send(to, subject, body) } → { ok, error? }
+//   relay: { send(text, note) → { ok, id?, error? }, status(ids) → { ok, status?: { [id]: 'sent' | 'pending' | 'unknown' }, error? } }
+//          (absent until its address and code are saved as secrets)
+//   email: { send(to, subject, body) → { ok, error? } }
 
-const STALE_MS = 10 * 60000;
+const STALE_MS = 10 * 60000;        // a message still "sending" after this was cut short
+const CONFIRM_MS = 10 * 60000;      // the agent sends within a minute or two: no word after this, the e-mail takes over
+const UNREACHABLE_MS = 60 * 60000;  // the relay can't even be asked: wait this long before the e-mail takes over
 const MAX_TRIES = 3;
 
 async function attempt(fn) {
   try { const r = await fn(); return r && typeof r === 'object' ? r : { ok: !!r }; }
   catch (error) { return { ok: false, error: String(error?.message || error).slice(0, 300) }; }
 }
+const settingsOf = async db => (await db.list('ShopSettings'))[0] || {};
 
-async function deliver(db, channels, log, nowMs) {
-  const settings = (await db.list('ShopSettings'))[0] || {};
-  let agentError = !channels.agent ? 'agent pas encore branché' : settings.notifyAgent === false ? 'agent désactivé' : '';
-  if (!agentError) {
-    await db.update('Notification', log.id, { agentTriedAt: nowMs });
-    const r = await attempt(() => channels.agent.send(agentText(log) + (log.agentNote ? '\n\n' + log.agentNote : '')));
-    if (r.ok) return db.update('Notification', log.id, { status: 'sent', channel: 'agent', sentAt: nowMs, error: '' });
-    agentError = r.error || 'erreur de l’agent';
-  }
+// The backup e-mail, once the agent couldn't take the message.
+async function byEmail(db, channels, log, settings, agentError, nowMs) {
   const to = String(settings.backupEmail || '').trim();
   if (!to) return db.update('Notification', log.id, { status: 'failed', channel: 'none', error: agentError + ' · aucun e-mail de secours' });
   const r = await attempt(() => channels.email.send(to, log.subject, log.body + (log.emailNote ? '\n\n' + log.emailNote : '')));
   return db.update('Notification', log.id, r.ok
     ? { status: 'sent', channel: 'email', sentAt: nowMs, error: agentError }
     : { status: 'failed', channel: 'email', error: agentError + ' · e-mail : ' + (r.error || 'erreur') });
+}
+
+// The relay takes the message (it answers with its own id) → « relayed »: the agent has it and writes to her; the
+// watchdog later asks whether it went out. The relay refuses it or doesn't answer → the backup e-mail, at once.
+async function deliver(db, channels, log, nowMs) {
+  const settings = await settingsOf(db);
+  let agentError = !channels.relay ? 'agent pas encore branché' : settings.notifyAgent === false ? 'agent désactivé' : '';
+  if (!agentError) {
+    await db.update('Notification', log.id, { agentTriedAt: nowMs });
+    const r = await attempt(() => channels.relay.send(agentText(log), log.agentNote || ''));
+    if (r.ok && r.id) return db.update('Notification', log.id, { status: 'relayed', channel: 'agent', relayId: String(r.id), relayedAt: nowMs, error: '' });
+    agentError = r.error || 'le relais de l’agent n’a pas pris le message';
+  }
+  return byEmail(db, channels, log, settings, agentError, nowMs);
 }
 
 // Sends one message (agent first, the backup e-mail only if the agent fails) and returns its log. A note can follow
@@ -888,8 +900,37 @@ async function notify(db, channels, { kind, refId, subject, body, agentNote, ema
   return deliver(db, channels, log, nowMs);
 }
 
+// Asks the relay which of the messages handed to the agent went out on WhatsApp; those are marked sent. With
+// `fallback` (the watchdog), a message with no word after CONFIRM_MS (UNREACHABLE_MS when the relay can't be asked)
+// goes to the backup e-mail instead, once. The admin asks without it, only to show what went out.
+async function confirmRelayed(db, channels, nowMs, { fallback = false } = {}) {
+  const waiting = await db.list('Notification', { status: 'relayed' });
+  if (!waiting.length) return [];
+  const asked = channels.relay
+    ? await attempt(() => channels.relay.status(waiting.map(n => n.relayId).filter(Boolean)))
+    : { ok: false, error: 'agent pas encore branché' };
+  if (asked.ok && (!asked.status || typeof asked.status !== 'object')) Object.assign(asked, { ok: false, error: 'réponse du relais illisible' });
+  const done = [];
+  for (const log of waiting) {
+    const state = asked.ok ? asked.status[log.relayId] : null;
+    if (state === 'sent') { done.push(await db.update('Notification', log.id, { status: 'sent', sentAt: log.relayedAt || nowMs, error: '' })); continue; }
+    if (!fallback) continue;
+    const ageMs = nowMs - (log.relayedAt || log.createdAt || 0), minutes = Math.round(ageMs / 60000);
+    if (ageMs < (asked.ok ? CONFIRM_MS : UNREACHABLE_MS)) continue;
+    // Claimed first, so two watchdog runs never e-mail the same message twice.
+    const claimed = await db.updateWhere('Notification', { id: log.id, status: 'relayed' }, { status: 'sending' });
+    if (!claimed) continue;
+    const why = asked.ok
+      ? 'l’agent ne l’a pas envoyé sur WhatsApp (' + (state || 'inconnu') + ' après ' + minutes + ' min)'
+      : 'relais injoignable depuis ' + minutes + ' min : ' + (asked.error || 'erreur');
+    done.push(await byEmail(db, channels, log, await settingsOf(db), why, nowMs));
+  }
+  return done;
+}
+
 // Run every few minutes by a scheduled workflow: a message still "sending" after 10 minutes was cut short, so it is
-// sent again, through the agent first, as always. After three tries it is left for the admin to see.
+// sent again, through the agent first, as always; one the agent already had goes to the e-mail, so it never reaches
+// her WhatsApp twice. After three tries it is left for the admin to see.
 async function retryStale(db, channels, nowMs) {
   const stale = (await db.list('Notification', { status: 'sending' }))
     .filter(n => nowMs - (n.createdAt || 0) > STALE_MS);
@@ -898,45 +939,22 @@ async function retryStale(db, channels, nowMs) {
     if ((log.tries || 1) >= MAX_TRIES) { done.push(await db.update('Notification', log.id, { status: 'failed', error: (log.error ? log.error + ' · ' : '') + 'abandonné après 3 essais' })); continue; }
     const claimed = await db.updateWhere('Notification', { id: log.id, status: 'sending', tries: log.tries || 1 }, { tries: (log.tries || 1) + 1 });
     if (!claimed) continue; // another run took it
-    done.push(await deliver(db, channels, Object.assign({}, log, { tries: (log.tries || 1) + 1 }), nowMs));
+    const again = Object.assign({}, log, { tries: (log.tries || 1) + 1 });
+    done.push(await (log.relayId
+      ? byEmail(db, channels, again, await settingsOf(db), 'coupé pendant le passage à l’e-mail de secours', nowMs)
+      : deliver(db, channels, again, nowMs)));
   }
   return done;
 }
 
 // The text Rayda reads on WhatsApp: the subject, then the body, without saying the first line twice (an order's
-// body already starts with « Nouvelle commande IS-… »).
+// body already starts with « Nouvelle commande IS-… »). The relay adds the note under it.
 function agentText(log) {
   const subject = String(log.subject || '').trim(), body = String(log.body || '').trim();
   return !subject || body.startsWith(subject) ? body : subject + '\n\n' + body;
 }
 
-// What the agent is asked to do with a message: pass it on to Rayda on WhatsApp, word for word, then confirm.
-// Its answer must say ENVOYÉ, or the message counts as not delivered and goes to the backup e-mail.
-function agentRequest(text) {
-  return [
-    'Envoie le message ci-dessous à Rayda sur WhatsApp (la discussion WhatsApp reliée à toi), mot pour mot, sans rien ajouter ni enlever.',
-    'Quand il est parti, réponds seulement : ENVOYÉ. Si tu ne peux pas l’envoyer, réponds : ÉCHEC, puis la raison.',
-    '',
-    '-----',
-    text
-  ].join('\n');
-}
-
-// « ENVOYÉ » as a word of its own (not « envoyer »), with no « ÉCHEC » and no « pas envoyé » / « non envoyé ».
-function agentDelivered(reply) {
-  const s = String(reply || '').normalize('NFC');
-  if (/[ÉE]CHEC/i.test(s)) return false;
-  if (/\b(pas|non|jamais|impossible|aucun|rien)\b[^.!?\n]{0,40}envoy/i.test(s)) return false;
-  return /(^|[^\p{L}])ENVOY[ÉE](?!\p{L})/iu.test(s);
-}
-
-// Base44 answers 429 when the agent is already taking another message (or after 20 messages in a minute): nothing
-// ran, so the same message is tried again after these pauses before the backup e-mail takes over. Other errors
-// go straight to the e-mail: after a 5xx or a timeout the agent may have sent it already, and trying again would
-// risk a second WhatsApp message.
-const AGENT_BUSY_WAITS_MS = [10000, 20000, 40000];
-
-return { notify, retryStale, agentText, agentRequest, agentDelivered, AGENT_BUSY_WAITS_MS };
+return { notify, confirmRelayed, retryStale, agentText };
 })();
 
 __mods["base44/server/admin.js"] = (() => {
@@ -1048,7 +1066,10 @@ async function handle(db, input, nowMs, deps = {}) {
       const saved = await saveOne(db, 'ShopSettings', data);
       return { ok: true, settings: { deliveryFee: saved.deliveryFee ?? 7, backupEmail: saved.backupEmail || '', notifyAgent: saved.notifyAgent !== false } };
     }
-    case 'notifications': return { ok: true, notifications: (await db.list('Notification')).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 100) };
+    case 'notifications': {
+      if (deps.confirmRelayed) { try { await deps.confirmRelayed(); } catch { /* the list still shows */ } }
+      return { ok: true, notifications: (await db.list('Notification')).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 100) };
+    }
     case 'testNotify': {
       if (!deps.notify) return fail('unavailable');
       const log = await deps.notify({ kind: 'test', refId: 'test', subject: 'Message de test — Issolatej', body: 'Ceci est un message de test envoyé depuis l’espace admin. Si vous le lisez, les notifications fonctionnent.' });
@@ -1492,52 +1513,40 @@ async function later(promise) {
 }
 
 // How messages reach Rayda (base44/server/notify.js decides which, and logs each one):
-// - the agent: her Superagent, through Base44's API, which passes the message on to her on WhatsApp and confirms.
-//   It is on once two secrets exist: SUPERAGENT_ID and BASE44_API_TOKEN (a personal access token with full access,
-//   made in the agent's Agent Settings › Developer). The messages go into the token owner's main conversation with
-//   the agent, which Base44 creates on the first call; SUPERAGENT_CONVERSATION_ID can name another one.
-//   Out of credits, Base44 answers 400 and the backup e-mail takes over.
+// - the agent: her Superagent's relay, a function in the agent's own space. It takes { token, body, agentNote } and
+//   answers { ok: true, id }; a workflow there writes the text and the note to her on WhatsApp, then marks it sent.
+//   { token, action: 'status', ids } answers { ok: true, status: { [id]: 'sent' | 'pending' | 'unknown' } }.
+//   It is on once two secrets exist: RELAIS_URL (the relay's address) and RELAIS_TOKEN (the code the site and the
+//   agent share). (The agent can't start a WhatsApp message from a chat, only from a workflow: hence the relay.)
 // - the backup e-mail: Base44's own e-mail, to ShopSettings.backupEmail, only when the agent fails.
-function agentChannel() {
-  const agentId = secrets.get('SUPERAGENT_ID'), token = secrets.get('BASE44_API_TOKEN');
-  if (!agentId || !token) return null;
-  const base = 'https://app.base44.com/api/agents/' + encodeURIComponent(agentId) + '/conversations';
-  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
-  let conversationId = secrets.get('SUPERAGENT_CONVERSATION_ID') || '';
-  // The main conversation: the same one on every call (Base44 returns it again rather than making a new one).
-  async function conversation() {
-    if (conversationId) return conversationId;
-    const res = await fetch(base, { method: 'POST', headers, body: JSON.stringify({ metadata: { source: 'issolatej' } }), signal: AbortSignal.timeout(30000) });
+function relayChannel() {
+  const url = secrets.get('RELAIS_URL'), token = secrets.get('RELAIS_TOKEN');
+  if (!url || !token) return null;
+  async function call(payload) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ token }, payload)),
+      signal: AbortSignal.timeout(30000)
+    });
     const r = await res.json().catch(() => ({}));
-    if (!res.ok || !r.id) throw new Error('agent ' + res.status + ' (conversation)' + (r.detail ? ' : ' + String(typeof r.detail === 'string' ? r.detail : JSON.stringify(r.detail)).slice(0, 120) : ''));
-    return (conversationId = r.id);
+    const why = 'relais ' + res.status + (r?.error ? ' : ' + String(typeof r.error === 'string' ? r.error : JSON.stringify(r.error)).slice(0, 120) : '');
+    return { ok: res.ok && r?.ok === true, r, why };
   }
-  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   return {
-    async send(text) {
-      const url = base + '/' + encodeURIComponent(await conversation()) + '/messages';
-      for (let busy = 0; ; busy++) {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ content: notify.agentRequest(text) }),
-          signal: AbortSignal.timeout(240000)
-        });
-        const reply = await res.json().catch(() => ({}));
-        // Busy with another message, or 20 in a minute: nothing ran, so wait and try again.
-        if (res.status === 429 && busy < notify.AGENT_BUSY_WAITS_MS.length) { await pause(notify.AGENT_BUSY_WAITS_MS[busy]); continue; }
-        if (!res.ok) {
-          const why = reply?.detail || reply?.error?.message || reply?.error || reply?.message;
-          return { ok: false, error: 'agent ' + res.status + (why ? ' : ' + (typeof why === 'string' ? why : JSON.stringify(why)).slice(0, 160) : '') };
-        }
-        return notify.agentDelivered(reply.content) ? { ok: true } : { ok: false, error: 'l’agent n’a pas confirmé l’envoi : ' + String(reply.content || '').slice(0, 160) };
-      }
+    async send(text, note) {
+      const { ok, r, why } = await call({ body: text, agentNote: note || '' });
+      return ok && r.id ? { ok: true, id: String(r.id) } : { ok: false, error: why };
+    },
+    async status(ids) {
+      const { ok, r, why } = await call({ action: 'status', ids });
+      return ok ? { ok: true, status: r.status } : { ok: false, error: why };
     }
   };
 }
 function channels(base44) {
   return {
-    agent: agentChannel(),
+    relay: relayChannel(),
     email: { async send(to, subject, body) { await base44.asServiceRole.integrations.Core.SendEmail({ to, subject, body }); return { ok: true }; } }
   };
 }
@@ -1587,8 +1596,10 @@ Deno.serve(async (req) => {
   try {
     if (input.action === 'me') return json({ ok: true, user: { name: user.full_name || '', email: user.email || '' } });
     const result = await admin.handle(db, input, Date.now(), {
-      agentReady: !!agentChannel(),
+      agentReady: !!relayChannel(),
       notify: payload => notifyRayda(base44, db, payload),
+      // Before listing the messages: which ones the agent says went out on WhatsApp (never e-mails from here).
+      confirmRelayed: () => notify.confirmRelayed(db, channels(base44), Date.now()),
       products: shop.allProducts(CATALOG, await db.list('CustomProduct')),
       // Confirmed in the admin: her agent asks whether she has more of what runs low (after the answer).
       lowStock: low => later(notifyRayda(base44, db, Object.assign(lowStockMessage(low), NOTES.stock(siteOrigin(req)))))
