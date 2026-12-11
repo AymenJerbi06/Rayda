@@ -38,6 +38,10 @@ export const DEFAULT_COACHING = {
   minNoticeHours: 24,      // no session is booked less than a day ahead
   horizonDays: 42,         // and none more than six weeks ahead
   holdMinutes: 15,         // how long a slot is kept for someone who is paying
+  // Weekly confirmation: when on, a week (Monday to Sunday) opens for booking only once Rayda has confirmed it. The
+  // reminder asks her each Sunday; her usual hours are filled in, so confirming takes one tap or one message.
+  confirmWeeks: false,
+  confirmedWeeks: [],      // the Monday of each confirmed week, '2026-12-14'
   example: true
 };
 
@@ -56,6 +60,8 @@ export function addDays(date, days) {
   return next.getUTCFullYear() + '-' + pad(next.getUTCMonth() + 1) + '-' + pad(next.getUTCDate());
 }
 export function weekday(date) { const [y, m, d] = date.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); }
+// The Monday of a date's week: Rayda's weeks run Monday to Sunday.
+export function weekOf(date) { return addDays(date, -((weekday(date) + 6) % 7)); }
 // The real instant of a Tunis date and time, in milliseconds.
 export function instant(date, minutes) { const [y, m, d] = date.split('-').map(Number); return Date.UTC(y, m - 1, d) + (minutes - TUNIS_OFFSET_MINUTES) * MINUTE; }
 export const isoTunis = (date, minutes) => date + 'T' + fromMinutes(minutes) + ':00+01:00';
@@ -65,6 +71,7 @@ function settingsWithDefaults(settings) { return Object.assign({}, DEFAULT_COACH
 // Rayda's hours on one date, in minutes: a date she set apart wins over her usual week.
 export function rangesFor(settings, date) {
   const s = settingsWithDefaults(settings);
+  if (s.confirmWeeks && !(s.confirmedWeeks || []).includes(weekOf(date))) return [];
   const exception = (s.exceptions || []).find(item => item.date === date);
   const ranges = exception ? (exception.closed ? [] : exception.ranges || []) : (s.weekly[weekday(date)] || []);
   return ranges.map(([from, to]) => [toMinutes(from), toMinutes(to)]).filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]);

@@ -1,0 +1,236 @@
+// The Base44 backend's rules, run against an in-memory database that behaves like Base44's entities (no
+// transactions, conditional updates) and lets two requests interleave. Run: node test/backend.test.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import * as shop from '../base44/server/shop.js';
+import * as coaching from '../base44/server/coaching.js';
+import { webhookRef } from '../base44/server/payments.js';
+import { DEFAULT_COACHING, weekOf, addDays, tunisNow, instant } from '../src/coaching-core.js';
+
+const sandbox = { window: {} };
+vm.runInNewContext(readFileSync(new URL('../src/catalog.js', import.meta.url), 'utf8'), sandbox);
+const catalog = sandbox.window.STORE_CATALOG.products || sandbox.window.STORE_CATALOG;
+
+const tick = () => new Promise(resolve => setImmediate(resolve));
+function memoryDb() {
+  const tables = {}; let n = 0;
+  const table = name => (tables[name] ||= []);
+  const matches = (row, cond) => Object.entries(cond || {}).every(([k, v]) => row[k] === v);
+  const copy = value => JSON.parse(JSON.stringify(value));
+  return {
+    tables,
+    async list(name, filter) { await tick(); return copy(table(name).filter(r => matches(r, filter))); },
+    async get(name, id) { await tick(); const r = table(name).find(x => x.id === id); return r ? copy(r) : null; },
+    async create(name, data) { await tick(); const r = Object.assign(copy(data), { id: name + '-' + (++n), created_date: new Date().toISOString() }); table(name).push(r); return copy(r); },
+    async update(name, id, data) { await tick(); const r = table(name).find(x => x.id === id); Object.assign(r, copy(data)); return copy(r); },
+    async updateWhere(name, cond, data) { await tick(); const rows = table(name).filter(r => matches(r, cond)); rows.forEach(r => Object.assign(r, copy(data))); return rows.length; }
+  };
+}
+
+let pass = 0, fail = 0;
+async function check(name, fn) {
+  try { await fn(); pass++; } catch (error) { fail++; console.log('FAIL', name, '\n  ', error.message); }
+}
+const NOW = Date.UTC(2026, 11, 10, 9, 0); // Thursday 10 December 2026, 10:00 in Tunis
+const client = { name: 'Sirine B.', phone: '+216 20 123 456', phoneConfirm: '20123456', address: '12 Rue de Marseille', city: 'Tunis', postalCode: '1002' };
+const amour = { productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' };
+
+// ---------------------------------------------------------------- the shop
+await check('nothing counted yet: every piece can be ordered, and no stock moves', async () => {
+  const db = memoryDb();
+  const r = await shop.createOrder(db, catalog, { items: [amour], client }, NOW);
+  assert.ok(r.ok, JSON.stringify(r.problems));
+  assert.equal(r.order.total, 107); // 100 + 7 delivery
+  assert.equal((db.tables.StockItem || []).length, 0);
+});
+await check('the server prices from the catalog, not from the browser', async () => {
+  const db = memoryDb();
+  const r = await shop.createOrder(db, catalog, { items: [Object.assign({ price: 1 }, amour)], client }, NOW);
+  assert.equal(r.order.items[0].price, 100);
+});
+await check('a counted piece: two buyers want the last one at the same moment; one gets it', async () => {
+  const db = memoryDb();
+  await db.create('StockItem', { productId: 'bracelet-amour', stock: 1, soldOut: false });
+  const [a, b] = await Promise.all([
+    shop.createOrder(db, catalog, { items: [amour], client }, NOW),
+    shop.createOrder(db, catalog, { items: [amour], client: Object.assign({}, client, { name: 'Yosra K.' }) }, NOW)
+  ]);
+  assert.equal([a, b].filter(r => r.ok).length, 1);
+  const loser = [a, b].find(r => !r.ok);
+  assert.ok(['sold_out', 'not_enough', 'stock_changed'].includes(loser.problems[0].reason), JSON.stringify(loser.problems));
+  assert.deepEqual(db.tables.StockItem.map(s => [s.stock, s.soldOut]), [[0, true]]);
+  assert.equal(db.tables.Order.length, 1);
+});
+await check('more pieces than are left are refused, with how many are left', async () => {
+  const db = memoryDb();
+  await db.create('StockItem', { productId: 'bracelet-amour', stock: 2, soldOut: false });
+  const r = await shop.createOrder(db, catalog, { items: [Object.assign({}, amour, { quantity: 3 })], client }, NOW);
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.problems[0], { productId: 'bracelet-amour', reason: 'not_enough', left: 2 });
+});
+await check('a piece Rayda marked sold out can\'t be ordered, even without a count', async () => {
+  const db = memoryDb();
+  await db.create('StockItem', { productId: 'bracelet-amour', soldOut: true });
+  const r = await shop.createOrder(db, catalog, { items: [amour], client }, NOW);
+  assert.equal(r.problems[0].reason, 'sold_out');
+});
+await check('promo codes: a percentage, an amount, switched off, used up', async () => {
+  const db = memoryDb();
+  await db.create('PromoCode', { code: 'BIENVENUE10', type: 'percent', value: 10, limit: 50, used: 12, active: true });
+  await db.create('PromoCode', { code: 'MOINS200', type: 'amount', value: 200, limit: null, used: 0, active: true });
+  await db.create('PromoCode', { code: 'OFF', type: 'percent', value: 50, active: false });
+  await db.create('PromoCode', { code: 'FINI', type: 'amount', value: 5, limit: 3, used: 3, active: true });
+  const q1 = await shop.quote(db, catalog, { items: [amour], promoCode: 'bienvenue10' });
+  assert.equal(q1.discount.min, 10); assert.equal(q1.total.min, 97);
+  const q2 = await shop.quote(db, catalog, { items: [amour], promoCode: 'MOINS200' });
+  assert.equal(q2.discount.min, 100); assert.equal(q2.total.min, 7); // never below zero, delivery still due
+  assert.equal((await shop.quote(db, catalog, { items: [amour], promoCode: 'OFF' })).problems[0].reason, 'promo_inactive');
+  assert.equal((await shop.quote(db, catalog, { items: [amour], promoCode: 'FINI' })).problems[0].reason, 'promo_used_up');
+  assert.equal((await shop.quote(db, catalog, { items: [amour], promoCode: 'NOPE' })).problems[0].reason, 'promo_unknown');
+});
+await check('a code\'s last use, wanted by two buyers at once, goes to one', async () => {
+  const db = memoryDb();
+  await db.create('PromoCode', { code: 'DERNIER', type: 'amount', value: 10, limit: 1, used: 0, active: true });
+  const rs = await Promise.all([1, 2].map(() => shop.createOrder(db, catalog, { items: [amour], promoCode: 'DERNIER', client }, NOW)));
+  assert.equal(rs.filter(r => r.ok).length, 1);
+  assert.equal(db.tables.PromoCode[0].used, 1);
+});
+await check('a refused code gives the stock back', async () => {
+  const db = memoryDb();
+  await db.create('StockItem', { productId: 'bracelet-amour', stock: 5, soldOut: false });
+  await db.create('PromoCode', { code: 'DERNIER', type: 'amount', value: 10, limit: 1, used: 0, active: true });
+  await Promise.all([1, 2].map(() => shop.createOrder(db, catalog, { items: [amour], promoCode: 'DERNIER', client }, NOW)));
+  assert.equal(db.tables.StockItem[0].stock, 4); // one order went through, the other's piece came back
+});
+await check('delivery: 7 TND for a printed book, nothing for a PDF; a PDF needs an e-mail', async () => {
+  const db = memoryDb();
+  const book = { productId: 'livre-tajalliyati-2027', quantity: 1, format: 'Livre imprimé' };
+  assert.equal((await shop.quote(db, catalog, { items: [book] })).delivery, 7);
+  const pdf = Object.assign({}, book, { format: 'PDF' });
+  const q = await shop.quote(db, catalog, { items: [pdf] });
+  assert.equal(q.delivery, 0); assert.equal(q.total.unknown, true); // PDF price still to confirm
+  const r = await shop.createOrder(db, catalog, { items: [pdf], client: { name: 'A', phone: '20123456' } }, NOW);
+  assert.ok(r.problems.some(p => p.reason === 'email'));
+});
+await check('a BaZi piece needs the birth date; the phone must match twice', async () => {
+  const db = memoryDb();
+  const bazi = { productId: 'bracelet-bazi', quantity: 1 };
+  const r1 = await shop.createOrder(db, catalog, { items: [bazi], client }, NOW);
+  assert.ok(r1.problems.some(p => p.reason === 'birth_date'));
+  const r2 = await shop.createOrder(db, catalog, { items: [amour], client: Object.assign({}, client, { phoneConfirm: '20000000' }) }, NOW);
+  assert.ok(r2.problems.some(p => p.reason === 'phone_mismatch'));
+  const r3 = await shop.createOrder(db, catalog, { items: [bazi], client: Object.assign({}, client, { birthDate: '1990-04-12' }) }, NOW);
+  assert.ok(r3.ok); assert.equal(r3.order.priceToConfirm, true); assert.equal(r3.order.total, 147); assert.equal(r3.order.totalMax, 187);
+});
+await check('cancelling gives counted pieces back; un-cancelling takes them, or refuses', async () => {
+  const db = memoryDb();
+  await db.create('StockItem', { productId: 'bracelet-amour', stock: 1, soldOut: false });
+  const r = await shop.createOrder(db, catalog, { items: [amour], client }, NOW);
+  assert.equal(db.tables.StockItem[0].stock, 0);
+  assert.ok((await shop.setOrderStatus(db, r.order.id, 'Annulée')).ok);
+  assert.deepEqual([db.tables.StockItem[0].stock, db.tables.StockItem[0].soldOut], [1, false]);
+  await shop.createOrder(db, catalog, { items: [amour], client }, NOW); // someone else takes it meanwhile
+  const back = await shop.setOrderStatus(db, r.order.id, 'Confirmée');
+  assert.equal(back.ok, false); assert.equal(back.reason, 'not_enough');
+  assert.equal((await shop.setOrderStatus(db, r.order.id, 'Expédiée')).reason, 'status');
+});
+await check('the message for Rayda: the order, the total, how it is paid, and not the goals', async () => {
+  const db = memoryDb();
+  const r = await shop.createOrder(db, catalog, { items: [{ productId: 'portefeuille-hafidha', quantity: 1 }], client: Object.assign({}, client, { birthDate: '1990-04-12', goals: 'secret' }) }, NOW);
+  const text = shop.orderMessage(r.order);
+  assert.match(text, /Nouvelle commande IS-261210-/);
+  assert.match(text, /Portefeuille Hafidha El Mel × 1 : 120 TND/);
+  assert.match(text, /Total : 127 TND/);
+  assert.match(text, /Paiement à la livraison/);
+  assert.match(text, /Sirine B\. · \+216 20 123 456 · Tunis/);
+  assert.ok(!text.includes('secret'));
+});
+
+// ---------------------------------------------------------------- coaching
+const settings = Object.assign({}, DEFAULT_COACHING, { sessions: [{ minutes: 30, price: 50, enabled: true }, { minutes: 60, price: 90, enabled: true }], example: false });
+const monday = '2026-12-14'; // a Monday, inside the horizon
+const req = (start, name = 'Client') => ({ minutes: 60, date: monday, start, client: { name, phone: '20123456', email: 'a@b.tn' }, lang: 'fr' });
+let ids = 0; const newId = () => 'hold-' + (++ids);
+async function agenda(extra = {}) { const db = memoryDb(); await db.create('CoachingSettings', Object.assign({}, settings, extra)); return db; }
+const slot = (r, start) => r.slots.find(s => s.start === start);
+
+await check('her hours show as free slots; a held or paid one is taken for everyone', async () => {
+  const db = await agenda();
+  assert.equal(slot(await coaching.availability(db, { minutes: 60, date: monday }, NOW), '10:00').status, 'free');
+  const h = await coaching.hold(db, req('10:00'), NOW, newId);
+  assert.ok(h.ok);
+  assert.equal(slot(await coaching.availability(db, { minutes: 60, date: monday }, NOW), '10:00').status, 'taken');
+  assert.equal(slot(await coaching.availability(db, { minutes: 60, date: monday }, NOW), '10:30').status, 'taken'); // overlaps
+  assert.equal(slot(await coaching.availability(db, { minutes: 60, date: monday }, NOW), '11:00').status, 'free');
+});
+await check('two people press « Payer et réserver » on the same slot at once: one keeps it', async () => {
+  const db = await agenda();
+  const [a, b] = await Promise.all([coaching.hold(db, req('15:00', 'A'), NOW, newId), coaching.hold(db, req('15:00', 'B'), NOW, newId)]);
+  assert.equal([a, b].filter(r => r.ok).length, 1);
+  assert.equal([a, b].find(r => !r.ok).reason, 'taken');
+  const live = db.tables.CoachingBooking.filter(x => x.status === 'pending');
+  assert.equal(live.length, 1);
+});
+await check('overlapping slots pressed at once (15:00 and 15:30): one keeps its time', async () => {
+  const db = await agenda();
+  const rs = await Promise.all([coaching.hold(db, req('15:00'), NOW, newId), coaching.hold(db, req('15:30'), NOW, newId)]);
+  assert.equal(rs.filter(r => r.ok).length, 1);
+});
+await check('an unpaid hold lapses after 15 minutes; a payment then still books it if the slot is free', async () => {
+  const db = await agenda();
+  const h = await coaching.hold(db, req('11:00'), NOW, newId);
+  const later = NOW + 16 * 60000;
+  assert.equal(slot(await coaching.availability(db, { minutes: 60, date: monday }, later), '11:00').status, 'free');
+  const c = await coaching.confirm(db, h.booking.id, { provider: 'konnect', ref: 'p1', amount: 90 }, later);
+  assert.ok(c.ok);
+  assert.equal((await coaching.confirm(db, h.booking.id, { provider: 'konnect', ref: 'p1', amount: 90 }, later)).newlyConfirmed, undefined); // twice: nothing new
+});
+await check('a late payment for a slot someone else took is flagged for a refund', async () => {
+  const db = await agenda();
+  const first = await coaching.hold(db, req('16:00', 'A'), NOW, newId);
+  const later = NOW + 16 * 60000;
+  const second = await coaching.hold(db, req('16:00', 'B'), later, newId);
+  assert.ok(second.ok);
+  await coaching.confirm(db, second.booking.id, { ref: 'p2' }, later);
+  const late = await coaching.confirm(db, first.booking.id, { ref: 'p1' }, later + 60000);
+  assert.equal(late.reason, 'conflict');
+  assert.equal(db.tables.CoachingBooking.find(x => x.id === first.booking.id).status, 'conflict');
+});
+await check('a client can drop only a hold; Rayda can cancel a paid session and its slot comes back', async () => {
+  const db = await agenda();
+  const h = await coaching.hold(db, req('17:00'), NOW, newId);
+  await coaching.confirm(db, h.booking.id, { ref: 'p3' }, NOW);
+  assert.equal((await coaching.cancel(db, h.booking.id, 'client', NOW)).reason, 'not_allowed');
+  assert.ok((await coaching.cancel(db, h.booking.id, 'rayda', NOW)).ok);
+  assert.equal(slot(await coaching.availability(db, { minutes: 60, date: monday }, NOW), '17:00').status, 'free');
+});
+await check('the confirmation page learns the state and time, never the client', async () => {
+  const db = await agenda();
+  const h = await coaching.hold(db, req('10:00'), NOW, newId);
+  const s = await coaching.status(db, h.booking.id, NOW);
+  assert.equal(s.state, 'pending'); assert.equal(s.start, '10:00'); assert.equal(s.client, undefined);
+});
+await check('weekly confirmation: a week opens only once Rayda confirms it; a day she changes wins', async () => {
+  const db = await agenda({ confirmWeeks: true, confirmedWeeks: [] });
+  assert.equal((await coaching.availability(db, { minutes: 60, date: monday }, NOW)).slots.length, 0);
+  await coaching.confirmWeek(db, { week: '2026-12-16', days: [{ date: '2026-12-15', closed: true }, { date: '2026-12-16', ranges: [['14:00', '16:00']] }] });
+  const s = db.tables.CoachingSettings[0];
+  assert.deepEqual(s.confirmedWeeks, ['2026-12-14']);
+  assert.ok((await coaching.availability(db, { minutes: 60, date: monday }, NOW)).slots.length > 0);
+  assert.equal((await coaching.availability(db, { minutes: 60, date: '2026-12-15' }, NOW)).slots.length, 0);
+  assert.deepEqual((await coaching.availability(db, { minutes: 60, date: '2026-12-16' }, NOW)).slots.map(x => x.start), ['14:00', '14:30', '15:00']);
+  assert.equal((await coaching.availability(db, { minutes: 60, date: '2026-12-21' }, NOW)).slots.length, 0); // next week not confirmed
+});
+await check('the weekly question lists next week with her usual hours', async () => {
+  const lines = coaching.weekSummary(settings, weekOf('2026-12-20'));
+  assert.equal(lines.length, 7);
+  assert.equal(lines[0], 'lundi 14/12 : 10:00–12:30, 15:00–18:00');
+  assert.equal(lines[6], 'dimanche 20/12 : fermé');
+});
+await check('the payment reference is read from the webhook address', async () => {
+  assert.equal(webhookRef('https://x.base44.app/functions/konnectWebhook?payment_ref=abc'), 'abc');
+});
+
+console.log(`backend checks: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

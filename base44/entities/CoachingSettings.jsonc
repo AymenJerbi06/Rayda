@@ -148,6 +148,24 @@
     "example": {
       "type": "boolean",
       "default": true
+    },
+    "confirmWeeks": {
+      "type": "boolean",
+      "default": false,
+      "description": "When on, a week opens for booking only once Rayda confirms it"
+    },
+    "confirmedWeeks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "date"
+      },
+      "description": "The Monday of each confirmed week"
+    },
+    "reminderSentFor": {
+      "type": "string",
+      "format": "date",
+      "description": "The week the last Sunday reminder asked about"
     }
   },
   "rls": {

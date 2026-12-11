@@ -91,3 +91,57 @@ data and the functions. The pages then call `https://<app>/functions/<name>`.
   - « paiement à la livraison » or « payé en ligne »
   - the client's name, phone and city
 - The wallet's goals stay out of WhatsApp: only the admin shows them, as the checkout promises.
+
+## The backend, built and checked (10 December 2026, on this branch)
+
+The rules live in plain files that the site, the admin, the tests and the server share:
+- `src/shop-core.js`: stock, promo codes and an order's total
+- `src/coaching-core.js`: Rayda's hours and the slots
+
+`base44/server/` runs those rules over Base44's data. `scripts/build-functions.mjs` writes the five functions in
+`base44/functions/` from `base44/functions-src/`. Run it again after changing any of these.
+
+- **Stock:**
+  - A piece with no number stays available, like every piece today and every made-to-order piece. Once Rayda types
+    a number, each order takes from it.
+  - At 0 the piece is « épuisé ». An order for more pieces than are left is refused, saying how many are left.
+  - Cancelling an order gives its pieces back. Un-cancelling takes them again, or is refused if they're gone.
+- **Promo codes:**
+  - A code is checked on the server, in any letter case: switched on, uses left.
+  - A percentage or an amount comes off the pieces, never the delivery, and never below zero.
+  - Each order counts one use.
+- **Two buyers at the same moment:** the last piece, or a code's last use, goes to one of them. The other is told,
+  and anything already taken is given back. Base44 has no transactions, so each claim is a conditional update.
+- **Prices:** the server prices from the catalog and never trusts the browser. Prices still « à confirmer » stay a
+  range, as on the site today.
+- **Coaching:**
+  - Free slots come from Rayda's hours, minus every paid session and every hold still being paid.
+  - Two people pressing on the same or overlapping times at once: the first hold wins, and the other is told the time
+    was just taken.
+  - An unpaid hold lapses after 15 minutes.
+  - A late payment books the slot only if it is still free; otherwise it is flagged for a refund.
+  - Rayda can cancel a paid session, and its slot comes back.
+- **Weekly confirmation** (`confirmWeeks`):
+  - A week opens for booking only once Rayda confirms it. Her usual hours are filled in, and any day she changes wins.
+  - The Sunday reminder (`agendaReminder`) runs from a scheduled Base44 workflow, every Sunday at 18:00 Tunis time
+    (workflows need the Builder plan).
+  - The reminder tells her she can confirm from the admin's week page, or by writing her hours to her assistant on
+    WhatsApp.
+  - Base44's WhatsApp agent can't send the first message, so the weekly question goes by e-mail (and her Superagent
+    on WhatsApp), and she answers.
+- **Konnect:**
+  - `base44/server/payments.js` follows Konnect's documented API: `POST /payments/init-payment` (amount in millimes)
+    and `GET /payments/:id`.
+  - The webhook asks Konnect again before confirming, and two reports change nothing.
+  - Until the keys exist (`KONNECT_API_KEY`, `KONNECT_WALLET_ID`, `KONNECT_API_URL` as Base44 secrets), the site's
+    demo payment step stays.
+  - Another provider (Flouci, Paymee, ClicToPay) would be one more adapter with the same two methods.
+- **Checks:**
+  - `node test/backend.test.mjs`: 22 checks, with interleaved requests.
+  - `node test/functions.test.mjs`: 9 checks of the generated functions against a stand-in for Base44 and Konnect.
+  - `npm test`: the site's 45.
+- **Still to check on Base44 itself:**
+  - what `updateMany` returns
+  - reading secrets from `base44:runtime`
+  - Konnect's webhook parameter name and sandbox URL
+  - whether a WhatsApp agent can update the coaching hours when Rayda writes to it
