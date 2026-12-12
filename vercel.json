@@ -1,8 +1,8 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "trailingSlash": true,
   "redirects": [
+    { "source": "/", "destination": "https://issolatej.com/", "permanent": true },
     { "source": "/:path*", "destination": "https://issolatej.com/:path*", "permanent": true }
   ]
 }
