@@ -19,6 +19,20 @@ Prepared on 10 December 2026, on the branch `base44-move`. Nothing here changes 
   - Base44's own commits come back to `main`, so pull before pushing.
 - **Vercel stays live** until Base44 serves every page correctly.
 
+## The address: issolatej.com (12 December 2026)
+
+- **issolatej.com** was bought on Base44 and is connected to the app (Domains: « Active »); `www.issolatej.com`
+  forwards to it. Publishing now goes straight to issolatej.com; the free address
+  (issolatej-a4401c64.base44.app) keeps working.
+- The secret `SITE_URL` = `https://issolatej.com`, so links in Rayda's messages and e-mails, and Konnect's return
+  pages, use the domain even when a scheduled function has no visitor's address to go by.
+- **Vercel is retired:** `vercel.json` forwards every old address (rayda-blond.vercel.app/…) to the same page on
+  issolatej.com (308), and `"git": { "deploymentEnabled": false }` stops Vercel from building anything after that.
+  Its last deployment, the one that forwards, stays up. (With Vercel's `trailingSlash`, the rule `/:path*` matched
+  neither the home page nor addresses ending in « / »: hence three rules.)
+- With the domain, Base44 can send the app's e-mails from `no-reply@issolatej.com` (Domains › Emails › « Use your
+  domain »). Base44 then reaches any address, not only the app's users, which the backup e-mail needs.
+
 ## The app on Base44 (created 10 December 2026)
 
 - App `Issolatej`, created with the command-line tool in the Builder workspace. Test address:
