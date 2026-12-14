@@ -6,7 +6,7 @@ const labels = {
   "sihem-calme": { theme: "الهدوء النفسي", context: "رسالة وصلت لرايدا · القطعة غير محددة" },
   "nada-bracelets": { theme: "أشياء جميلة تغيّرت", context: "حول أساورها" },
   "ines-travail": { theme: "عمل جديد", context: "بعد حافظة المال الثالثة" },
-  "ichraf-collier": { theme: "راحة غير متوقعة", context: "حول سلسلتها" },
+  "ichraf-collier": { theme: "راحة غير متوقعة", context: "حول قلادتها" },
   "ichraf-courage": { theme: "شجاعة العودة إلى السياقة", context: "حول السلسلة نفسها" },
   "fawzia-bracelets": { theme: "جزء منها", context: "حول أساورها" },
   "fatma-projet": { theme: "مشروعها المنزلي", context: "رسالة وصلت لرايدا · القطعة غير محددة" },

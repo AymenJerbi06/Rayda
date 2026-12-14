@@ -19,7 +19,9 @@
         return;
       }
       var phoneLink = document.querySelector(".g-contact-phone").href;
-      var text = "السلام عليكم رايدا، اسمي " + name + ".\n" + data.get("subject") + "\n\n" + message;
+      // The goal she asked visitors to name (14 December), when they wrote one.
+      var goal = String(data.get("subject") || "").trim();
+      var text = "السلام عليكم رايدا، اسمي " + name + "." + (goal ? "\nالهدف الذي أريد تحقيقه: " + goal : "") + "\n\n" + message;
       result.querySelector("a").href = phoneLink + "?text=" + encodeURIComponent(text);
       result.hidden = false;
     });

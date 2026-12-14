@@ -48,6 +48,16 @@
       "format": "date",
       "description": "For pieces composed from the client's BaZi"
     },
+    "studentName": {
+      "type": "string",
+      "maxLength": 120,
+      "description": "For the book « Votre excellence est votre choix »: the student's first name"
+    },
+    "studentBirthDate": {
+      "type": "string",
+      "format": "date",
+      "description": "For the book « Votre excellence est votre choix »: the student's birth date"
+    },
     "goals": {
       "type": "string",
       "maxLength": 2000,

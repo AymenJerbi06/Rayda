@@ -226,7 +226,9 @@ async function orders() {
       let where = esc([o.address, o.city, o.postalCode].filter(Boolean).join(', ')) || '—';
       if (o.email) where += '<br />PDF par e-mail : ' + esc(o.email);
       // For a piece made for the client: the birth date, and the goals (the wallet), which only Rayda reads.
-      const personal = [o.birthDate ? 'Naissance : ' + esc(o.birthDate) : '', o.goals ? 'Objectifs : ' + esc(o.goals) : ''].filter(Boolean).join('<br />');
+      // For the book « Votre excellence est votre choix »: the student it is prepared for.
+      const student = o.studentName ? 'Élève : ' + esc(o.studentName) + (o.studentBirthDate ? ', né(e) le ' + esc(o.studentBirthDate) : '') : '';
+      const personal = [o.birthDate ? 'Naissance : ' + esc(o.birthDate) : '', o.goals ? 'Objectifs : ' + esc(o.goals) : '', student].filter(Boolean).join('<br />');
       const extra = [o.promoCode ? 'Code ' + esc(o.promoCode) + ' : −' + money(o.discount) : '', o.deliveryFee ? 'Livraison ' + money(o.deliveryFee) : ''].filter(Boolean).join(' · ');
       const options = STATUSES.map(s => '<option value="' + s + '"' + (s === o.status ? ' selected' : '') + '>' + s + '</option>').join('');
       return '<tr' + (o.status === 'Annulée' ? ' class="is-muted"' : '') + '><td><b>' + esc(o.number) + '</b></td><td><b>' + esc(o.name) + '</b><br />' + esc(o.phone) + (personal ? '<small class="a-note">' + personal + '</small>' : '') + '</td><td>' + where + '</td><td>' + lines + '</td><td>' + orderAmount(o) + (extra ? '<small class="a-note">' + extra + '</small>' : '') + '</td><td><select class="a-field a-inline-select" data-order-status="' + esc(o.id) + '" data-was="' + esc(o.status) + '">' + options + '</select></td><td>' + dateTime(o.created_date) + '</td></tr>';

@@ -51,7 +51,7 @@
   var products = [
     make({
       id: "bracelet-bazi", name: "Bracelet BaZi sur mesure", eyebrow: "Bracelet · création personnalisée", type: "jewelry", collections: ["creations-bazi", "bracelets"],
-      price: amount(140, 180, true), availability: "made-to-order", custom: true, lifestyle: "Bracelet BaZi porté au poignet, à côté d’un verre de thé à la menthe",
+      price: amount(180), availability: "made-to-order", custom: true, lifestyle: "Bracelet BaZi porté au poignet, à côté d’un verre de thé à la menthe",
       aiPhotos: [["wrist", "Exemple de bracelet BaZi porté au poignet, avec sa breloque en pyrite"], ["flatlay", "Exemple de bracelet BaZi posé à plat sur du lin crème"], ["macro", "Gros plan sur les pierres et la pyrite d’un bracelet BaZi"], ["dish", "Exemple de bracelet BaZi dans une coupelle en céramique crème"],
         // Eight more bracelets made by Rayda (her photos of 21 November, "هاذم تو براسلايات بازي … خليهم مع التصاور"), each
         // shown as a ChatGPT photo made from her photo of it.
@@ -61,11 +61,11 @@
       benefits: [
         { icon: "personalization", label: "Unique : composé selon votre propre carte BaZi" },
         { icon: "calm", label: "Pensé pour apporter calme et équilibre au quotidien" },
-        { icon: "confidence", label: "Associé à la confiance en soi, selon la démarche de Rayda" }
+        { icon: "confidence", label: "Associé à la confiance en soi" }
       ],
-      details: ["Bracelet élastique, taille standard indiquée dans le catalogue", "Composition personnalisée à discuter avec la créatrice", "Rayda décrit une préparation associant Reiki et récitations coraniques, sans promesse de résultat"],
+      details: ["Bracelet élastique, taille standard indiquée dans le catalogue", "Composition personnalisée à discuter avec la créatrice", "Rayda décrit une préparation associant Reiki et récitations coraniques"],
       options: { variant: ["Composition sur mesure"] },
-      priceNote: "Fourchette communiquée : 140 à 180 TND. Le tarif final est confirmé avant préparation.",
+      priceNote: "Tarif : 180 TND. La composition est confirmée avant préparation.",
       missing: ["Composition exacte de la commande", "Tour de poignet précis", "Délai de fabrication", "Disponibilité"]
     }),
     // 21 November, her one change for the BaZi necklace: "نحب تعمل التصاور هاذم اختار وحدة منهم لابستها اللي في التصويرة".
@@ -78,9 +78,9 @@
       aiPhotos: [["porte", "Collier BaZi en perles bleues avec une pierre brute scintillante, porté sur un haut en lin crème"], ["lapis", "Collier BaZi en perles bleues avec une pierre brute scintillante cerclée de fil argenté, posé à plat sur du lin crème"], ["rose", "Collier BaZi en perles roses, vertes et noires, avec un pendentif noir facetté, posé à plat sur du lin crème"], ["tourmaline", "Collier BaZi en perles roses, vertes et grises, avec une pierre brute dorée cerclée de fil doré, posé à plat sur du lin crème"]],
       description: "Parce que chaque personne a une carte énergétique différente… une empreinte énergétique unique… une alchimie qui lui est propre, les accessoires BaZi — une création à laquelle je suis parvenue après des années d’expérience dans le domaine des pierres et des sciences de l’énergie — sont des pièces conçues de façon personnelle à partir de votre carte BaZi : on y analyse la composition de vos éléments, et ceux qui ont besoin d’être soutenus ou équilibrés, puis on choisit les composants de l’accessoire en fonction de ces données.",
       benefits: [
-        { icon: "personalization", label: "Composition unique selon votre lecture BaZi" },
-        { icon: "calm", label: "Pensé pour la sérénité et l'apaisement" },
-        { icon: "love", label: "Souvent offert comme symbole de lien et d'attention" }
+        { icon: "personalization", label: "Une composition unique, propre à votre carte énergétique" },
+        { icon: "calm", label: "Préparé pour atteindre l’équilibre énergétique" },
+        { icon: "clarity", label: "L’objectif que vous souhaitez atteindre est pris en compte" }
       ],
       details: ["Longueur standard indiquée dans le catalogue ; mesure précise à confirmer", "Composition à discuter avec la créatrice", "Exemple vendu annoncé à 320 TND"],
       options: { variant: ["Composition sur mesure"] },
@@ -89,32 +89,25 @@
     }),
     make({
       id: "bracelet-amour", name: "Bracelet Énergie Amour", eyebrow: "Bracelet · quartz rose", type: "jewelry", collections: ["bracelets"],
-      price: amount(100), availability: "quote", custom: false, lifestyle: "Bracelet Énergie Amour en quartz rose porté au poignet, près d’une tasse de thé",
-      aiPhotos: [["uni-wrist", "Bracelet Énergie Amour en quartz rose uni porté au poignet"], ["uni-flatlay", "Bracelet Énergie Amour en quartz rose uni posé à plat sur du lin crème"], ["uni-macro", "Gros plan sur les perles facettées en quartz rose"], ["uni-dish", "Bracelet Énergie Amour en quartz rose uni dans une coupelle en céramique"],
-        ["coeur-wrist", "Bracelet Énergie Amour avec cœur doré porté au poignet"], ["coeur-closeup", "Gros plan sur le cœur doré serti de petites pierres"], ["coeur-flatlay", "Bracelet Énergie Amour avec cœur posé à plat sur du lin crème"], ["coeur-dish", "Bracelet Énergie Amour avec cœur dans une coupelle en céramique"]],
+      price: amount(100), availability: "quote", custom: false, readDescription: true, lifestyle: "Bracelet Énergie Amour en quartz rose porté au poignet, près d’une tasse de thé",
+      aiPhotos: [["uni-wrist", "Bracelet Énergie Amour en quartz rose uni porté au poignet"], ["uni-flatlay", "Bracelet Énergie Amour en quartz rose uni posé à plat sur du lin crème"], ["uni-macro", "Gros plan sur les perles facettées en quartz rose"], ["uni-dish", "Bracelet Énergie Amour en quartz rose uni dans une coupelle en céramique"]],
       description: "Un bracelet pour activer l’énergie de l’amour, charger l’aura de vibrations d’amour et purifier le chakra du cœur des sentiments de tristesse.",
-      benefits: [
-        { icon: "love", label: "Associé à l'énergie d'amour et de douceur" },
-        { icon: "calm", label: "Quartz rose, pierre traditionnellement liée à l'apaisement" }
-      ],
-      details: ["Taille de poignet standard indiquée dans le catalogue", "L’apparence varie selon l’exemple photographié", "La signification spirituelle relève de la démarche de la créatrice"],
-      options: { variant: ["Quartz rose uni · 100 TND", "Composition avec cœur · tarif à confirmer"] }, variantPrices: { "Quartz rose uni · 100 TND": 100, "Composition avec cœur · tarif à confirmer": null },
-      variantImageIndex: { "Quartz rose uni · 100 TND": 0, "Composition avec cœur · tarif à confirmer": 4 },
-      priceNote: "Le tarif de 100 TND concerne l’exemple en quartz rose uni. Prix de la composition avec cœur à confirmer.",
-      missing: ["Prix de la variante avec cœur", "Matières exactes par variante", "Disponibilité"]
+      details: ["Taille de poignet standard indiquée dans le catalogue", "L’apparence varie selon l’exemple photographié"],
+      priceNote: "Tarif : 100 TND.",
+      missing: ["Disponibilité"]
     }),
     make({
-      id: "porte-cles-pierre", name: "Porte-clés Pierre", eyebrow: "Accessoire · pierre", type: "accessory", collections: ["porte-cles"],
-      price: null, availability: "quote", custom: false, featured: false, lifestyle: "Porte-clés Pierre tenu en main avec des clés, devant une porte d’entrée",
+      id: "porte-cles-pierre", name: "Porte-clés Pierre", eyebrow: "Accessoire · selon la carte BaZi", type: "accessory", collections: ["porte-cles"],
+      price: amount(200), availability: "made-to-order", custom: true, featured: false, lifestyle: "Porte-clés Pierre tenu en main avec des clés, devant une porte d’entrée",
       aiPhotos: [["hand", "Porte-clés Pierre en labradorite tenu en main"], ["flatlay", "Porte-clés Pierre posé à plat sur du lin crème"], ["tote", "Porte-clés Pierre accroché à un sac en toile"], ["macro", "Gros plan sur la labradorite du porte-clés"]],
       description: "Porte-clés ou bijou de sac photographié avec une pierre pendante, un anneau doré et une breloque en forme de clé.",
       benefits: [
         { icon: "protection", label: "Pensé comme un petit porte-bonheur à garder sur soi" },
         { icon: "personalization", label: "Pierre naturelle, pièce unique" }
       ],
-      details: ["Labradorite indiquée dans le catalogue transmis", "Longueur estimée à environ 11 cm ; à mesurer", "Autres éléments à confirmer"],
-      priceNote: "Prix non communiqué dans les éléments reçus. Demandez le tarif avant commande.",
-      missing: ["Prix", "Dimensions précises", "Composition complète", "Disponibilité"]
+      details: ["Le modèle peut différer de la photo : il dépend de la carte BaZi de la personne", "Longueur : environ 11 cm"],
+      priceNote: "Tarif : 200 TND.",
+      missing: ["Disponibilité"]
     }),
     make({
       id: "porte-cles-arbre-vie", name: "Porte-clés Arbre de Vie", eyebrow: "Accessoire · arbre de vie", type: "accessory", collections: ["porte-cles"],
@@ -138,7 +131,7 @@
       description: "Depuis plus de 9 ans, j’étudie la relation entre l’être humain et l’argent, et les différentes pratiques qui peuvent aider à créer un lien plus conscient avec l’énergie de l’argent… la réception et l’abondance.",
       benefits: [
         { icon: "abundance", label: "Pensé pour accompagner une relation plus sereine à l'argent" },
-        { icon: "protection", label: "Préparation associant Reiki et lecture BaZi, selon la démarche de Rayda" },
+        { icon: "protection", label: "Préparation associant Reiki et lecture BaZi" },
         { icon: "personalization", label: "Couleur choisie selon votre date de naissance" }
       ],
       details: ["Dimensions communiquées : 19,5 × 11 cm", "Cuir naturel de très bonne qualité", "Livré avec des cartes chargées et un exercice pour développer la réception financière", "Il accompagne votre intention et vos efforts : ce n’est pas une garantie de recevoir de l’argent"]
@@ -157,6 +150,19 @@
       priceNote: "Prix selon la taille sélectionnée. Disponibilité à confirmer.",
       missing: ["Matière exacte", "Disponibilité"]
     }),
+    // « الكاش » (Le Cash), sent on 14 December with three photos (two kept: the third repeats the second's angle):
+    // "الثمن 20د", her Arabic and French texts (the opening paragraph here, the rest in product-texts.mjs), "الورقة
+    // المالية مشحونة بطاقة ريكي المال و القران الكريم" and "الطول :17,5 سنتمتر / العرض:7سنتمتر". No bullet points:
+    // the page sends visitors to her description (`readDescription`), as she asked for her pieces that day.
+    make({
+      id: "billet-cash", name: "Le Cash", eyebrow: "Billet d’abondance · 100 dollars", type: "decor", collections: ["portefeuilles"],
+      price: amount(20), availability: "quote", custom: false, readDescription: true,
+      ownPhotos: [[1, "Liasse de billets de 100 dollars marqués d’un $ rouge et du code 808, avec un billet posé devant, sur une table en bois"], [2, "Un billet de 100 dollars au grand $ rouge et aux codes 808 au premier plan, devant une liasse de billets"]],
+      description: "Il s’agit d’un billet de banque de 100 dollars, renforcé par deux codes d’abondance financière. Il peut être placé dans votre portefeuille, devant un miroir dans votre coin de l’abondance, ou utilisé comme un chèque d’abondance en y inscrivant le montant financier que vous souhaitez recevoir, avec la permission de Dieu.",
+      details: ["Le billet est chargé avec l’énergie du Reiki de l’argent et du Saint Coran", "Longueur : 17,5 cm", "Largeur : 7 cm"],
+      priceNote: "Tarif : 20 TND.",
+      missing: ["Disponibilité"]
+    }),
     make({
       id: "decor-abondance", name: "Décor Abondance doré", eyebrow: "Décoration · doré", type: "decor", collections: ["objets-dores"],
       price: amount(60), availability: "quote", custom: false, lifestyle: "Décor Abondance doré posé sur un bureau, à côté d’un ordinateur portable",
@@ -166,7 +172,7 @@
         { icon: "abundance", label: "Motifs dollar, couronne et infini pour une intention d'abondance" },
         { icon: "clarity", label: "Objet décoratif pensé pour votre bureau ou votre intérieur" }
       ],
-      details: ["Dimensions communiquées : 21 × 11 cm", "Acrylique miroir doré indiqué dans le catalogue", "La signification symbolique appartient à la démarche de la créatrice"],
+      details: ["Dimensions communiquées : 21 × 11 cm", "Acrylique miroir doré indiqué dans le catalogue"],
       priceNote: "Tarif communiqué : 60 TND. Disponibilité à confirmer."
     }),
     make({
@@ -176,7 +182,7 @@
       description: "Vous cherchez l’outil qui vous aide, sur le plan énergétique, à briser les chaînes de la stagnation financière et à ouvrir les portes fermées devant vos objectifs et vos ambitions ? Nous vous présentons la « Clé de Vie dorée » (Ankh) dans sa version énergétique et spirituelle de prestige.",
       benefits: [
         { icon: "protection", label: "Symbole ancien d'énergie et de vitalité" },
-        { icon: "clarity", label: "Pièce chargée selon la démarche spirituelle de Rayda" }
+        { icon: "clarity", label: "Pièce chargée spirituellement" }
       ],
       details: ["Dimensions communiquées : 27 × 16 cm", "Métal doré gravé indiqué dans le catalogue", "Rayda décrit une préparation spirituelle propre à sa pratique"],
       priceNote: "Tarif communiqué : 70 TND. Disponibilité à confirmer."
@@ -190,7 +196,7 @@
         { icon: "clarity", label: "Symbole d'harmonie et d'équilibre" },
         { icon: "abundance", label: "Finition miroir dorée pour sublimer votre intérieur" }
       ],
-      details: ["Diamètre communiqué : 23 cm", "Métal miroir doré découpé indiqué dans le catalogue", "La signification symbolique appartient à la démarche de la créatrice"],
+      details: ["Diamètre communiqué : 23 cm", "Métal miroir doré découpé indiqué dans le catalogue"],
       priceNote: "Tarif communiqué : 80 TND. Disponibilité à confirmer."
     }),
     make({
@@ -234,7 +240,7 @@
         { icon: "abundance", label: "Pour activer la loi de l’attraction, pas à pas" },
         { icon: "confidence", label: "Pour devenir votre version la plus forte en 2027" }
       ],
-      details: ["Un livre pour toute l’année 2027 : des pages pour l’année, puis chaque mois, de janvier à décembre", "Des exercices et des espaces pour écrire, dont un tableau de vision pour 2027", "Livre imprimé : 60 TND, plus la livraison en Tunisie", "PDF : envoyé par e-mail après le paiement ; tarif à confirmer", "La démarche appartient à Rayda, sans promesse de résultat"],
+      details: ["Un livre pour toute l’année 2027 : des pages pour l’année, puis chaque mois, de janvier à décembre", "Des exercices et des espaces pour écrire, dont un tableau de vision pour 2027", "Livre imprimé : 60 TND, plus la livraison en Tunisie", "PDF : envoyé par e-mail après le paiement ; tarif à confirmer"],
       options: { format: ["Livre imprimé", "PDF"] }, formatPrices: { "PDF": null },
       priceNote: "Livre imprimé : 60 TND, plus la livraison. PDF : tarif à confirmer, envoyé par e-mail après le paiement.",
       missing: ["Prix du PDF", "Format et reliure du livre imprimé", "Disponibilité"]
@@ -242,9 +248,11 @@
     // Rayda's book, sent on 15 November in three editions (primary, middle and high school, baccalaureate), at 35, 42
     // and 45 TND ("35د الابتدائي", "42 الإعدادي و الثانوي", "45 الباكالوريا"). Her own text for the baccalaureate
     // edition is shown only when that edition is picked (product-texts.mjs, variantTexts).
+    // `student`: Rayda prepares each copy for one student, so the checkout asks for the student's first name and birth
+    // date (her message of 14 December: "لازمني تاريخ ولادة التلميذ و اسمه").
     make({
       id: "livre-excellence", name: "Livre « Votre excellence est votre choix »", eyebrow: "Livre · trois éditions", type: "book", collections: ["livres"],
-      price: amount(35, 45), availability: "quote", custom: false, lifestyle: "Les trois éditions du livre « Votre excellence est votre choix » posées debout sur un bureau, près d’une fenêtre",
+      price: amount(35, 45), availability: "quote", custom: false, student: true, lifestyle: "Les trois éditions du livre « Votre excellence est votre choix » posées debout sur un bureau, près d’une fenêtre",
       aiPhotos: [["primaire-flatlay", "Édition primaire du livre « Votre excellence est votre choix », posée à plat sur du lin avec un crayon"], ["college-desk", "Édition collège et lycée du livre posée sur un bureau, à côté d’un cahier et d’un thé à la menthe"], ["bac-standing", "Édition baccalauréat du livre posée debout sur un bureau, près d’une plante"]],
       description: "La vraie réussite scolaire prend sa source à l’intérieur : elle naît d’une reprogrammation positive du subconscient, nourrie par l’amour du savoir, la passion d’apprendre et des objectifs clairs qui mobilisent tout le potentiel de l’élève vers l’excellence, avec la grâce de Dieu.",
       benefits: [
@@ -272,10 +280,10 @@
       description: "Cette collection s’appuie sur les fréquences des pierres précieuses, reconnues pour leur capacité à stimuler la perception et à apaiser les pensées qui s’emballent.",
       benefits: [
         { icon: "clarity", label: "Pensé pour soutenir la concentration pendant les études" },
-        { icon: "calm", label: "Des pierres associées au calme des pensées, selon la démarche de Rayda" },
+        { icon: "calm", label: "Des pierres qui équilibrent les chakras liés à la concentration, à l’expression et à la confiance en soi" },
         { icon: "personalization", label: "Préparé à partir de votre date de naissance" }
       ],
-      details: ["Trois pièces au choix : bracelet, collier sur cordon ou collier sur chaîne dorée", "Bracelet et collier sur cordon : 100 TND chacun ; collier sur chaîne dorée en acier inoxydable : 130 TND", "Les pierres peuvent varier en nombre, en type, en forme et en taille", "Rayda décrit un nettoyage énergétique des pierres, puis une charge associant Reiki, noms d’Allah et Saint Coran, sans promesse de résultat"],
+      details: ["Trois pièces au choix : bracelet, collier sur cordon ou collier sur chaîne dorée", "Bracelet et collier sur cordon : 100 TND chacun ; collier sur chaîne dorée en acier inoxydable : 130 TND", "Les pierres peuvent varier en nombre, en type, en forme et en taille", "Rayda décrit un nettoyage énergétique des pierres, puis une charge associant Reiki, noms d’Allah et Saint Coran"],
       options: { variant: ["Bracelet", "Collier sur cordon", "Collier sur chaîne dorée"] }, variantPrices: { "Bracelet": 100, "Collier sur cordon": 100, "Collier sur chaîne dorée": 130 },
       variantImageIndex: { "Bracelet": 0, "Collier sur cordon": 2, "Collier sur chaîne dorée": 1 },
       priceNote: "Bracelet et collier sur cordon : 100 TND chacun. Collier sur chaîne dorée en acier inoxydable : 130 TND.",
@@ -291,11 +299,10 @@
       lifestyle: "Bouteille d’eau en verre posée sur un bureau d’étude, à côté d’un cahier ouvert et d’un crayon",
       description: "Cette bouteille réunit deux dimensions complémentaires :",
       benefits: [
-        { icon: "clarity", label: "Un rappel quotidien pour accompagner les études de votre enfant" },
-        { icon: "confidence", label: "Des affirmations autour de la confiance en soi et de l’amour du savoir" },
-        { icon: "protection", label: "Versets du Coran et symboles, selon la démarche de Rayda" }
+        { icon: "clarity", label: "La bouteille rend l’eau vivante, chargée d’énergie" },
+        { icon: "study", label: "Les affirmations et les symboles programment le subconscient à aimer le savoir et à avoir confiance en soi" }
       ],
-      details: ["Matière : verre", "Contenance : 1 litre", "Imprimée de versets du Coran, de symboles et d’affirmations positives", "La dimension énergétique et symbolique appartient à la démarche de Rayda, sans promesse de résultat"],
+      details: ["Matière : verre", "Contenance : 1 litre", "Imprimée de versets du Coran, de symboles et d’affirmations positives"],
       priceNote: "Tarif communiqué : 55 TND. Disponibilité à confirmer."
     }),
     // Her key necklace, in stainless steel: 45 TND, the long necklace 55 TND ("السعر :45د / القلادة الطويلة :55د"). She
@@ -308,9 +315,9 @@
       description: "Lorsque l’on comprend que tout est énergie, et que les symboles peuvent générer des fréquences subtiles et interagir avec notre inconscient, on réalise que la présence du pendentif en forme de clé à cet emplacement n’a rien d’anodin.",
       benefits: [
         { icon: "abundance", label: "Un symbole associé à la chance et à l’ouverture des portes" },
-        { icon: "protection", label: "Chargé par le Reiki de l’Argent, selon la démarche de Rayda" }
+        { icon: "protection", label: "Chargé par le Reiki de l’Argent" }
       ],
-      details: ["Matière : acier inoxydable doré", "Collier standard : 45 TND ; collier long : 55 TND", "Deux modèles de clé photographiés : une grande clé fleurie et une petite clé trèfle", "La signification symbolique appartient à la démarche de Rayda, sans promesse de résultat"],
+      details: ["Matière : acier inoxydable doré", "Collier standard : 45 TND ; collier long : 55 TND", "Deux modèles de clé photographiés : une grande clé fleurie et une petite clé trèfle"],
       options: { variant: ["Collier standard", "Collier long"] }, variantPrices: { "Collier standard": 45, "Collier long": 55 },
       priceNote: "Collier standard : 45 TND. Collier long : 55 TND. Disponibilité à confirmer.",
       missing: ["Modèle de clé du collier long", "Longueurs exactes", "Disponibilité"]
@@ -327,7 +334,7 @@
       benefits: [
         { icon: "abundance", label: "Un objet Feng Shui pour une intention d’abondance financière" }
       ],
-      details: ["Trois pièces à trou carré, nouées d’un fil rouge", "La signification symbolique appartient à la démarche de Rayda, sans promesse de résultat"],
+      details: ["Trois pièces à trou carré, nouées d’un fil rouge"],
       priceNote: "Tarif communiqué : 45 TND. Disponibilité à confirmer.",
       missing: ["Texte de Rayda", "Dimensions", "Disponibilité"]
     }),
@@ -343,9 +350,9 @@
       description: "La grenouille de la fortune, également connue sous le nom de « Chan Chu » ou grenouille à trois pattes, est l’un des symboles les plus emblématiques de richesse et d’abondance dans la philosophie chinoise du Feng Shui.",
       benefits: [
         { icon: "abundance", label: "Un symbole Feng Shui de richesse et d’abondance" },
-        { icon: "protection", label: "Chargée en Reiki de l’Argent, selon la démarche de Rayda" }
+        { icon: "protection", label: "Chargée en Reiki de l’Argent" }
       ],
-      details: ["Matière : résine et pièce en métal", "Dimensions : 4,5 × 4 cm", "La signification symbolique appartient à la démarche de Rayda, sans promesse de résultat"],
+      details: ["Matière : résine et pièce en métal", "Dimensions : 4,5 × 4 cm"],
       priceNote: "Tarif communiqué : 80 TND. Disponibilité à confirmer.",
       missing: ["Disponibilité"]
     }),
@@ -362,9 +369,9 @@
       description: "Je vous présente le « Trophée d’Amour », une pièce décorative conçue avec soin pour devenir un véritable ancrage visuel et spirituel, favorisant votre équilibre émotionnel et vous invitant à accueillir une énergie de stabilité et d’harmonie dans votre vie affective.",
       benefits: [
         { icon: "love", label: "Un symbole d’amour durable, d’affection et de miséricorde" },
-        { icon: "protection", label: "Chargé par le Reiki, le Saint Coran et les Beaux Noms d’Allah, selon la démarche de Rayda" }
+        { icon: "protection", label: "Chargé par le Reiki, le Saint Coran et les Beaux Noms d’Allah" }
       ],
-      details: ["Matière : plexiglas", "Deux cygnes en miroir doré dont les cous dessinent un cœur, ailes et cœurs rouges, médaillon gravé « الله الجامع »", "La signification symbolique appartient à la démarche de Rayda, sans promesse de résultat"],
+      details: ["Matière : plexiglas", "Deux cygnes en miroir doré dont les cous dessinent un cœur, ailes et cœurs rouges, médaillon gravé « الله الجامع »"],
       priceNote: "Tarif communiqué : 115 TND. Disponibilité à confirmer.",
       missing: ["Dimensions", "Disponibilité"]
     }),
@@ -382,9 +389,9 @@
       benefits: [
         { icon: "love", label: "Pensée pour l’amour, la tendresse et l’harmonie au sein du couple" },
         { icon: "personalization", label: "Les personnes non mariées peuvent aussi l’utiliser" },
-        { icon: "protection", label: "Versets du Coran, Beaux Noms d’Allah et symboles, selon la démarche de Rayda" }
+        { icon: "protection", label: "Versets du Coran, Beaux Noms d’Allah et symboles" }
       ],
-      details: ["Matière : verre", "Contenance : 1 litre", "Imprimée en rouge de versets du Coran, des Beaux Noms d’Allah et de symboles", "La dimension énergétique et symbolique appartient à la démarche de Rayda, sans promesse de résultat"],
+      details: ["Matière : verre", "Contenance : 1 litre", "Imprimée en rouge de versets du Coran, des Beaux Noms d’Allah et de symboles"],
       priceNote: "Tarif communiqué : 55 TND. Disponibilité à confirmer.",
       missing: ["Disponibilité"]
     }),
@@ -401,9 +408,9 @@
       description: "Un porte-clés énergétique chargé, conçu pour programmer le subconscient à l’amour, à la tendresse, à la compassion et à une relation amoureuse durable.",
       benefits: [
         { icon: "love", label: "Pensé pour l’amour, la tendresse et une relation amoureuse durable" },
-        { icon: "protection", label: "Porte-clés énergétique chargé, selon la démarche de Rayda" }
+        { icon: "protection", label: "Porte-clés énergétique chargé" }
       ],
-      details: ["Disque blanc nacré orné de feuilles dorées, de deux cygnes dorés et de deux cœurs rouges", "Inscription en rouge : « وجعل بينكم مودة ورحمة »", "La signification symbolique appartient à la démarche de Rayda, sans promesse de résultat"],
+      details: ["Disque blanc nacré orné de feuilles dorées, de deux cygnes dorés et de deux cœurs rouges", "Inscription en rouge : « وجعل بينكم مودة ورحمة »"],
       priceNote: "Tarif communiqué : 30 TND. Disponibilité à confirmer.",
       missing: ["Dimensions", "Disponibilité"]
     }),
@@ -414,9 +421,9 @@
       description: "Un porte-clés énergétique chargé, conçu pour programmer le subconscient à attirer la chance et à favoriser la fluidité et la facilité dans la vie.",
       benefits: [
         { icon: "abundance", label: "Pensé pour attirer la chance" },
-        { icon: "calm", label: "Pour plus de fluidité et de facilité au quotidien, selon la démarche de Rayda" }
+        { icon: "calm", label: "Pour plus de fluidité et de facilité au quotidien" }
       ],
-      details: ["Disque blanc nacré orné de feuilles dorées et d’une croix ankh dorée", "Inscriptions en rouge : « إنا فتحنا لك فتحا مبينا » et « وما يلقاها إلا ذو حظ عظيم »", "La signification symbolique appartient à la démarche de Rayda, sans promesse de résultat"],
+      details: ["Disque blanc nacré orné de feuilles dorées et d’une croix ankh dorée", "Inscriptions en rouge : « إنا فتحنا لك فتحا مبينا » et « وما يلقاها إلا ذو حظ عظيم »"],
       priceNote: "Tarif communiqué : 30 TND. Disponibilité à confirmer.",
       missing: ["Dimensions", "Disponibilité"]
     }),
@@ -427,9 +434,9 @@
       description: "Un porte-clés énergétique chargé, conçu pour programmer le subconscient à faciliter les voyages et à favoriser les déplacements en toute fluidité.",
       benefits: [
         { icon: "calm", label: "Pensé pour faciliter les voyages et les déplacements" },
-        { icon: "protection", label: "Porte-clés énergétique chargé, selon la démarche de Rayda" }
+        { icon: "protection", label: "Porte-clés énergétique chargé" }
       ],
-      details: ["Disque blanc nacré orné de feuilles dorées, d’un globe et d’un avion dorés", "Inscriptions en rouge : « وقال اركبوا فيها بسم الله مجراها ومرساها » et « هو الذي جعل لكم الأرض ذلولا فامشوا في مناكبها »", "La signification symbolique appartient à la démarche de Rayda, sans promesse de résultat"],
+      details: ["Disque blanc nacré orné de feuilles dorées, d’un globe et d’un avion dorés", "Inscriptions en rouge : « وقال اركبوا فيها بسم الله مجراها ومرساها » et « هو الذي جعل لكم الأرض ذلولا فامشوا في مناكبها »"],
       priceNote: "Tarif communiqué : 30 TND. Disponibilité à confirmer.",
       missing: ["Dimensions", "Disponibilité"]
     }),
@@ -440,9 +447,9 @@
       description: "Un porte-clés énergétique chargé, conçu pour programmer le subconscient à se protéger des énergies négatives et à renforcer son bouclier énergétique.",
       benefits: [
         { icon: "protection", label: "Pensé pour se protéger des énergies négatives" },
-        { icon: "calm", label: "Pour renforcer son bouclier énergétique, selon la démarche de Rayda" }
+        { icon: "calm", label: "Pour renforcer son bouclier énergétique" }
       ],
-      details: ["Disque blanc nacré orné de feuilles dorées et d’une Fleur de Vie cerclée d’or", "Inscriptions en rouge : « فالله خير حافظا » et « وهو على كل شيء قدير »", "La signification symbolique appartient à la démarche de Rayda, sans promesse de résultat"],
+      details: ["Disque blanc nacré orné de feuilles dorées et d’une Fleur de Vie cerclée d’or", "Inscriptions en rouge : « فالله خير حافظا » et « وهو على كل شيء قدير »"],
       priceNote: "Tarif communiqué : 30 TND. Disponibilité à confirmer.",
       missing: ["Dimensions", "Disponibilité"]
     })
@@ -454,7 +461,7 @@
       { slug: "bracelets", name: "Bracelets", description: "Bracelet BaZi sur mesure, bracelet Énergie Amour et bracelet Énergie d’apprentissage.", productIds: ["bracelet-bazi", "bracelet-amour", "accessoires-apprentissage"] },
       { slug: "colliers", name: "Colliers", description: "Collier BaZi composé pour une personne, colliers Énergie d’apprentissage et collier Clé.", productIds: ["collier-bazi", "accessoires-apprentissage", "collier-cle"] },
       { slug: "porte-cles", name: "Porte-clés", description: "Porte-clés énergétiques Amour, Chance, Voyage et Protection, porte-clés de pierre et Arbre de Vie.", productIds: ["porte-cles-pierre", "porte-cles-arbre-vie", "porte-cles-amour", "porte-cles-chance", "porte-cles-voyage", "porte-cles-protection"] },
-      { slug: "portefeuilles", name: "Portefeuille & carte", description: "Le portefeuille Hafidha El Mel en trois couleurs et la carte Million Dollar dorée, à glisser dans votre portefeuille.", productIds: ["portefeuille-hafidha", "carte-million-dollar"] },
+      { slug: "portefeuilles", name: "Portefeuille & carte", description: "Le portefeuille Hafidha El Mel en trois couleurs, la carte Million Dollar dorée et le billet « Le Cash », à glisser dans votre portefeuille.", productIds: ["portefeuille-hafidha", "carte-million-dollar", "billet-cash"] },
       { slug: "objets-dores", name: "Objets dorés", description: "Objets décoratifs dorés, symboles Feng Shui et Trophée d’Amour.", productIds: ["decor-abondance", "cle-de-vie", "fleur-de-vie", "pieces-feng-shui", "grenouille-fortune", "trophee-amour"] },
       { slug: "bouteilles", name: "Bouteilles", description: "Deux bouteilles d’eau en verre d’un litre, imprimées de versets du Coran : l’une pour accompagner les études, l’autre pour l’amour.", productIds: ["bouteille-verre", "bouteille-amour"] },
       { slug: "voiture", name: "Pendentifs voiture", description: "Pendentifs décoratifs à suspendre dans la voiture.", productIds: ["pendentif-voiture-fleur", "pendentif-voiture-ankh"] },
@@ -468,7 +475,7 @@
     // Arabic words are in catalog-ar.mjs (pathsAr).
     paths: [
       { slug: "etudes", icon: "study", name: "Excellence scolaire", summary: "Pour les élèves et les étudiants : étudier avec plus de concentration et de confiance.", description: "La collection Excellence scolaire de Rayda : son livre « Votre excellence est votre choix » en trois éditions, les accessoires Énergie d’apprentissage et la bouteille d’eau en verre aux versets et affirmations.", productIds: ["livre-excellence", "accessoires-apprentissage", "bouteille-verre"] },
-      { slug: "abondance", icon: "money", name: "Abondance", summary: "Pour accueillir l’abondance financière au quotidien.", description: "La collection Abondance de Rayda : le portefeuille Hafidha El Mel avec ses cartes et son exercice pour élargir l’énergie de réception de l’argent, la carte Million Dollar, le décor Abondance au dollar, à la couronne et à l’infini, le collier Clé, le bracelet BaZi, les pièces chinoises Feng Shui et la grenouille de la fortune.", productIds: ["portefeuille-hafidha", "carte-million-dollar", "decor-abondance", "collier-cle", "bracelet-bazi", "pieces-feng-shui", "grenouille-fortune"] },
+      { slug: "abondance", icon: "money", name: "Abondance", summary: "Pour accueillir l’abondance financière au quotidien.", description: "La collection Abondance de Rayda : le portefeuille Hafidha El Mel avec ses cartes et son exercice pour élargir l’énergie de réception de l’argent, la carte Million Dollar, le billet « Le Cash », le décor Abondance au dollar, à la couronne et à l’infini, le collier Clé, le bracelet BaZi, les pièces chinoises Feng Shui et la grenouille de la fortune.", productIds: ["portefeuille-hafidha", "carte-million-dollar", "billet-cash", "decor-abondance", "collier-cle", "bracelet-bazi", "pieces-feng-shui", "grenouille-fortune"] },
       { slug: "amour", icon: "love", name: "Amour", summary: "Pour ouvrir votre cœur à l’énergie de l’amour.", description: "La collection Amour de Rayda : le Trophée d’Amour, un symbole d’amour durable chargé par le Reiki et le Saint Coran, la Bouteille de l’Amour, le porte-clés Amour et le bracelet Énergie Amour en quartz rose.", productIds: ["trophee-amour", "bouteille-amour", "porte-cles-amour", "bracelet-amour"] }
     ],
     products: products

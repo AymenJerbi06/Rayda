@@ -10,9 +10,10 @@ vm.runInNewContext(await readFile(path.join(root, "src/catalog.js"), "utf8"), co
 const catalog = context.window.STORE_CATALOG;
 const configContext = { window: {} };
 vm.runInNewContext(await readFile(path.join(root, "src/site-config.js"), "utf8"), configContext);
-test("catalog has twenty-five unique products in eleven browseable collections", () => {
-  assert.equal(catalog.products.length, 25);
-  assert.equal(new Set(catalog.products.map((x) => x.slug)).size, 25);
+test("catalog has twenty-six unique products in eleven browseable collections", () => {
+  // Rayda's « الكاش » bill (14 December) is the 26th.
+  assert.equal(catalog.products.length, 26);
+  assert.equal(new Set(catalog.products.map((x) => x.slug)).size, 26);
   assert.equal(catalog.collections.length, 11);
   for (const collection of catalog.collections) {
     for (const id of collection.productIds) assert.ok(catalog.products.some((x) => x.id === id));
@@ -22,11 +23,15 @@ test("prices remain evidence-based and unquoted products request confirmation", 
   const bracelet = catalog.products.find((x) => x.id === "bracelet-bazi");
   const necklace = catalog.products.find((x) => x.id === "collier-bazi");
   const wallet = catalog.products.find((x) => x.id === "portefeuille-hafidha");
-  assert.deepEqual(JSON.parse(JSON.stringify(bracelet.price)), { min: 140, max: 180, currency: "TND", confirmationRequired: true });
+  // 14 December: "ثمن براسلاي البازي خليه 180 للكل" (180 TND for every BaZi bracelet) and "ثمن حامل المفاتيح بالاحجار
+  // 200" (the stone keyring); her bill « الكاش » is 20 TND ("الثمن 20د").
+  assert.deepEqual(JSON.parse(JSON.stringify(bracelet.price)), { min: 180, max: 180, currency: "TND", confirmationRequired: false });
   assert.equal(necklace.price.min, 320);
-  // Rayda set the wallet at 120 TND (her notes of 13 November); the stone keyring is still unpriced.
+  // Rayda set the wallet at 120 TND (her notes of 13 November).
   assert.equal(wallet.price.min, 120);
-  assert.equal(catalog.products.find((x) => x.id === "porte-cles-pierre").price, null);
+  assert.equal(catalog.products.find((x) => x.id === "porte-cles-pierre").price.min, 200);
+  assert.equal(catalog.products.find((x) => x.id === "billet-cash").price.min, 20);
+  assert.equal(catalog.products.find((x) => x.id === "porte-cles-arbre-vie").price, null);
   const card = catalog.products.find((x) => x.id === "carte-million-dollar");
   assert.equal(card.variantPrices["Petite · 16 × 5,5 cm"], 45);
   assert.equal(card.variantPrices["Grande · 19 × 6 cm"], 50);
@@ -43,8 +48,11 @@ test("the active storefront uses Issolatej and the organized catalog", () => {
   // products. Since 21 November no gallery shows her photos as she sent them (the user's request): they stay in the
   // folder as references. The BaZi necklace and the Arbre de Vie keyring have no scene; the glass bottle and the Fleur
   // de Vie car pendant have only their scene. The book Tajalliyati 2027 (3 December) brought a scene and four photos.
-  assert.equal(catalog.products.reduce((count, product) => count + product.images.length, 0), 112);
-  for (const product of catalog.products) for (const image of product.images) assert.match(image.src, /-ugc\.jpg$|-ai-[a-z-]+\.jpg$/, image.src);
+  // 14 December: the four photos of the Love bracelet's heart model left with that model, and Rayda's « الكاش » bill came
+  // with her own two photos. They are the one exception to « scenes only »: an image tool cannot redraw a banknote's
+  // printing letter for letter.
+  assert.equal(catalog.products.reduce((count, product) => count + product.images.length, 0), 110);
+  for (const product of catalog.products) for (const image of product.images) assert.match(image.src, product.id === 'billet-cash' ? /\/billet-cash-0[12]\.jpg$/ : /-ugc\.jpg$|-ai-[a-z-]+\.jpg$/, image.src);
 });
 test("the build respects the selected presentation mode and excludes review screenshots", async () => {
   const dist = path.join(root, "dist");
@@ -161,20 +169,22 @@ test("homepage carries the full brand narrative with illustrated categories and 
 test("price variants, unknown prices and selection totals", async () => {
   const {priceLabel,selectionTotal}=await import('../src/commerce-core.js');
   const p=id=>catalog.products.find(p=>p.id===id);
-  assert.equal(priceLabel(p('bracelet-amour'),'Composition avec cœur · tarif à confirmer'),'Tarif à confirmer');
+  // The heart model is no longer made (14 December): the Love bracelet has one price.
+  assert.equal(priceLabel(p('bracelet-amour')),'100 TND');
   assert.equal(priceLabel(p('carte-million-dollar'),'Grande · 19 × 6 cm'),'50 TND');
-  assert.equal(selectionTotal([{productId:'bracelet-bazi',quantity:2}],catalog.products),'280 TND – 360 TND');
-  assert.equal(selectionTotal([{productId:'carte-million-dollar',variant:'Grande · 19 × 6 cm',quantity:2},{productId:'portefeuille-hafidha',quantity:1},{productId:'porte-cles-pierre',quantity:1}],catalog.products),'220 TND + tarifs à confirmer');
+  assert.equal(selectionTotal([{productId:'bracelet-bazi',quantity:2}],catalog.products),'360 TND');
+  assert.equal(selectionTotal([{productId:'carte-million-dollar',variant:'Grande · 19 × 6 cm',quantity:2},{productId:'portefeuille-hafidha',quantity:1},{productId:'porte-cles-arbre-vie',quantity:1}],catalog.products),'220 TND + tarifs à confirmer');
 });
 
 test("search and filters distinguish custom from non-custom pieces", async () => {
   const {filterProducts}=await import('../src/commerce-core.js');
-  assert.equal(filterProducts(catalog.products,{mode:'custom'}).length,4);
+  // The stone keyring is made from the client's BaZi map since 14 December.
+  assert.equal(filterProducts(catalog.products,{mode:'custom'}).length,5);
   assert.equal(filterProducts(catalog.products,{mode:'ready'}).length,21);
   assert.equal(filterProducts(catalog.products,{search:'energie amour'}).length,1);
   assert.equal(filterProducts(catalog.products,{search:'no-such-piece'}).length,0);
   const sorted=filterProducts(catalog.products,{sort:'price-asc'});
-  assert.equal(sorted[0].id,'porte-cles-amour'); // the energy keyrings, 30 TND, in catalogue order
+  assert.equal(sorted[0].id,'billet-cash'); // Rayda's bill, 20 TND
   assert.equal(sorted.at(-1).price,null);
 });
 
@@ -281,8 +291,8 @@ test("each review opens its real screenshot: one button per review, with profile
 test("delivery is 7 TND on every order and the phone number is asked twice at checkout", async () => {
   const { DELIVERY_FEE, selectionTotalWithDelivery } = await import('../src/commerce-core.js');
   assert.equal(DELIVERY_FEE, 7);
-  assert.equal(selectionTotalWithDelivery([{productId:'bracelet-bazi',quantity:2}],catalog.products),'287 TND – 367 TND');
-  assert.equal(selectionTotalWithDelivery([{productId:'porte-cles-pierre',quantity:1}],catalog.products),'7 TND + tarifs à confirmer');
+  assert.equal(selectionTotalWithDelivery([{productId:'bracelet-bazi',quantity:2}],catalog.products),'367 TND');
+  assert.equal(selectionTotalWithDelivery([{productId:'porte-cles-arbre-vie',quantity:1}],catalog.products),'7 TND + tarifs à confirmer');
   for (const page of ['checkout', 'ar/checkout']) {
     const html = await readFile(path.join(root, 'dist', page, 'index.html'), 'utf8');
     assert.match(html, /name="phone"[^>]*required/);
@@ -402,16 +412,18 @@ test("AI photos follow each lifestyle scene instead of Rayda's photos, colours s
       assert.ok(image.alt.length > 10);
     }
   }
-  assert.equal(ai.reduce((n, p) => n + p.images.filter((image) => image.src.includes('-ai-')).length, 0), 89);
+  assert.equal(ai.reduce((n, p) => n + p.images.filter((image) => image.src.includes('-ai-')).length, 0), 85);
   // Rayda sells the wallet in green, yellow and red only: no pink photo, and the group photo shows three.
   assert.ok(!catalog.products.find((p) => p.id === 'portefeuille-hafidha').images.some((image) => /rose|ai-couleurs/.test(image.src)));
   // The wallet's colour is chosen from the client's birth date, so it has no colour buttons.
   const wallet = catalog.products.find((p) => p.id === 'portefeuille-hafidha');
   assert.equal(wallet.options?.variant, undefined);
   assert.equal(wallet.variantImageIndex, undefined);
+  // The Love bracelet's heart model is no longer made (14 December): no model to pick, no heart photo.
   const amour = catalog.products.find((p) => p.id === 'bracelet-amour');
-  assert.match(amour.images[amour.variantImageIndex['Quartz rose uni · 100 TND']].src, /-ai-uni-wrist\.jpg$/);
-  assert.match(amour.images[amour.variantImageIndex['Composition avec cœur · tarif à confirmer']].src, /-ai-coeur-wrist\.jpg$/);
+  assert.equal(amour.options?.variant, undefined);
+  assert.equal(amour.variantImageIndex, undefined);
+  assert.ok(!amour.images.some((image) => /coeur/.test(image.src)));
   if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
   const fr = await readFile(path.join(root, 'dist/products/bracelet-bazi/index.html'), 'utf8');
   assert.match(fr, /Les photos sont des mises en scène créées à partir des photos de Rayda\. Votre pièce est composée pour vous/);
@@ -456,10 +468,17 @@ test("emphasis.css is on every page, never sets a typeface, and personalised pie
     const html = await readFile(path.join(root, file), 'utf8');
     assert.ok(html.indexOf('/emphasis.css') > html.indexOf('/layers.css'), file);
   }
-  for (const id of ['bracelet-bazi', 'collier-bazi', 'portefeuille-hafidha']) {
-    assert.match(await readFile(path.join(root, 'dist/products/' + id + '/index.html'), 'utf8'), /class="s-tailored"><b>Composé pour vous, pas choisi sur catalogue\.<\/b> Vous ne choisissez/);
-    assert.match(await readFile(path.join(root, 'dist/ar/products/' + id + '/index.html'), 'utf8'), /class="s-tailored"><b>تُصنع لكم أنتم، لا حسب الاختيار\.<\/b> لا تختارون/);
+  // Rayda, 14 December: the box says how the piece is prepared from the birth date, never what the client doesn't choose
+  // ("مش نقولولهم لي تختارون"); her own sentence for the BaZi necklace, the same wording for her other pieces.
+  for (const id of ['bracelet-bazi', 'collier-bazi', 'portefeuille-hafidha', 'porte-cles-pierre']) {
+    const fr = await readFile(path.join(root, 'dist/products/' + id + '/index.html'), 'utf8');
+    const ar = await readFile(path.join(root, 'dist/ar/products/' + id + '/index.html'), 'utf8');
+    assert.match(fr, /class="s-tailored"><b>Préparé pour vous\.<\/b> (Le bracelet est préparé|Le collier est préparé|Le porte-clés est préparé|La couleur de votre portefeuille est choisie) selon votre date de naissance/, id);
+    assert.match(ar, /class="s-tailored"><b>تُحضَّر لك أنت\.<\/b> يتم (إعداد|اختيار)/, id);
+    assert.doesNotMatch(fr, /Vous ne choisissez|pas choisi sur catalogue/, id);
+    assert.doesNotMatch(ar, /لا تختارون|لا حسب الاختيار/, id);
   }
+  assert.match(await readFile(path.join(root, 'dist/ar/products/collier-bazi/index.html'), 'utf8'), /يتم إعداد القلادة بحسب تاريخ ميلادك، وبناءً على هذا يقع اختيار الأحجار التي تتناسب مع خريطتك الطاقية\./);
   assert.doesNotMatch(await readFile(path.join(root, 'dist/products/decor-abondance/index.html'), 'utf8'), /s-tailored/);
 });
 test("motion.css and motion.js load last on every page, respect reduced motion and never set a typeface", async () => {
@@ -475,9 +494,11 @@ test("motion.css and motion.js load last on every page, respect reduced motion a
     assert.ok(html.indexOf('/motion.css') > html.indexOf('/emphasis.css'), file);
     assert.match(html, /<script defer src="\/src\/motion\.js"><\/script>/, file);
   }
-  // Miller's law: the checkout form is cut into three numbered groups.
+  // Miller's law: the checkout form is cut into numbered groups: you, delivery, the birth date for a piece made for
+  // you, and (14 December) the student for the book « Votre excellence est votre choix ». commerce.js numbers the
+  // groups that are shown, in order.
   for (const file of ['dist/checkout/index.html', 'dist/ar/checkout/index.html']) {
-    assert.equal(((await readFile(path.join(root, file), 'utf8')).match(/class="s-form-step"/g) || []).length, 3, file);
+    assert.equal(((await readFile(path.join(root, file), 'utf8')).match(/class="s-form-step"/g) || []).length, 4, file);
   }
 });
 test("Rayda's welcome and who-is texts lead the home pages, in French and in Arabic", async () => {
@@ -514,11 +535,9 @@ test("Rayda's book: three editions at 35, 42 and 45 TND, and her baccalaureate t
   const js = await readFile(path.join(root, 'src/commerce.js'), 'utf8');
   assert.match(js, /data-for-variants/);
   // Every printed edition has its price, so "the price is given when we call you" waits, hidden, for the PDF (its
-  // price is still to confirm, 3 December 2026), as it does for the heart model of the Énergie Amour bracelet.
+  // price is still to confirm, 3 December 2026).
   const fr = await readFile(path.join(root, 'dist/products/livre-excellence/index.html'), 'utf8');
-  assert.match(fr, /<p class="s-small s-price-hint" data-price-unknown hidden>Le prix vous est donné/);
-  const amour = await readFile(path.join(root, 'dist/products/bracelet-amour/index.html'), 'utf8');
-  assert.match(amour, /<p class="s-small s-price-hint" data-price-unknown hidden>Le prix vous est donné/);
+  assert.match(fr, /<p class="s-small s-price-hint" data-price-unknown hidden>Le prix vous est confirmé avec votre commande/);
   assert.match(js, /\[data-price-unknown\]/);
 });
 test("the learning accessories are prepared from the birth date: 100 TND for the bracelet and the cord necklace, 130 TND for the gold chain", async () => {
@@ -622,7 +641,7 @@ test("the bottle, the key necklace and the Feng Shui coins: her prices, her own 
   // with the wallet, the card and the dollar-crown-infinity décor. The Clé de Vie is not in her list.
   const pieces = (slug) => [...catalog.paths.find((p) => p.slug === slug).productIds];
   assert.deepEqual(pieces('etudes'), ['livre-excellence', 'accessoires-apprentissage', 'bouteille-verre']);
-  assert.deepEqual(pieces('abondance'), ['portefeuille-hafidha', 'carte-million-dollar', 'decor-abondance', 'collier-cle', 'bracelet-bazi', 'pieces-feng-shui', 'grenouille-fortune']);
+  assert.deepEqual(pieces('abondance'), ['portefeuille-hafidha', 'carte-million-dollar', 'billet-cash', 'decor-abondance', 'collier-cle', 'bracelet-bazi', 'pieces-feng-shui', 'grenouille-fortune']);
   if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
   const page = (p) => readFile(path.join(root, 'dist', p, 'index.html'), 'utf8');
   const checks = [
@@ -776,12 +795,12 @@ test("the love bottle and the four energy keyrings: her prices, her texts word f
 });
 test("eight groups that show every piece, one photo of each group's pieces together, and a header whose controls read as buttons (21 November 2026)", async () => {
   const { shopGroups } = await import('../src/shop-pages.mjs');
-  // Every one of the 25 pieces is in one of the eight groups the home page, the Boutique, the header panel and the menu show.
+  // Every one of the 26 pieces is in one of the eight groups the home page, the Boutique, the header panel and the menu show.
   assert.deepEqual(shopGroups.map((g) => g.slug), ['bracelets', 'colliers', 'porte-cles', 'portefeuilles', 'objets-dores', 'bouteilles', 'voiture', 'livres']);
   const grouped = new Set(shopGroups.flatMap((g) => g.product ? [g.product] : [...catalog.collections.find((c) => c.slug === g.slug).productIds]));
   assert.deepEqual([...catalog.products.filter((p) => !grouped.has(p.id)).map((p) => p.id)], []);
   assert.deepEqual([...catalog.collections.find((c) => c.slug === 'bouteilles').productIds], ['bouteille-verre', 'bouteille-amour']);
-  assert.deepEqual([...catalog.collections.find((c) => c.slug === 'portefeuilles').productIds], ['portefeuille-hafidha', 'carte-million-dollar']);
+  assert.deepEqual([...catalog.collections.find((c) => c.slug === 'portefeuilles').productIds], ['portefeuille-hafidha', 'carte-million-dollar', 'billet-cash']);
   assert.ok(!catalog.collections.find((c) => c.slug === 'objets-dores').productIds.includes('carte-million-dollar'));
   if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
   const page = (file) => readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
@@ -1067,7 +1086,7 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
   assert.doesNotMatch(calm.replace(/\/\*[\s\S]*?\*\//g, ''), /font-family|font\s*:/, 'sizes only, the same typefaces');
   const homeJs = await readFile(path.join(root, 'src/home.js'), 'utf8');
   const { heroWelcomeScript } = await import('../src/home-chapters.mjs');
-  assert.ok(heroWelcomeScript.includes("more.textContent = rtl ? 'اقرأوا كلمة رايدا كاملة' : 'Lire tout le mot de Rayda';"));
+  assert.ok(heroWelcomeScript.includes("more.textContent = rtl ? 'اقرؤوا كلمة رايدا كاملة' : 'Lire tout le mot de Rayda';"));
   assert.ok(homeJs.includes("guide.classList.add('is-ready');"));
   // What the site offers, under her words: four links, each drawn as a leaf in the site's leaf style (9 December 2026),
   // in both languages; and the sprig on her photo's frame. Filled drawings, the parts that move marked lv-leaf/lv-body.
@@ -1171,4 +1190,59 @@ test("the first screen, checked against the design skills: there from the first 
   assert.ok(homeJs.includes("heroSection.classList.toggle('is-resting', !heroInView || document.hidden);") && homeJs.includes("document.addEventListener('visibilitychange', rest);"));
   assert.ok(!homeJs.includes("more.textContent ="), 'the welcome is no longer set by src/home.js');
   assert.ok(homeJs.includes('var hero = heroSection || guide.previousElementSibling;'), 'the bar of chapters watches the first screen itself, not the script beside it');
+});
+test("Rayda's messages of 14 December: the student for her book, « الكاش », the Love bracelet, the contact form and the sort menu", async () => {
+  const byId = (id) => catalog.products.find((p) => p.id === id);
+  // "بالنسبة لكتاب تالّقك هو اختيارك لازمني تاريخ ولادة التلميذ و اسمه": the checkout asks for the student.
+  assert.equal(byId('livre-excellence').student, true);
+  assert.ok(catalog.products.filter((p) => p.student).every((p) => p.id === 'livre-excellence'));
+  // The line saying the meaning "belongs to the approach" is gone everywhere, with « selon la démarche de Rayda ».
+  assert.ok(catalog.products.every((p) => !(p.details || []).some((line) => /démarche de (Rayda|la créatrice)/.test(line))), 'no « démarche » line');
+  const amour = byId('bracelet-amour');
+  assert.equal(amour.readDescription, true);
+  assert.equal(amour.benefits, undefined);
+  const cash = byId('billet-cash');
+  assert.equal(cash.price.min, 20);
+  assert.deepEqual([...cash.collections], ['portefeuilles']);
+  assert.equal(cash.custom, false);
+  assert.equal(cash.readDescription, true);
+  if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
+  const page = (file) => readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
+  for (const [file, step, name, birth] of [['checkout', 'Pour préparer le livre', 'Prénom de l’élève', 'Date de naissance de l’élève'], ['ar/checkout', 'لتحضير الكتاب', 'اسم التلميذ', 'تاريخ ولادة التلميذ']]) {
+    const html = await page(file);
+    assert.match(html, /<div class="s-personal s-student" data-student-fields hidden>/, file);
+    for (const words of [step, name, birth]) assert.ok(html.includes(words), file + ': ' + words);
+    assert.match(html, /name="studentName"[^>]*required disabled/, file);
+    assert.match(html, /name="studentBirthDate" type="date"[^>]*required disabled/, file);
+  }
+  assert.ok((await page('products/livre-excellence')).includes('avec le prénom de l’élève et sa date de naissance'));
+  assert.ok((await page('ar/products/livre-excellence')).includes('مع اسم التلميذ وتاريخ ولادته'));
+  // Her bill: her words in both languages, her price, and a line that sends visitors to her description.
+  const cashFr = await page('products/billet-cash'), cashAr = await page('ar/products/billet-cash');
+  assert.match(cashFr, /<h1[^>]*>Le Cash<\/h1>/);
+  assert.match(cashAr, /<h1[^>]*>الكاش<\/h1>/);
+  assert.ok(cashFr.includes('Cette méthode repose sur le principe selon lequel le subconscient ne fait pas de distinction entre la réalité et l’imagination.'));
+  assert.ok(cashAr.includes('هذه عملة ورقية من فئة الـ100 دولار معززة بكودين للوفرة المالية'));
+  assert.ok(cashAr.includes('الورقة المالية مشحونة بطاقة ريكي المال و القرآن الكريم'));
+  assert.match(cashFr, /20 TND/);
+  assert.ok(cashFr.includes('<p class="s-read-description"><a href="#description">Pour vous faire une idée claire de la pièce, merci de lire sa description. <span aria-hidden="true">↓</span></a></p>'));
+  assert.ok(cashAr.includes('<p class="s-read-description"><a href="#description">لأخذ فكرة واضحة عن القطعة نرجو منك قراءة الوصف. <span aria-hidden="true">↓</span></a></p>'));
+  assert.match(cashFr, /id="description"/);
+  // The Love bracelet: her description leads the page, the line replaces our two bullet points, no « spiritual meaning ».
+  const amourAr = await page('ar/products/bracelet-amour');
+  assert.ok(amourAr.includes('<p class="s-read-description">لأخذ فكرة واضحة عن القطعة نرجو منك قراءة الوصف.</p>'));
+  assert.doesNotMatch(amourAr, /class="s-benefits"|المعنى الروحي|مرتبط بطاقة الحب واللطف/);
+  assert.doesNotMatch(await page('products/bracelet-amour'), /class="s-benefits"|signification spirituelle|Associé à l'énergie d'amour/);
+  // Contact: the goal she asked visitors to name, and a message focused on it.
+  const contactAr = await page('ar/contact'), contactFr = await page('contact');
+  assert.match(contactAr, /<label>الهدف الذي تريد تحقيقه<input name="subject"/);
+  assert.ok(contactAr.includes('placeholder="ركّز على الهدف الذي تريد الوصول إليه…"'));
+  assert.doesNotMatch(contactAr, /رغبتكم الحالية|التعارف/);
+  assert.match(contactFr, /<label>L’objectif que vous souhaitez atteindre<input name="subject"/);
+  const js = await readFile(path.join(root, 'src/commerce.js'), 'utf8');
+  assert.ok(js.includes("'\\nL’objectif que je souhaite atteindre : ' + goal"));
+  assert.ok((await readFile(path.join(root, 'src/contact-ar.js'), 'utf8')).includes('"\\nالهدف الذي أريد تحقيقه: " + goal'));
+  // The sort menu says it in words: Rayda didn't understand « تصاعديًا / تنازليًا ».
+  assert.ok((await page('ar/boutique')).includes('السعر: من الأقل إلى الأعلى'));
+  assert.match(await page('collections/all'), /Prix[  ]: du moins cher au plus cher/);
 });

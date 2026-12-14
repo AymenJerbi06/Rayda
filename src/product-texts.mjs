@@ -11,6 +11,8 @@
 // Her money frog and love trophy (19 November): her texts in both languages. Her French trophy text was cut off after
 // its first "why now" point in the screenshots, so its heading, its last two points and its closing line are translated
 // from her Arabic; her Arabic trophy heading drops the name in front of it ("رمز الحب (Trophée d'Amour): ").
+// Her « الكاش » bill (14 December): her texts in both languages; the opening paragraph is the catalog description, her
+// second paragraph is here. The headings are taken from her own words (« chèque d’abondance », « شيك للوفرة »).
 const bazi = {
   fr: {
     "title": "Une pièce qui porte votre empreinte",
@@ -861,6 +863,20 @@ const bouteilleAmour = {
     ]
   }
 };
+const billetCash = {
+  fr: {
+    "title": "Un chèque d’abondance",
+    "intro": [
+      "Cette méthode repose sur le principe selon lequel le subconscient ne fait pas de distinction entre la réalité et l’imagination. L’idée est donc de mobiliser ses capacités afin de générer l’énergie, d’attirer les opportunités et de favoriser la mise en place des causes nécessaires à la concrétisation de cette abondance dans le monde matériel."
+    ]
+  },
+  ar: {
+    "title": "شيك للوفرة",
+    "intro": [
+      "و هنا تم استثمار فكرة أن اللاوعي لا يميز بين الحقيقة و الخيال ليتم تجنيد قدراته لإيجاد الطاقة و الأسباب الكفيلة بتحقيق هذه الوفرة في العالم المادي."
+    ]
+  }
+};
 export const productTexts = {
   'bracelet-bazi': bazi,
   'collier-bazi': bazi,
@@ -878,7 +894,8 @@ export const productTexts = {
   'collier-cle': collierCle,
   'grenouille-fortune': grenouilleFortune,
   'trophee-amour': tropheeAmour,
-  'bouteille-amour': bouteilleAmour
+  'bouteille-amour': bouteilleAmour,
+  'billet-cash': billetCash
 };
 
 // A text that replaces the one above for one choice only, keyed on the catalogue's French value of that choice.

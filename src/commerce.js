@@ -98,6 +98,17 @@ function renderSelection() {
     box.querySelector('[data-personal-bazi]').hidden = !hasBazi;
     box.querySelector('[data-personal-wallet]').hidden = !hasWallet;
   });
+  // « Votre excellence est votre choix » is prepared for one student: their first name and birth date.
+  const needsStudent = items.some(item => products.find(p => p.id === item.productId)?.student);
+  document.querySelectorAll('[data-student-fields]').forEach(box => {
+    box.hidden = !needsStudent;
+    box.querySelectorAll('input').forEach(input => { input.disabled = !needsStudent; });
+    box.querySelector('[name="studentBirthDate"]').max = new Date().toISOString().slice(0, 10);
+  });
+  // The form's steps are numbered in the order they are shown (no « 2 » for a PDF that needs no address).
+  document.querySelectorAll('[data-selection-form]').forEach(form => {
+    [...form.querySelectorAll('.s-form-step b')].filter(b => !b.closest('[hidden]')).forEach((b, i) => { b.textContent = String(i + 1); });
+  });
   scheduleQuote();
   const form = document.querySelector('[data-selection-form]');
   if (form) {
@@ -318,12 +329,14 @@ function problemText(problem) {
     sold_out: 'نفدت «' + name + '» للتوّ: أزيلوها من سلتكم للمواصلة.',
     not_enough: 'لم يبقَ من «' + name + '» إلا ' + problem.left + ': عدّلوا الكمية للمواصلة.',
     stock_changed: 'طُلبت قطعة للتوّ من قِبل شخص آخر. تثبّتوا من سلتكم وأعيدوا المحاولة.',
-    phone_mismatch: 'الرقمان غير متطابقين.', birth_date: 'أدخلوا تاريخ ميلادكم.', email: 'أدخلوا بريدًا إلكترونيًا صحيحًا.', address: 'أدخلوا عنوانكم الكامل ومدينتكم.'
+    phone_mismatch: 'الرقمان غير متطابقين.', birth_date: 'أدخلوا تاريخ ميلادكم.',
+    student_name: 'أدخلوا اسم التلميذ.', student_birth_date: 'أدخلوا تاريخ ولادة التلميذ.', email: 'أدخلوا بريدًا إلكترونيًا صحيحًا.', address: 'أدخلوا عنوانكم الكامل ومدينتكم.'
   } : {
     sold_out: '« ' + name + ' » vient d’être épuisé : retirez-le de votre panier pour continuer.',
     not_enough: 'Il ne reste que ' + problem.left + ' « ' + name + ' » : ajustez la quantité pour continuer.',
     stock_changed: 'Une pièce vient d’être commandée par quelqu’un d’autre. Vérifiez votre panier et réessayez.',
-    phone_mismatch: 'Les deux numéros ne correspondent pas.', birth_date: 'Indiquez votre date de naissance.', email: 'Indiquez une adresse e-mail valide.', address: 'Indiquez votre adresse complète et votre ville.'
+    phone_mismatch: 'Les deux numéros ne correspondent pas.', birth_date: 'Indiquez votre date de naissance.',
+    student_name: 'Indiquez le prénom de l’élève.', student_birth_date: 'Indiquez la date de naissance de l’élève.', email: 'Indiquez une adresse e-mail valide.', address: 'Indiquez votre adresse complète et votre ville.'
   };
   return words[problem.reason] || words.stock_changed;
 }
@@ -403,7 +416,9 @@ if (selectionForm) {
       name: field('name'), phone: field('phone'), phoneConfirm: field('phoneConfirm'), email: field('email'),
       address: field('address'), city: field('city'), postalCode: field('postalCode'),
       // Empty unless the selection holds a custom piece (the fields are disabled otherwise).
-      birthDate: field('birthDate'), goals: field('goals')
+      birthDate: field('birthDate'), goals: field('goals'),
+      // Empty unless the selection holds the book « Votre excellence est votre choix ».
+      studentName: field('studentName'), studentBirthDate: field('studentBirthDate')
     };
     submit.disabled = true;
     submit.innerHTML = '';
@@ -442,3 +457,15 @@ if (selectionForm) {
 const contact = document.querySelector('[data-contact-form]');
 const piece = new URLSearchParams(location.search).get('piece');
 if (contact && piece && products.some(p=>p.name===piece)) contact.elements.message.value='Bonjour Rayda, je souhaite en savoir plus sur : '+piece+'.';
+// The contact form asks for the goal the visitor wants to reach (Rayda, 14 December). guidance.js, the page's original
+// script, writes the WhatsApp message and is kept as it was; this runs after it and labels the goal line, or leaves the
+// line out when no goal was written.
+if (contact) contact.addEventListener('submit', () => {
+  const result = contact.querySelector('.g-form-result');
+  if (result.hidden) return;
+  const data = new FormData(contact);
+  const name = String(data.get('name') || '').trim(), message = String(data.get('message') || '').trim();
+  const goal = String(data.get('subject') || '').trim();
+  const text = 'Bonjour Rayda, je m’appelle ' + name + '.' + (goal ? '\nL’objectif que je souhaite atteindre : ' + goal : '') + '\n\n' + message;
+  result.querySelector('a').href = document.querySelector('.g-contact-phone').href + '?text=' + encodeURIComponent(text);
+});

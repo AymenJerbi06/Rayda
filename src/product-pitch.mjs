@@ -34,6 +34,10 @@ export const productPitch = {
     fr: 'Une carte dorée à glisser dans votre portefeuille ou à poser sur votre bureau.',
     ar: 'كرت ذهبي تضعونه في محفظتكم أو على مكتبكم.'
   },
+  'billet-cash': {
+    fr: 'Un billet de 100 dollars renforcé par deux codes d’abondance financière, à glisser dans votre portefeuille ou à utiliser comme chèque d’abondance.',
+    ar: 'عملة ورقية من فئة 100 دولار معززة بكودين للوفرة المالية، توضع في حافظة المال أو تُستعمل كشيك للوفرة.'
+  },
   'decor-abondance': {
     fr: 'Un décor doré qui réunit le dollar, la couronne et l’infini.',
     ar: 'ديكور ذهبي يجمع رمز الدولار والتاج الملكي ورمز اللانهاية.'
@@ -110,24 +114,31 @@ export const productPitch = {
   }
 };
 
-// The ordering steps match the checkout: no online payment, Rayda calls, delivery paid on arrival.
+// The ordering steps match the checkout: no online payment; the client writes the address, Rayda confirms the order
+// (she doesn't call to check the address, 14 December); delivery paid on arrival.
 export const orderSteps = {
   fr: {
     title: 'Comment ça se passe',
     custom: [
       ['Vous commandez', 'Vous indiquez votre date de naissance, sans rien payer en ligne.'],
-      ['Nous vous contactons', 'Pour confirmer votre pièce, le prix et votre adresse.'],
+      ['Rayda confirme votre commande', 'Votre adresse, vous l’indiquez vous-même en commandant.'],
       ['Vous recevez votre pièce', 'Livraison en Tunisie, paiement à la livraison.']
     ],
     ready: [
       ['Vous commandez', 'Sans rien payer en ligne.'],
-      ['Nous vous contactons', 'Pour confirmer la pièce, le prix et votre adresse.'],
+      ['Rayda confirme votre commande', 'Votre adresse, vous l’indiquez vous-même en commandant.'],
       ['Vous recevez votre pièce', 'Livraison en Tunisie, paiement à la livraison.']
     ],
     // Books: the printed book is delivered; the PDF is sent by email after payment.
     book: [
       ['Vous commandez', 'Le livre imprimé ou le PDF, sans rien payer en ligne.'],
-      ['Nous vous contactons', 'Pour confirmer la commande, le prix et, pour le livre imprimé, votre adresse.'],
+      ['Rayda confirme votre commande', 'Pour le livre imprimé, vous indiquez vous-même votre adresse en commandant.'],
+      ['Vous recevez votre livre', 'Imprimé : livré en Tunisie, paiement à la livraison. PDF : envoyé par e-mail après le paiement.']
+    ],
+    // « Votre excellence est votre choix »: the same, with the student's first name and birth date.
+    student: [
+      ['Vous commandez', 'Le livre imprimé ou le PDF, avec le prénom de l’élève et sa date de naissance, sans rien payer en ligne.'],
+      ['Rayda confirme votre commande', 'Pour le livre imprimé, vous indiquez vous-même votre adresse en commandant.'],
       ['Vous recevez votre livre', 'Imprimé : livré en Tunisie, paiement à la livraison. PDF : envoyé par e-mail après le paiement.']
     ]
   },
@@ -135,17 +146,22 @@ export const orderSteps = {
     title: 'كيف تتم العملية',
     custom: [
       ['تطلبون القطعة', 'تُدخلون تاريخ ميلادكم، دون أي دفع عبر الإنترنت.'],
-      ['يقع الاتصال بكم', 'لتأكيد قطعتكم والسعر وعنوانكم.'],
+      ['تؤكّد رايدا طلبكم', 'عنوانكم تكتبونه بأنفسكم عند الطلب.'],
       ['تستلمون قطعتكم', 'التوصيل في تونس والدفع عند الاستلام.']
     ],
     ready: [
       ['تطلبون القطعة', 'دون أي دفع عبر الإنترنت.'],
-      ['يقع الاتصال بكم', 'لتأكيد القطعة والسعر وعنوانكم.'],
+      ['تؤكّد رايدا طلبكم', 'عنوانكم تكتبونه بأنفسكم عند الطلب.'],
       ['تستلمون قطعتكم', 'التوصيل في تونس والدفع عند الاستلام.']
     ],
     book: [
       ['تطلبون الكتاب', 'الكتاب الورقي أو نسخة PDF، دون أي دفع عبر الإنترنت.'],
-      ['يقع الاتصال بكم', 'لتأكيد الطلب والسعر، وعنوانكم بالنسبة إلى الكتاب الورقي.'],
+      ['تؤكّد رايدا طلبكم', 'بالنسبة إلى الكتاب الورقي، تكتبون عنوانكم بأنفسكم عند الطلب.'],
+      ['تستلمون كتابكم', 'الكتاب الورقي: التوصيل في تونس والدفع عند الاستلام. نسخة PDF: تُرسَل عبر البريد الإلكتروني بعد الدفع.']
+    ],
+    student: [
+      ['تطلبون الكتاب', 'الكتاب الورقي أو نسخة PDF، مع اسم التلميذ وتاريخ ولادته، دون أي دفع عبر الإنترنت.'],
+      ['تؤكّد رايدا طلبكم', 'بالنسبة إلى الكتاب الورقي، تكتبون عنوانكم بأنفسكم عند الطلب.'],
       ['تستلمون كتابكم', 'الكتاب الورقي: التوصيل في تونس والدفع عند الاستلام. نسخة PDF: تُرسَل عبر البريد الإلكتروني بعد الدفع.']
     ]
   }

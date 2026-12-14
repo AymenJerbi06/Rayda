@@ -191,6 +191,14 @@ body.s-dialog-open{overflow:hidden}.s-selection,.s-lightbox{color:var(--ink);bac
 .s-pdp .s-buy-row>button{min-width:0}
 .s-pdp .s-add{min-height:56px}
 .s-pdp .s-benefits{grid-template-columns:1fr;margin:22px 0 0}
+/* Pieces where Rayda wants her own description read instead of bullet points. */
+.s-read-description{margin:22px 0 0;padding:15px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:14.5px;line-height:1.6;font-weight:500}
+.s-read-description a{color:var(--forest);text-decoration:underline;text-underline-offset:3px}
+.s-read-description a:hover{color:var(--green)}
+/* The checkout's delivery fields in one column, like its other groups: the product page's older .s-delivery row laid
+   them side by side and squeezed the address on phones. */
+.s-checkout-form .s-delivery{display:block;padding:0;margin-top:0}
+.s-checkout-form .s-delivery .s-form-step{font-size:13px;line-height:inherit}
 .s-pdp-review{margin-top:24px}
 .s-pdp-review figcaption a{text-decoration:underline;text-underline-offset:3px}
 .s-pdp-steps{margin-top:30px}

@@ -89,7 +89,7 @@ function relayOn(mode = { send: 'ok', status: 'ok' }) {
   };
 }
 const watchdog = async () => (await handlers.notifyWatchdog(new Request(site + '/functions/notifyWatchdog', { method: 'POST' }))).json();
-const bracelet = { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], client };
+const bracelet = { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1 }], client };
 const minutesAgo = m => Date.now() - m * 60000;
 
 /* ---------------------------------------------------------------- the shop */
@@ -274,7 +274,7 @@ await check('admin: settings check the backup e-mail and the delivery fee', asyn
   assert.equal((await admin({ action: 'saveSettings', backupEmail: 'pas-un-email' })).body.reason, 'backupEmail');
   const r = await admin({ action: 'saveSettings', deliveryFee: 8, backupEmail: 'Backup@Example.tn' });
   assert.deepEqual(r.body.settings, { deliveryFee: 8, backupEmail: 'backup@example.tn', notifyAgent: true });
-  assert.equal((await (await post('shop', { action: 'quote', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }] })).json()).delivery, 8);
+  assert.equal((await (await post('shop', { action: 'quote', items: [{ productId: 'bracelet-amour', quantity: 1 }] })).json()).delivery, 8);
   await admin({ action: 'saveSettings', deliveryFee: 7 });
   assert.equal((await admin({ action: 'settings' })).body.agentReady, false);
 });
@@ -388,7 +388,7 @@ await check('assistant: only Rayda; the key works only once it is a secret', asy
 await check('assistant: « OK » to the one order waiting confirms it, takes the piece and asks about the last ones', async () => {
   for (const o of tables.Order.filter(o => o.status === 'Nouvelle')) o.status = 'Annulée';
   await admin({ action: 'stock', productId: 'bracelet-amour', stock: 3, soldOut: false });
-  await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], client }); await settle();
+  await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1 }], client }); await settle();
   const pending = (await ask({ action: 'pending' })).body;
   assert.match(pending.say, /1 commande attend votre OK : [A-Z0-9]{4} — Sirine B\., 107 TND \(Bracelet Énergie Amour\)/);
   const r = (await ask({ action: 'confirm' })).body;
@@ -399,7 +399,7 @@ await check('assistant: « OK » to the one order waiting confirms it, takes the
   assert.match((await ask({ action: 'confirm', order: r.number })).body.say, /déjà « Confirmée »/);
 });
 await check('assistant: with two orders waiting, it asks which; the last four characters are enough', async () => {
-  for (let i = 0; i < 2; i++) await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], client });
+  for (let i = 0; i < 2; i++) await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1 }], client });
   await settle();
   const which = (await ask({ action: 'confirm' })).body;
   assert.deepEqual([which.ok, which.reason, which.candidates.length], [false, 'which', 2]); assert.match(which.say, /4 derniers caractères/);
@@ -424,7 +424,7 @@ await check('assistant: stock by the piece\'s name, added to, and never for a pi
 await check('assistant: a promo code made by message works on the site at once, and can be stopped', async () => {
   const r = (await ask({ action: 'createPromo', code: 'noel 15', type: 'percent', value: 15, limit: 20 })).body;
   assert.match(r.say, /Code NOEL15 créé : −15 % sur les pièces \(pas sur la livraison\), 20 utilisations\./);
-  const quote = async () => (await (await post('shop', { action: 'quote', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], promoCode: 'NOEL15' })).json());
+  const quote = async () => (await (await post('shop', { action: 'quote', items: [{ productId: 'bracelet-amour', quantity: 1 }], promoCode: 'NOEL15' })).json());
   assert.equal((await quote()).discount.min, 15);
   await ask({ action: 'promoActive', code: 'noel15', active: false });
   assert.equal((await quote()).problems[0].reason, 'promo_inactive');
@@ -472,11 +472,24 @@ await check('weeklyReport: on Saturday, the week\'s numbers and the question abo
 await check('every message failed: the backup e-mail down too, the log says so and nothing breaks', async () => {
   secretValues = { EMAIL_DOWN: '1' };
   try {
-    const res = await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' }], client });
+    const res = await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1 }], client });
     assert.equal(res.status, 200); await settle();
     const log = tables.Notification.at(-1);
     assert.deepEqual([log.status, log.channel], ['failed', 'email']); assert.match(log.error, /email down/);
   } finally { secretValues = {}; }
+});
+
+await check('shop: the book « Votre excellence est votre choix » asks for the student, keeps it and tells Rayda (14 December)', async () => {
+  const book = { productId: 'livre-excellence', quantity: 1, variant: 'Primaire', format: 'Livre imprimé' };
+  const refused = await post('shop', { action: 'order', items: [book], client });
+  assert.equal(refused.status, 409);
+  assert.deepEqual((await refused.json()).problems.map(p => p.reason).sort(), ['student_birth_date', 'student_name']);
+  const before = mails.length;
+  const res = await post('shop', { action: 'order', items: [book], client: Object.assign({ studentName: 'Yassine', studentBirthDate: '2016-03-01' }, client) });
+  assert.equal(res.status, 200); await settle();
+  const order = tables.Order.at(-1);
+  assert.deepEqual([order.studentName, order.studentBirthDate], ['Yassine', '2016-03-01']);
+  assert.ok(mails.slice(before).some(m => /Élève \(livre\) : Yassine, né\(e\) le 2016-03-01/.test(m.body)));
 });
 
 console.log(`function checks: ${pass} passed, ${fail} failed`);

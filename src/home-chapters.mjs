@@ -42,7 +42,7 @@ export const H = {
       intro: 'Trois étapes, sans rien payer en ligne.',
       steps: [
         ['Vous commandez', 'Sans rien payer en ligne. Pour une pièce composée pour vous, vous indiquez aussi votre date de naissance.'],
-        ['Nous vous contactons', 'Pour confirmer la pièce, le prix et votre adresse.'],
+        ['Rayda confirme votre commande', 'Votre adresse, vous l’indiquez vous-même en commandant.'],
         ['Vous recevez votre pièce', `Livraison en Tunisie pour ${deliveryLabel}, paiement à la livraison.`]
       ],
       shop: 'Voir la boutique', shopHref: '/collections/all/',
@@ -71,7 +71,7 @@ export const H = {
       changes: ['مزيد من الهدوء في الحياة اليومية', 'ثقة أكبر بالنفس', 'علاقة أكثر سكينة بالمال', 'إحساس بالرابط والدعم'],
       label: 'رسائل الزبائن', prev: 'الرسالة السابقة', next: 'الرسالة التالية', of: 'من',
       note: 'كل رسالة تحكي تجربة زبونة. القطع ترافق النيّة والسعي، ولا تضمن أي نتيجة، مالية أو غيرها.',
-      all: 'اقرأوا كل الشهادات', allHref: '/ar/vos-mots/'
+      all: 'اقرؤوا كل الشهادات', allHref: '/ar/vos-mots/'
     },
     order: {
       eyebrow: 'الطلب',
@@ -79,7 +79,7 @@ export const H = {
       intro: 'ثلاث خطوات، دون أي دفع عبر الإنترنت.',
       steps: [
         ['تطلبون القطعة', 'دون أي دفع عبر الإنترنت. وللقطع المُركّبة خصيصًا لكم، تُدخلون أيضًا تاريخ ميلادكم.'],
-        ['يقع الاتصال بكم', 'لتأكيد القطعة والسعر وعنوانكم.'],
+        ['تؤكّد رايدا طلبكم', 'عنوانكم تكتبونه بأنفسكم عند الطلب.'],
         ['تستلمون قطعتكم', `التوصيل في تونس بـ${deliveryLabelAr}، والدفع عند الاستلام.`]
       ],
       shop: 'تصفّحوا المتجر', shopHref: '/ar/boutique/',
@@ -166,7 +166,7 @@ function setWelcome() {
   more.className = 'h-more';
   more.setAttribute('aria-expanded', 'false');
   more.setAttribute('aria-controls', rest.id);
-  more.textContent = rtl ? 'اقرأوا كلمة رايدا كاملة' : 'Lire tout le mot de Rayda';
+  more.textContent = rtl ? 'اقرؤوا كلمة رايدا كاملة' : 'Lire tout le mot de Rayda';
   welcome.insertAdjacentElement('afterend', more);
   more.addEventListener('click', function () {
     welcome.classList.add('is-open');

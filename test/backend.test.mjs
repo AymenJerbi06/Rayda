@@ -35,7 +35,7 @@ async function check(name, fn) {
 }
 const NOW = Date.UTC(2026, 11, 10, 9, 0); // Thursday 10 December 2026, 10:00 in Tunis
 const client = { name: 'Sirine B.', phone: '+216 20 123 456', phoneConfirm: '20123456', address: '12 Rue de Marseille', city: 'Tunis', postalCode: '1002' };
-const amour = { productId: 'bracelet-amour', quantity: 1, variant: 'Quartz rose uni' };
+const amour = { productId: 'bracelet-amour', quantity: 1 };
 
 // ---------------------------------------------------------------- the shop
 await check('nothing counted yet: every piece can be ordered, and no stock moves', async () => {
@@ -124,7 +124,22 @@ await check('a BaZi piece needs the birth date; the phone must match twice', asy
   const r2 = await shop.createOrder(db, catalog, { items: [amour], client: Object.assign({}, client, { phoneConfirm: '20000000' }) }, NOW);
   assert.ok(r2.problems.some(p => p.reason === 'phone_mismatch'));
   const r3 = await shop.createOrder(db, catalog, { items: [bazi], client: Object.assign({}, client, { birthDate: '1990-04-12' }) }, NOW);
-  assert.ok(r3.ok); assert.equal(r3.order.priceToConfirm, true); assert.equal(r3.order.total, 147); assert.equal(r3.order.totalMax, 187);
+  // 180 TND for every BaZi bracelet since 14 December ("خليه 180 للكل"), plus delivery.
+  assert.ok(r3.ok); assert.equal(r3.order.priceToConfirm, false); assert.equal(r3.order.total, 187); assert.equal(r3.order.totalMax, 187);
+});
+await check('the book « Votre excellence est votre choix » needs the student\'s first name and birth date (14 December)', async () => {
+  const db = memoryDb();
+  const book = { productId: 'livre-excellence', quantity: 1, variant: 'Primaire', format: 'Livre imprimé' };
+  const r1 = await shop.createOrder(db, catalog, { items: [book], client }, NOW);
+  assert.ok(r1.problems.some(p => p.reason === 'student_name'));
+  assert.ok(r1.problems.some(p => p.reason === 'student_birth_date'));
+  const r2 = await shop.createOrder(db, catalog, { items: [book], client: Object.assign({}, client, { studentName: 'Yassine', studentBirthDate: '2016-03-01' }) }, NOW);
+  assert.ok(r2.ok);
+  assert.equal(r2.order.studentName, 'Yassine'); assert.equal(r2.order.studentBirthDate, '2016-03-01');
+  assert.match(shop.orderMessage(r2.order), /Élève \(livre\) : Yassine, né\(e\) le 2016-03-01/);
+  // Any other piece neither asks for a student nor keeps one sent by mistake.
+  const r3 = await shop.createOrder(db, catalog, { items: [amour], client: Object.assign({}, client, { studentName: 'X', studentBirthDate: '2016-03-01' }) }, NOW);
+  assert.ok(r3.ok); assert.equal(r3.order.studentName, undefined); assert.equal(r3.order.studentBirthDate, undefined);
 });
 await check('Rayda\'s OK takes the piece from her stock; cancelling gives it back; a cancelled order can\'t come back without stock', async () => {
   const db = memoryDb();

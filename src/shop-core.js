@@ -86,7 +86,7 @@ export function quoteOrder({ items, products, stockMap, promoCode, promos, deliv
     return {
       productId: item.productId, name: product.name, variant: item.variant, palette: item.palette, format: item.format,
       qty: item.quantity, unit: bounds ? { min: bounds.min, max: bounds.max } : null,
-      custom: !!product.custom, digital: isDigital(item)
+      custom: !!product.custom, student: !!product.student, digital: isDigital(item)
     };
   });
   const subtotal = lines.reduce((sum, line) => line.unit
@@ -103,6 +103,8 @@ export function quoteOrder({ items, products, stockMap, promoCode, promos, deliv
     selection, lines, subtotal, discount, delivery, total, problems,
     promo: promoCheck.ok ? { id: promoCheck.promo.id, code: promoCheck.promo.code } : null,
     needsBirthDate: lines.some(line => line.custom),
+    // « Votre excellence est votre choix »: the student's first name and birth date.
+    needsStudent: lines.some(line => line.student),
     needsEmail: lines.some(line => line.digital)
   };
 }

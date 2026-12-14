@@ -28,8 +28,9 @@ function catalog() {
   const sandbox = { window: {} };
   vm.runInNewContext(readFileSync(path.join(root, 'src/catalog.js'), 'utf8'), sandbox);
   const list = sandbox.window.STORE_CATALOG.products || sandbox.window.STORE_CATALOG;
-  return list.map(({ id, name, custom, price, variantPrices, formatPrices, options, availability }) =>
-    ({ id, name, custom, price, variantPrices, formatPrices, options, availability }));
+  // `student`: the book « Votre excellence est votre choix » asks for the student's first name and birth date.
+  return list.map(({ id, name, custom, student, price, variantPrices, formatPrices, options, availability }) =>
+    ({ id, name, custom, student, price, variantPrices, formatPrices, options, availability }));
 }
 
 const bundle = '// ---- shared rules, inlined from the repository (do not edit here; edit the sources and rebuild)\nconst __mods = {};\n' +

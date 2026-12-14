@@ -63,6 +63,8 @@ export function clientProblems(client, q) {
   if (client.phoneConfirm != null && digits(client.phoneConfirm) !== phone) problems.push({ reason: 'phone_mismatch' });
   if (q.delivery && (!clean(client.address, 300) || !clean(client.city, 120))) problems.push({ reason: 'address' });
   if (q.needsBirthDate && !/^\d{4}-\d{2}-\d{2}$/.test(String(client.birthDate || ''))) problems.push({ reason: 'birth_date' });
+  if (q.needsStudent && !clean(client.studentName, 120)) problems.push({ reason: 'student_name' });
+  if (q.needsStudent && !/^\d{4}-\d{2}-\d{2}$/.test(String(client.studentBirthDate || ''))) problems.push({ reason: 'student_birth_date' });
   if (q.needsEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(client.email || ''))) problems.push({ reason: 'email' });
   return problems;
 }
@@ -149,6 +151,8 @@ export async function createOrder(db, catalog, input, nowMs) {
         name: clean(client.name, 120), phone: clean(client.phone, 40), email: clean(client.email, 200),
         address: clean(client.address, 300), city: clean(client.city, 120), postalCode: clean(client.postalCode, 20),
         birthDate: q.needsBirthDate ? client.birthDate : undefined, goals: clean(client.goals, 2000) || undefined,
+        studentName: q.needsStudent ? clean(client.studentName, 120) : undefined,
+        studentBirthDate: q.needsStudent ? client.studentBirthDate : undefined,
         items: q.lines.map(line => ({
           productId: line.productId, name: line.name, option: [line.variant, line.palette].filter(Boolean).join(' · '),
           format: line.format || undefined, custom: !!line.custom, digital: !!line.digital, qty: line.qty, price: line.unit ? line.unit.min : 0,
@@ -204,6 +208,7 @@ export function orderMessage(order) {
   lines.push('Cliente : ' + order.name + ' · ' + order.phone + (order.city ? ' · ' + order.city : ''));
   if (order.address) lines.push('Adresse : ' + order.address + (order.postalCode ? ', ' + order.postalCode : ''));
   if (order.birthDate) lines.push('Date de naissance : ' + order.birthDate + ' (pièce composée pour elle)');
+  if (order.studentName) lines.push('Élève (livre) : ' + order.studentName + (order.studentBirthDate ? ', né(e) le ' + order.studentBirthDate : ''));
   if (order.email) lines.push('E-mail (PDF) : ' + order.email);
   if (order.goals) lines.push('Objectifs : à lire dans l’espace admin');
   lines.push('Langue : ' + (order.lang === 'ar' ? 'arabe' : 'français'));
