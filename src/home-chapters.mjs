@@ -121,10 +121,11 @@ const shortcuts = {
     ['whatsapp', 'واتساب', 'سؤال؟ راسلوا رايدا.', '']
   ] }
 };
-const chatBubble = '<path d="M12 3a9 9 0 0 0-6.4 15.3L4 21l2.9-1.7A9 9 0 1 0 12 3Z"/>';
+// A speech bubble drawn with the same line as the site's icons, for WhatsApp (the message and the ordering section).
+const chatBubble = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20.8 11.4a8.3 8.3 0 0 1-12.3 7.3L3.7 20.3l1.5-4.6A8.3 8.3 0 1 1 20.8 11.4Z"/><path d="M8.3 9.3h7.4M8.3 12.9h4.9"/></svg>';
 export function heroShortcuts(lang, whatsapp) {
   const s = shortcuts[lang];
-  return `<nav class="h-offers" aria-label="${s.label}" data-reveal style="--delay:700ms">${s.items.map(([type, name, line, href], i) => `<a class="h-offer h-offer-${type}" href="${href || whatsapp}"${href ? '' : ' target="_blank" rel="noopener noreferrer"'} style="--i:${i}"><span class="h-offer-icon"><svg viewBox="${viewBoxes[type] || '0 0 24 24'}" fill="currentColor" aria-hidden="true">${leafArt[type] || chatBubble}</svg></span><span class="h-offer-text"><b class="h-offer-name">${name}</b><small class="h-offer-line">${line}</small></span></a>`).join('')}</nav>`;
+  return `<nav class="h-offers" aria-label="${s.label}" data-reveal style="--delay:700ms">${s.items.map(([type, name, line, href], i) => `<a class="h-offer h-offer-${type}" href="${href || whatsapp}"${href ? '' : ' target="_blank" rel="noopener noreferrer"'} style="--i:${i}"><span class="h-offer-icon">${leafArt[type] ? `<svg viewBox="${viewBoxes[type]}" fill="currentColor" aria-hidden="true">${leafArt[type]}</svg>` : chatBubble}</span><span class="h-offer-text"><b class="h-offer-name">${name}</b><small class="h-offer-line">${line}</small></span></a>`).join('')}</nav>`;
 }
 // The sprig on Rayda's photo (9 December 2026): it follows the rounded corner of her photo's frame, a few leaves in
 // front of the photo, so the leaf, her photo and the words are joined. Her photo itself is untouched. It sways with
@@ -216,5 +217,5 @@ export function reviewsChapter(lang, cards) {
 // 5. How ordering works: three real steps, then the shop or a question on WhatsApp.
 export function orderChapter(lang, whatsapp) {
   const o = H[lang].order;
-  return `<section class="h-chapter h-order" id="commander" aria-labelledby="h-order-title"><div class="h-order-head" data-reveal="up"><p class="g-eyebrow">${o.eyebrow}</p><h2 class="g-display" id="h-order-title">${o.title}</h2><p class="h-lede">${o.intro}</p></div><ol class="h-order-steps">${o.steps.map(([title, text], i) => `<li data-reveal="up" style="--delay:${i * 120}ms"><span class="h-step-number" aria-hidden="true">${i + 1}</span><h3>${esc(title)}</h3><p>${esc(text)}</p></li>`).join('')}</ol><div class="h-order-actions" data-reveal="up"><a class="g-button" href="${o.shopHref}">${o.shop} ${arrow}</a><p>${o.question} <a class="g-text-link" href="${whatsapp}" target="_blank" rel="noopener noreferrer">${o.whatsapp} ${arrow}</a></p></div></section>`;
+  return `<section class="h-chapter h-order" id="commander" aria-labelledby="h-order-title"><div class="h-order-head" data-reveal="up"><p class="g-eyebrow">${o.eyebrow}</p><h2 class="g-display" id="h-order-title">${o.title}</h2><p class="h-lede">${o.intro}</p></div><ol class="h-order-steps">${o.steps.map(([title, text], i) => `<li data-reveal="up" style="--delay:${i * 120}ms"><span class="h-step-number" aria-hidden="true">${i + 1}</span><h3>${esc(title)}</h3><p>${esc(text)}</p></li>`).join('')}</ol><div class="h-order-actions" data-reveal="up"><a class="g-button" href="${o.shopHref}">${o.shop} ${arrow}</a><p>${o.question} <a class="h-wa" href="${whatsapp}" target="_blank" rel="noopener noreferrer">${chatBubble}<span>${o.whatsapp}</span>${arrow}</a></p></div></section>`;
 }

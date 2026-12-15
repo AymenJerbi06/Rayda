@@ -90,3 +90,16 @@
 @media(max-width:700px){
   .g-testimonials-teaser .g-translation blockquote{font-size:14px}
 }
+
+/* ---------- The ways to write, easier to find (15 December 2026) ---------- */
+/* In the footer of every page, in both languages: the WhatsApp line and "Écrire à Rayda" read as actions instead of
+   plain lines of text. Same colours and typefaces. */
+.g-social{min-height:46px;padding:9px 16px;border:1px solid #ffffff30;border-radius:9px;font-weight:600}
+.g-social svg{height:22px;width:22px}
+.g-social:hover{border-color:var(--sage);background:#ffffff12}
+.g-footer-contact .g-button{margin-top:18px;background:var(--sage);border-color:var(--sage);color:var(--forest)}
+.g-footer-contact .g-button:hover{background:var(--paper);border-color:var(--paper);color:var(--forest)}
+@media(max-width:700px){
+  .g-social{width:100%;justify-content:center}
+  .g-footer-contact .g-button{width:100%;justify-content:center}
+}
