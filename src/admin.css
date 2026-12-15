@@ -138,3 +138,6 @@ button.g-button.a-full{width:100%;justify-content:center}
 [data-notify-form]{margin-bottom:18px}
 /* Pieces held by orders waiting for Rayda's OK, under the stock field (11 December 2026). */
 .a-stock-held{display:block;margin-top:4px;font:500 11px/1.3 var(--sans);color:var(--green)}
+/* A message from the contact page, read in full in « Messages à Rayda » (15 December 2026). */
+.a-message summary{cursor:pointer}
+.a-message p{margin:8px 0 2px;max-width:62ch;white-space:normal;line-height:1.5;color:#21362f}

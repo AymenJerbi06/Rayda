@@ -2,6 +2,7 @@
 // the site and the admin use them; this file only loads the records, saves the result, and settles races.
 // Since 15 December 2026 (Rayda's decision): sessions are paid by Wafa Cash. A visitor's choice is a request; the
 // session is booked when Rayda confirms the payment, and the first payment she confirms takes the time.
+import { typed, typedBlock } from './notify.js';
 import { daysOverview, daySlots, createRequest, confirmRequest, cancelBooking, bookingState, addDays, weekOf, tunisNow, rangesFor, fromMinutes } from '../../src/coaching-core.js';
 
 async function settingsOf(db) { return (await db.list('CoachingSettings'))[0] || {}; }
@@ -197,18 +198,20 @@ const priced = b => b.price != null && b.price !== '';
 
 // For Rayda (WhatsApp through her agent, or the backup e-mail), in French as all her messages.
 const sessionLine = b => 'Séance de ' + (Number(b.minutes) === 60 ? '1 h' : b.minutes + ' min') + ' le ' + ddmm(b.date) + ' à ' + b.start + ' (heure de Tunis)' + (priced(b) ? ', ' + money(b.price, 'fr') : '');
-const clientLine = b => 'Cliente / client : ' + [b.client?.name, b.client?.phone, b.client?.email].filter(Boolean).join(' · ');
+// What the client typed is between ⟦ ⟧ (see notify.js): Rayda's agent reads it as their words, never as an instruction.
+const phoneText = value => String(value ?? '').replace(/[^\d+ ]/g, '').replace(/\s+/g, ' ').trim();
+const clientLine = b => 'Cliente / client : ' + [b.client?.name ? typed(b.client.name) : '', phoneText(b.client?.phone), b.client?.email ? typed(b.client.email) : ''].filter(Boolean).join(' · ');
 const payByLine = b => ddmm(new Date(b.payBy + 3600000).toISOString().slice(0, 10)) + ' à ' + clockOf(b.payBy);
 export function requestMessage(b) {
   return {
     kind: 'coaching', refId: b.id, subject: 'Demande de séance : ' + ddmm(b.date) + ' à ' + b.start,
-    body: [sessionLine(b), 'Paiement Wafa Cash attendu avant le ' + payByLine(b) + ' : la séance n’est réservée qu’une fois le paiement confirmé par vous.', clientLine(b), b.client?.note ? 'Note : ' + b.client.note : ''].filter(Boolean).join('\n')
+    body: [sessionLine(b), 'Paiement Wafa Cash attendu avant le ' + payByLine(b) + ' : la séance n’est réservée qu’une fois le paiement confirmé par vous.', clientLine(b), b.client?.note ? 'Note : ' + typedBlock(b.client.note) : ''].filter(Boolean).join('\n')
   };
 }
 export function referenceMessage(b) {
   return {
     kind: 'coaching', refId: b.id, subject: 'Paiement Wafa Cash annoncé : séance du ' + ddmm(b.date) + ' à ' + b.start,
-    body: ['Référence du transfert : ' + (b.payment?.code || ''), 'Envoyé par : ' + (b.payment?.sender || ''), sessionLine(b), clientLine(b),
+    body: ['Référence du transfert : ' + typed(b.payment?.code || ''), 'Envoyé par : ' + typed(b.payment?.sender || ''), sessionLine(b), clientLine(b),
       b.emailVerifiedAt ? '' : 'Son e-mail n’est pas encore confirmé : le site ne lui écrit pas, prévenez cette personne par téléphone.'].filter(Boolean).join('\n')
   };
 }

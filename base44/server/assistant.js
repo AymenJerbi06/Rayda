@@ -2,8 +2,12 @@
 // answers it on WhatsApp: « OK » to an order, a new stock count, a promo code, her hours for next week, the week's
 // numbers. Every answer carries `say`: what to tell her, in French, word for word. The function lets only Rayda (an
 // admin of the app) in. Over the same `db` interface as the shop and the coaching.
+// What touches money is done in the admin, never through the agent (Base44's security check, 15 December 2026: the
+// agent also reads what visitors type, so a text written on the site must not be able to have it act): an order paid
+// by Wafa Cash is confirmed there once Rayda has seen the receipt, and promo codes are created or restarted there. By
+// message she can still cancel any order, confirm one paid on delivery, and stop a code.
 import { allProducts, setOrderStatus, LOW_STOCK } from './shop.js';
-import { setStock, handle as adminHandle } from './admin.js';
+import { setStock } from './admin.js';
 import { confirmWeek } from './coaching.js';
 import { numbers, reportLines, lastWeek } from './stats.js';
 import { stockFor } from '../../src/shop-core.js';
@@ -127,6 +131,9 @@ export async function handle(db, catalog, input, nowMs) {
     if (!found.order) return say(false, ref ? 'Je ne trouve pas la commande « ' + ref + ' ».' : 'Aucune commande n’attend votre OK.', { reason: 'missing' });
     const order = found.order;
     if (order.status === status) return say(true, 'La commande ' + order.number + ' est déjà « ' + status + ' ».', { number: order.number });
+    if (order.payment === 'wafacash' && (status === 'Confirmée' || (status === 'Livrée' && order.status !== 'Confirmée'))) {
+      return say(false, 'La commande ' + order.number + ' est payée par Wafa Cash : confirmez-la vous-même dans l’espace admin (Commandes), après avoir vu le reçu du transfert. Par message, je peux seulement l’annuler.', { reason: 'admin_only', number: order.number });
+    }
     const r = await setOrderStatus(db, order.id, status, products, nowMs);
     if (!r.ok && r.reason === 'not_enough') return say(false, 'Je ne peux pas passer ' + order.number + ' à « ' + status + ' » : il ne reste que ' + (r.stock ?? r.left ?? 0) + ' « ' + (r.name || r.productId) + ' » en stock. Dites-moi combien en ajouter, ou annulez la commande.', { reason: 'not_enough', number: order.number });
     if (!r.ok) return say(false, 'La commande ' + order.number + ' n’a pas changé (' + r.reason + '). Réessayez dans un instant.', { reason: r.reason });
@@ -159,7 +166,7 @@ export async function handle(db, catalog, input, nowMs) {
   switch (action) {
     case 'help': {
       const general = products.filter(p => !p.custom).map(p => { const s = stockFor(p.id, stockMap); return { id: p.id, name: p.name, stock: s.stock, reserved: s.reserved, left: s.left, soldOut: s.soldOut }; });
-      return say(true, 'Je peux : confirmer, annuler ou marquer livrée une commande ; changer le stock d’une pièce ; créer ou arrêter un code promo ; mettre en ligne vos horaires de coaching de la semaine ; donner les chiffres de la semaine.', {
+      return say(true, 'Je peux : confirmer une commande payée à la livraison, annuler ou marquer livrée une commande ; changer le stock d’une pièce ; arrêter un code promo ; mettre en ligne vos horaires de coaching de la semaine ; donner les chiffres de la semaine. Une commande payée par Wafa Cash se confirme dans l’espace admin, comme la création d’un code promo.', {
         actions: ACTIONS, general, custom: products.filter(p => p.custom).map(p => ({ id: p.id, name: p.name }))
       });
     }
@@ -203,18 +210,15 @@ export async function handle(db, catalog, input, nowMs) {
       const promos = await db.list('PromoCode');
       return say(true, promos.length ? promos.map(p => p.code + ' : ' + (p.type === 'amount' ? '−' + tnd(p.value) : '−' + p.value + ' %') + ', ' + (p.used || 0) + (p.limit != null ? ' / ' + p.limit : '') + ' utilisation' + ((p.used || 0) > 1 ? 's' : '') + (p.active === false ? ', arrêté' : ', actif')).join('\n') : 'Aucun code promo pour l’instant.');
     }
-    case 'createPromo': {
-      const r = await adminHandle(db, { action: 'addPromo', code: input.code, type: input.type === 'amount' ? 'amount' : 'percent', value: input.value, limit: input.limit ?? 100 }, nowMs);
-      if (!r.ok) return say(false, r.reason === 'exists' ? 'Le code « ' + String(input.code || '').toUpperCase() + ' » existe déjà.' : 'Il me faut le code, la réduction (en % jusqu’à 100, ou en TND) et le nombre d’utilisations.', { reason: r.reason });
-      const p = r.promo;
-      return say(true, 'Code ' + p.code + ' créé : ' + (p.type === 'amount' ? '−' + tnd(p.value) : '−' + p.value + ' %') + ' sur les pièces (pas sur la livraison), ' + p.limit + ' utilisations. Il marche dès maintenant sur le site.', { code: p.code });
-    }
+    case 'createPromo':
+      return say(false, 'Un code promo se crée dans l’espace admin (Codes promo), plus par message : c’est plus sûr pour la boutique. Par message, je peux vous dire les codes en cours ou en arrêter un.', { reason: 'admin_only' });
     case 'promoActive': {
       const code = String(input.code || '').trim().toUpperCase();
+      if (input.active !== false) return say(false, 'Un code se remet en marche dans l’espace admin (Codes promo), plus par message. Par message, je peux en arrêter un.', { reason: 'admin_only' });
       const promo = (await db.list('PromoCode')).find(p => String(p.code).toUpperCase() === code);
       if (!promo) return say(false, 'Je ne trouve pas le code « ' + code + ' ».', { reason: 'missing' });
-      await db.update('PromoCode', promo.id, { active: input.active !== false });
-      return say(true, 'Code ' + promo.code + (input.active !== false ? ' remis en marche.' : ' arrêté : le site le refuse désormais.'), { code: promo.code });
+      await db.update('PromoCode', promo.id, { active: false });
+      return say(true, 'Code ' + promo.code + ' arrêté : le site le refuse désormais.', { code: promo.code });
     }
 
     case 'week': {

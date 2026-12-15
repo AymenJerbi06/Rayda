@@ -268,7 +268,12 @@ async function settings() {
       const by = n.channel === 'agent' ? 'Agent (WhatsApp)' : n.channel === 'email' ? 'E-mail de secours' : '—';
       const badge = n.status === 'sent' ? '<span class="a-badge ok">Envoyé</span>' : n.status === 'failed' ? '<span class="a-badge off">Non envoyé</span>' : n.status === 'relayed' ? '<span class="a-badge warn">Chez l’agent</span>' : '<span class="a-badge warn">En cours</span>';
       const why = n.error && (n.status !== 'sent' || n.channel === 'email') ? '<small class="a-note">' + esc(n.error) + '</small>' : '';
-      return '<tr><td>' + dateTime(n.createdAt) + '</td><td><b>' + esc(kinds[n.kind] || n.kind) + '</b> · ' + esc(n.subject) + '</td><td>' + by + '</td><td>' + badge + why + '</td></tr>';
+      // What a visitor typed is marked ⟦ ⟧ for the agent: shown here without the marks. A message from the contact
+      // page is read here in full (her agent only says who wrote).
+      const plain = text => String(text ?? '').replace(/[⟦⟧]/g, '');
+      const what = '<b>' + esc(kinds[n.kind] || n.kind) + '</b> · ' + esc(plain(n.subject));
+      const message = n.kind === 'contact' && n.body ? '<details class="a-message"><summary>' + what + '</summary><p>' + esc(plain(n.body)).replace(/\n/g, '<br>') + '</p></details>' : what;
+      return '<tr><td>' + dateTime(n.createdAt) + '</td><td>' + message + '</td><td>' + by + '</td><td>' + badge + why + '</td></tr>';
     }).join('');
   }
   const r = await admin('settings');

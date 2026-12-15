@@ -12,6 +12,7 @@
     "refId": { "type": "string", "description": "The order, booking or week it is about" },
     "subject": { "type": "string", "maxLength": 200 },
     "body": { "type": "string", "maxLength": 4000 },
+    "agentBody": { "type": "string", "maxLength": 1000, "description": "What the agent gets instead of the body: for a contact message, who wrote and where to read it, never the visitor's text" },
     "agentNote": { "type": "string", "maxLength": 600, "description": "Read under the message on WhatsApp only: how to answer the agent" },
     "emailNote": { "type": "string", "maxLength": 600, "description": "Read under the message in the backup e-mail only: where to do it in the admin" },
     "status": { "type": "string", "enum": ["sending", "relayed", "sent", "failed"], "default": "sending", "description": "relayed: the agent's relay has it, waiting for its word that it went out on WhatsApp" },

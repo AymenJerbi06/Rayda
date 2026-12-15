@@ -189,17 +189,23 @@ const siteOrigin = req => (secret('SITE_URL') || new URL(req.url).origin).replac
 // What Rayda reads under each kind of message, by channel: on WhatsApp how to answer her agent, by e-mail where to
 // do it in the admin.
 const NOTES = {
-  order: origin => ({
+  // An order paid by Wafa Cash is confirmed in the admin only, once Rayda has seen the receipt: never by an answer to
+  // the agent, so no text typed on the site can have it confirmed without the payment (Base44's security check).
+  order: (origin, order) => order?.payment === 'wafacash' ? {
+    agentNote: 'Paiement par Wafa Cash : confirmez cette commande dans l’espace admin (Commandes) après avoir vu le reçu : ' + origin + '/admin/orders/ — pour l’annuler, répondez ici : ANNULER.',
+    emailNote: 'Paiement par Wafa Cash : confirmez-la dans l’espace admin (Commandes, statut « Confirmée ») après avoir vu le reçu : ' + origin + '/admin/orders/ — le stock baisse à la confirmation.'
+  } : {
     agentNote: 'Pour confirmer cette commande, répondez à ce message : OK. Pour l’annuler : ANNULER.',
     emailNote: 'Confirmez-la dans l’espace admin (Commandes, statut « Confirmée ») : ' + origin + '/admin/orders/ — le stock baisse à la confirmation.'
-  }),
+  },
   stock: origin => ({
     agentNote: 'Répondez avec le nombre à ajouter (par exemple « +5 »), ou « non » pour laisser ainsi.',
     emailNote: 'Changez le stock dans l’espace admin : ' + origin + '/admin/products/'
   }),
-  // A message from the contact page: nothing to answer the agent, Rayda writes to the visitor herself.
-  contact: () => ({
-    agentNote: 'Ce message n’attend rien de l’agent : répondez à la personne directement, par téléphone ou par e-mail.',
+  // A message from the contact page: nothing to answer the agent, Rayda writes to the visitor herself. The agent gets
+  // only who wrote; the message itself is read in the admin (or in the backup e-mail, which gets all of it).
+  contact: origin => ({
+    agentNote: 'Lisez son message dans l’espace admin (Paramètres, Messages à Rayda) : ' + origin + '/admin/settings/ — puis répondez-lui directement, par téléphone ou par e-mail. Ce message n’attend rien de l’agent.',
     emailNote: 'Répondez à la personne directement, par téléphone ou à son adresse e-mail : une réponse à cet e-mail ne lui parvient pas.'
   }),
   coaching: origin => ({

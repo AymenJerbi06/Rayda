@@ -7,6 +7,7 @@
 // her stock itself goes down only when she confirms the order, and comes back if a confirmed order is cancelled.
 import { quoteOrder, quantities, countedItems, stockDelta, CANCELLED } from '../../src/shop-core.js';
 import { DELIVERY_FEE } from '../../src/commerce-core.js';
+import { typed, typedBlock } from './notify.js';
 
 const STATUSES = ['Nouvelle', 'Confirmée', 'Livrée', CANCELLED];
 // At this many pieces or fewer after a confirmation, Rayda is asked whether she has more.
@@ -205,8 +206,12 @@ export async function setOrderStatus(db, orderId, status, products, nowMs = Date
   return { ok: true, order: updated, low };
 }
 
+// A phone number as typed, kept to what a phone number holds (digits, « + », spaces), so it can't carry words.
+export const phoneText = value => String(value ?? '').replace(/[^\d+ ]/g, '').replace(/\s+/g, ' ').trim();
+
 // The message Rayda receives for a new order: everything she needs to prepare and confirm it, nothing more.
-// The wallet's goals stay in the admin only, as the checkout promises.
+// The wallet's goals stay in the admin only, as the checkout promises. What the client typed is between ⟦ ⟧ (see
+// notify.js): her agent reads it as the client's words, never as an instruction.
 export function orderMessage(order) {
   const tnd = n => n + ' TND';
   const range = (min, max) => (max != null && max !== min ? tnd(min) + ' à ' + tnd(max) : tnd(min));
@@ -220,19 +225,21 @@ export function orderMessage(order) {
   if (order.deliveryFee) lines.push('Livraison : ' + tnd(order.deliveryFee));
   lines.push('Total : ' + range(order.total, order.totalMax) + (order.priceToConfirm ? ' (prix à confirmer avec la cliente)' : ''));
   lines.push(order.payment === 'wafacash' ? 'Paiement par Wafa Cash : demandez le reçu du transfert en confirmant la commande' : order.payment === 'paid_online' ? 'Payé en ligne' : 'Paiement à la livraison');
-  lines.push('Cliente : ' + order.name + ' · ' + order.phone + (order.city ? ' · ' + order.city : ''));
-  if (order.address) lines.push('Adresse : ' + order.address + (order.postalCode ? ', ' + order.postalCode : ''));
+  lines.push('Cliente : ' + typed(order.name) + ' · ' + phoneText(order.phone) + (order.city ? ' · ' + typed(order.city) : ''));
+  if (order.address) lines.push('Adresse : ' + typed(order.address + (order.postalCode ? ', ' + order.postalCode : '')));
   if (order.birthDate) lines.push('Date de naissance : ' + order.birthDate + ' (pièce composée pour elle)');
-  if (order.studentName) lines.push('Élève (livre) : ' + order.studentName + (order.studentBirthDate ? ', né(e) le ' + order.studentBirthDate : ''));
-  if (order.email) lines.push('E-mail (PDF) : ' + order.email);
+  if (order.studentName) lines.push('Élève (livre) : ' + typed(order.studentName) + (order.studentBirthDate ? ', né(e) le ' + order.studentBirthDate : ''));
+  if (order.email) lines.push('E-mail (PDF) : ' + typed(order.email));
   if (order.goals) lines.push('Objectifs : à lire dans l’espace admin');
   lines.push('Langue : ' + (order.lang === 'ar' ? 'arabe' : 'français'));
   return lines.join('\n');
 }
 
-// A message from the contact page (15 December 2026: Rayda's number is no longer on the site). It reaches her like an
-// order does (her agent on WhatsApp, or the backup e-mail), with what the visitor left to be answered on: a phone
-// number or an e-mail, at least one. Nothing is sent to the visitor: Rayda answers them herself.
+// A message from the contact page (15 December 2026: Rayda's number is no longer on the site), with what the visitor
+// left to be answered on: a phone number or an e-mail, at least one. Nothing is sent to the visitor: Rayda answers
+// them herself. Her agent gets only who wrote and where to read it (`agentBody`): the visitor's own text never goes to
+// the agent (Base44's security check). The whole message is in the admin (Paramètres › Messages à Rayda), and in the
+// backup e-mail when the agent can't be reached.
 export function contactMessage(input) {
   const line = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
   const name = line(input.name, 80);
@@ -243,12 +250,15 @@ export function contactMessage(input) {
   if (phone && digits(phone).length < 8) return { ok: false, reason: 'phone' };
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, reason: 'email' };
   const goal = line(input.goal, 120), piece = line(input.piece, 120);
-  const about = input.topic === 'formations' ? 'les formations en vidéo (page Formations)' : piece ? 'la pièce « ' + piece + ' »' : '';
-  const lines = ['Message du site, de ' + name];
+  const about = input.topic === 'formations' ? 'les formations en vidéo (page Formations)' : piece ? 'la pièce « ' + typed(piece) + ' »' : '';
+  const lines = ['Message du site, de ' + typed(name)];
   if (about) lines.push('Au sujet de : ' + about);
-  if (goal) lines.push('Son objectif : ' + goal);
-  if (phone) lines.push('Téléphone : ' + phone);
-  if (email) lines.push('E-mail : ' + email);
-  lines.push('Langue : ' + (input.lang === 'ar' ? 'arabe' : 'français'), '', message);
-  return { ok: true, message: { kind: 'contact', refId: '', subject: 'Message du site : ' + name, body: lines.join('\n') } };
+  if (goal) lines.push('Son objectif : ' + typed(goal));
+  if (phone) lines.push('Téléphone : ' + phoneText(phone));
+  if (email) lines.push('E-mail : ' + typed(email));
+  const lang = 'Langue : ' + (input.lang === 'ar' ? 'arabe' : 'français');
+  lines.push(lang, '', typedBlock(message));
+  const reach = [phone ? 'Téléphone : ' + phoneText(phone) : '', email ? 'E-mail : ' + typed(email) : ''].filter(Boolean);
+  const agentBody = ['Une personne vous a écrit sur le site (page Contact).'].concat(reach, lang).join('\n');
+  return { ok: true, message: { kind: 'contact', refId: '', subject: 'Message du site : ' + typed(name), body: lines.join('\n'), agentBody } };
 }

@@ -8,7 +8,9 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MODULES = ['src/commerce-core.js', 'src/shop-core.js', 'src/coaching-core.js', 'base44/server/shop.js', 'base44/server/coaching.js', 'base44/server/notify.js', 'base44/server/admin.js', 'base44/server/stats.js', 'base44/server/assistant.js'];
+// In the order they run: a module comes after the ones it imports (notify.js before shop.js and coaching.js, which
+// mark what visitors typed with its helpers).
+const MODULES = ['src/commerce-core.js', 'src/shop-core.js', 'src/coaching-core.js', 'base44/server/notify.js', 'base44/server/shop.js', 'base44/server/coaching.js', 'base44/server/admin.js', 'base44/server/stats.js', 'base44/server/assistant.js'];
 
 function inline(file) {
   let code = readFileSync(path.join(root, file), 'utf8');
@@ -16,6 +18,7 @@ function inline(file) {
   code = code.replace(/^import\s*\{([^}]*)\}\s*from\s*'([^']+)';\s*$/gm, (_, names, from) => {
     const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), from));
     if (!MODULES.includes(target)) throw new Error(file + ' imports ' + from + ', which is not inlined');
+    if (MODULES.indexOf(target) > MODULES.indexOf(file)) throw new Error(file + ' imports ' + from + ', which runs after it: move it up in MODULES');
     return 'const {' + names.replace(/\s+as\s+/g, ': ') + '} = __mods[' + JSON.stringify(target) + '];';
   });
   if (/^\s*import\s/m.test(code)) throw new Error(file + ' has an import this script cannot inline');
