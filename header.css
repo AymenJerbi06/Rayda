@@ -190,3 +190,9 @@
 .g-desktop-nav a::after{inset-inline:auto;left:50%;bottom:-3px;width:11px;height:14px;background:var(--sage);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='246 2 86 110'%3E%3Cpath d='M253 108C250 44 282 14 318 7C327 56 300 100 253 108Z'/%3E%3C/svg%3E") no-repeat center/contain;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='246 2 86 110'%3E%3Cpath d='M253 108C250 44 282 14 318 7C327 56 300 100 253 108Z'/%3E%3C/svg%3E") no-repeat center/contain;transform:translateX(-50%) scale(0) rotate(-30deg);transform-origin:20% 100%;transition:transform .35s cubic-bezier(.3,1.7,.5,1)}
 .g-desktop-nav a:hover::after,.g-desktop-nav a[aria-current="page"]::after{transform:translateX(-50%) scale(1) rotate(0)}
 @media(prefers-reduced-motion:reduce){.g-desktop-nav a::after{transition:none}}
+
+/* ---------- Boutique in cream (15 December 2026, evening) ---------- */
+/* Forest and cream layered, buttons included: the header's one filled button is cream with forest words on the forest
+   header, on every page and screen (it was light green). */
+.g-header-actions>.g-shop-toggle{background:var(--cream);border-color:var(--cream);color:var(--forest)}
+.g-header-actions>.g-shop-toggle:hover,.g-header-actions>.g-shop-toggle[aria-expanded="true"]{background:var(--paper);border-color:var(--paper);color:var(--forest)}

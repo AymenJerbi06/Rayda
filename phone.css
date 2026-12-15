@@ -1,0 +1,80 @@
+/* Phones (15 December 2026, evening): the phone version of the site, gone through at 390 px wide on the homepage, the
+   shop, a product page, coaching and contact, in French and in Arabic. No word changes. Loaded on every page after the
+   other style sheets (home.css, on the homepage only, comes after it).
+   - A compact header: 60 px tall instead of 95, every control a round 44 px button. Menu shows its three bars (its name
+     stays for screen readers); Boutique keeps its word.
+   - Forest and cream layered, buttons included: on cream a button is forest with cream words, on forest it is cream
+     with forest words. Light green stays for small accents.
+   - Page and section titles a size smaller, so a short title takes two lines instead of four.
+   - Every control at least 44 px: the coaching choices and calendar days, the shop's filters, the basket's quantity
+     buttons, the footer's icons and phone number.
+   - The footer is tighter, and its "Écrire à Rayda" button has its words centred. */
+
+@media(max-width:700px){
+  /* The compact header. */
+  .g-header,.g-header.is-floating{min-height:0;gap:10px;padding:8px 14px}
+  .g-header .g-brand>span,.g-header.is-floating .g-brand>span{font-size:32px}
+  .g-header-actions{gap:6px}
+  .g-header-actions>:is(.g-lang-switch,.g-shop-toggle,.s-selection-toggle,.g-menu-toggle){height:44px;min-height:44px;min-width:44px}
+  .g-header-actions>.g-lang-switch{padding:0 10px}
+  .g-header-actions>.g-shop-toggle{padding-inline:15px;font-size:11px}
+  .g-header-actions>.s-selection-toggle{width:44px;min-width:44px;padding:0}
+  .g-header-actions>.g-menu-toggle{width:44px;padding:0}
+  .g-header-actions>.g-menu-toggle b.g-control-word{display:none}
+
+  /* Forest and cream layered, buttons included. */
+  .g-button{border-color:var(--forest);background:var(--forest);color:var(--cream)}
+  .g-button:hover{border-color:var(--green);background:var(--green);color:var(--cream)}
+  :is(.g-about,.g-work-reverse,.g-menu,.g-footer,.c-offer,.c-banner,.c-notify,.s-mobile-buybar) .g-button{border-color:var(--cream);background:var(--cream);color:var(--forest)}
+  :is(.g-about,.g-work-reverse,.g-menu,.g-footer,.c-offer,.c-banner,.c-notify,.s-mobile-buybar) .g-button:hover{border-color:var(--paper);background:var(--paper);color:var(--forest)}
+
+  /* Titles a size smaller. */
+  .g-page-heading{padding:30px 22px 44px}
+  .g-page-heading h1,.g-page-hero h1{margin:12px 0 16px;font-size:clamp(34px,10.2vw,42px);line-height:1.08}
+  .g-page-heading>p:not(.g-eyebrow),.g-page-hero p:not(.g-eyebrow),.s-heading>p:not(.g-eyebrow){font-size:15.5px;line-height:1.6}
+  .s-heading{padding:22px 22px 36px}
+  .s-heading>.g-eyebrow{margin-top:18px}
+  .s-heading h1{margin:12px 0 14px;font-size:clamp(34px,10.2vw,42px);line-height:1.08}
+  .g-display,.s-home-categories .g-display,.g-paths-head .g-display,.s-related>.g-display{font-size:clamp(32px,9.4vw,38px);line-height:1.12}
+  .s-product-copy h1{font-size:clamp(32px,9.4vw,38px);line-height:1.1}
+  .g-contact-section h2{margin-bottom:16px;font-size:clamp(30px,8.6vw,36px)}
+
+  /* The shop and the product page. */
+  .s-card-copy .g-eyebrow{font-size:10px}
+  .s-results{font-size:12.5px}
+  .s-feature-filters button{min-height:44px}
+  .s-line button{min-width:44px;min-height:44px}
+  .s-line-quantity button{height:44px}
+
+  /* Coaching. */
+  .c-choice{min-height:44px}
+  .c-day{height:44px}
+
+  /* Contact. */
+  .g-contact-section{gap:28px;padding:40px 22px 50px}
+  .g-contact-phone{margin:22px 0 2px;padding-block:8px}
+  .g-contact-form label{margin-bottom:18px}
+  .g-contact-form .g-button{width:100%}
+
+  /* The footer. */
+  .g-footer{padding:40px 22px 0}
+  .g-footer-top{gap:28px;padding-bottom:30px}
+  .g-footer .g-brand>span{font-size:46px}
+  .g-footer-about>p{margin:16px 0 18px}
+  .g-social-icon{width:44px;height:44px}
+  .g-footer-contact>a:not(.g-text-link):not(.g-button){padding-block:12px}
+  .g-footer-contact>a.g-button{display:flex;justify-content:center}
+}
+/* Narrower phones: a smaller wordmark and tighter gaps, so the header stays on one line with every control 44 px. */
+@media(max-width:389px){
+  .g-header,.g-header.is-floating{gap:8px;padding-inline:10px}
+  .g-header .g-brand>span,.g-header.is-floating .g-brand>span{font-size:29px}
+  .g-header-actions{gap:5px}
+  .g-header-actions>.g-shop-toggle{padding-inline:12px}
+}
+@media(max-width:359px){
+  .g-header .g-brand>span,.g-header.is-floating .g-brand>span{font-size:24px}
+  .g-header-actions{gap:4px}
+  .g-header-actions>.g-shop-toggle{padding-inline:10px;font-size:10px}
+}
+@media(max-width:339px){.g-header .g-brand>span,.g-header.is-floating .g-brand>span{font-size:22px}}
