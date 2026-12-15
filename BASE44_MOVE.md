@@ -283,8 +283,9 @@ coaching and admin pages now talk to the functions instead of the browser's `loc
 - **Still to set up on Base44 after the push and Publish:**
   - Rayda's account invited to the app as admin, and the backup address saved in the admin.
   - Three workflows: `weeklyReport` on Saturdays at 10:00 (Tunis, 09:00 UTC), `agendaReminder` on Sundays at 12:00
-    (11:00 UTC), `notifyWatchdog` every 15 minutes. Since 15 December the first two act only on their day (Saturday
-    from 09:00, Sunday from 11:00, Tunis time), and the watchdog once a minute at most, unless Rayda runs them.
+    (11:00 UTC), `notifyWatchdog` every 15 minutes. Since 15 December the three accept only the app's admin, as
+    Base44 asks of scheduled functions (its workflows run them as the app's admin): a first run that answers 401 or
+    403 in the workflow's history would mean otherwise.
   - The Konnect keys when Rayda has them. (The agent, its relay and the relay's secrets: done on 11 December, see
     « Rayda's agent » below.)
 
@@ -399,20 +400,34 @@ Before publishing, the user ran Dashboard › Security › « Run Security Scan 
   - `coaching`: a hold now gets its own random key (`holdKey`), answered only to the browser that held the time and
     kept by that tab (and after « # » in the payment step's address, which never leaves the browser). Letting the
     time go and the demo step's « payment » need it; the booking's id alone no longer does anything.
-  - `weeklyReport`, `agendaReminder`: only on their day and hour, or run by Rayda, and once a week at most: the week
-    is claimed (`reportSentFor`, `reminderSentFor`) before the message goes, and given back only if every channel
-    failed. Before, a message handed to the agent wasn't « sent » yet, so each call could send it again.
-  - `notifyWatchdog`: once a minute at most for anyone but Rayda (`ShopSettings.watchdogAt`). However often it runs,
-    a message is never sent twice and is tried three times at most.
+  - `weeklyReport`, `agendaReminder`, `notifyWatchdog`: the app's admin only (Rayda's login, or Base44's workflow,
+    which runs scheduled functions as the admin), as Base44's guide for scheduled functions asks; anyone else gets
+    401 or 403. The two weekly ones also run once a week at most: the week is claimed (`reportSentFor`,
+    `reminderSentFor`) before the message goes, and given back only if every channel failed. Before, a message handed
+    to the agent wasn't « sent » yet, so each call could send it again. (A first version that night let anyone run
+    them in their day's window, once a minute for the watchdog; the rescan still flagged « no credential », hence
+    the admin check.)
+  - `konnectWebhook`: Konnect signs nothing, so the webhook address given to Konnect with each payment carries our key
+    (`?k=…`, an HMAC drawn from `KONNECT_API_KEY`, so no secret of its own), checked first on every call, as Base44
+    advises for unsigned webhooks. Without real Konnect keys there is no key and every call is refused. The address
+    is read as written, so Konnect may add its `payment_ref` after « & » or after a second « ? ».
 - **Visits** (low): counted only when the call names one of the site's pages (Origin or Referer: issolatej.com,
   its www, the free base44.app address, SITE_URL). A day stops counting at 5,000 (`MAX_VISITS_A_DAY`), is marked
-  `capped`, and the Saturday message says that day's number isn't reliable.
+  `capped`, and the Saturday message says that day's number isn't reliable. A visit can't carry a login (visitors
+  are anonymous), so the rescan still notes that a script can pretend to be a page: that note is acknowledged. The
+  only way past it would be to drop this counter for Base44's own Analytics, and the visits line in Rayda's
+  Saturday message with it.
 - **Found while checking it locally:** the coaching page drew every held or booked time as free (the agenda it
   gets has no ids, and the rule left out the bookings whose id matched « none »); the server still refused them.
   Fixed in `coaching-core.js`, with a check.
 - **Checks:** the site's 47, the backend's 30, the functions' 44 (the Sunday reminder's check no longer depends on
   the date), and the preview end to end: a held time booked and let go with its key, refused without it, visits
-  from elsewhere not counted, the old preview password refused.
+  from elsewhere not counted, the old preview password refused, the three scheduled functions refused without
+  Rayda's login (401) and run with it, the webhook refused without its key.
+- **After the rescan:** one finding stays by design, « backend functions can be called by anyone »: on an app
+  without a visitor login, every function's address is public, so Base44 lists them all for review. Each is
+  acknowledged once read: `admin`, `assistant` and the three scheduled ones check the admin login; `coaching` the
+  hold's key; `konnectWebhook` its own key; `shop` is the public shop (orders, quotes, visits).
 
 ## Deploying (from a copy of this repository, logged in with `base44 login`)
 

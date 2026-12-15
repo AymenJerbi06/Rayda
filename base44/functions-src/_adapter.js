@@ -106,6 +106,26 @@ function lowStockMessage(low) {
   return { kind: 'stock', refId: low.map(l => l.productId).join(','), subject: low.length === 1 ? 'Stock bas : ' + low[0].name : 'Stock bas : ' + low.length + ' pièces', body: lines.concat('En avez-vous d’autres ? À 0, le site affiche la pièce « Indisponible ».').join('\n') };
 }
 
+// Two keys compared in a time that doesn't depend on where they differ.
+function sameKey(a, b) {
+  a = String(a || ''); b = String(b || '');
+  if (!a || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+// Konnect signs nothing it sends, so the webhook address given to it carries a key of ours, checked on every call
+// (Base44's advice for such providers). It is drawn from the Konnect API key, so it needs no secret of its own and
+// changes with it; without real Konnect keys there is no key, and the webhook refuses every call.
+async function konnectWebhookKey() {
+  const apiKey = secret('KONNECT_API_KEY');
+  if (!apiKey) return '';
+  const enc = new TextEncoder();
+  const hmac = await crypto.subtle.importKey('raw', enc.encode(apiKey), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', hmac, enc.encode('issolatej · webhook Konnect')));
+  return Array.from(mac, b => b.toString(16).padStart(2, '0')).join('').slice(0, 40);
+}
+
 // The payment provider: Konnect once its real keys replace « en-attente » in the secrets, else the site's demo step.
 function paymentProvider(origin) {
   const apiKey = secret('KONNECT_API_KEY'), walletId = secret('KONNECT_WALLET_ID');

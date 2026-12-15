@@ -90,12 +90,14 @@ function relayOn(mode = { send: 'ok', status: 'ok' }) {
 }
 // The watchdog as Rayda runs it (at will); anyone else runs it once a minute at most (checked below).
 const watchdog = async () => (await handlers.notifyWatchdog(new Request(site + '/functions/notifyWatchdog', { method: 'POST', headers: asRayda }))).json();
-// The clock set to a day and an hour in Tunis (UTC+1), for the scheduled functions, then put back.
+// The clock moved, for a scheduled function's next week, then put back.
 const realNow = Date.now;
-const tunisAt = (date, hour) => Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10), hour - 1);
 async function onClock(ms, fn) { Date.now = () => ms; try { return await fn(); } finally { Date.now = realNow; } }
-const THIS_MONDAY = weekOf(tunisNow(Date.now()).date), SATURDAY = addDays(THIS_MONDAY, 5), SUNDAY = addDays(THIS_MONDAY, 6);
-const scheduled = (name, headers = {}) => handlers[name](new Request(site + '/functions/' + name, { method: 'POST', headers })).then(r => r.json());
+const THIS_MONDAY = weekOf(tunisNow(Date.now()).date);
+// A scheduled function as anyone calls it (`run`, the answer) and as Base44's workflow runs it, as the app's admin
+// (`scheduled`, the answer's body).
+const run = (name, headers = {}) => handlers[name](new Request(site + '/functions/' + name, { method: 'POST', headers }));
+const scheduled = (name, headers = asRayda) => run(name, headers).then(r => r.json());
 const bracelet = { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1 }], client };
 const minutesAgo = m => Date.now() - m * 60000;
 
@@ -236,15 +238,12 @@ await check('watchdog: a message cut short is sent again later; a fresh one is l
   tables.Notification.splice(tables.Notification.findIndex(x => x.id === fresh.id), 1);
 });
 
-await check('watchdog: anyone but Rayda runs it once a minute at most; Rayda at will (15 December)', async () => {
-  delete tables.ShopSettings[0].watchdogAt;
-  const first = await scheduled('notifyWatchdog');
-  assert.equal(first.ok, true); assert.equal(first.skipped, undefined);
-  assert.equal((await scheduled('notifyWatchdog')).skipped, 'recent');
-  assert.equal((await watchdog()).skipped, undefined);
-  tables.ShopSettings[0].watchdogAt = Date.now() - 61000;
-  assert.equal((await scheduled('notifyWatchdog')).skipped, undefined);
-  assert.equal((await scheduled('notifyWatchdog', { 'x-test-user': '1' })).skipped, 'recent');
+await check('watchdog: admin only, as Base44 asks of scheduled functions; anyone else is refused (15 December)', async () => {
+  const before = mails.length;
+  assert.equal((await run('notifyWatchdog')).status, 401);
+  assert.equal((await run('notifyWatchdog', { 'x-test-user': '1' })).status, 403);
+  assert.equal(mails.length, before);
+  assert.equal((await watchdog()).ok, true);
 });
 
 /* ---------------------------------------------------------------- the admin: Rayda only */
@@ -350,10 +349,12 @@ await check('coaching: the demo step books the session and Rayda is told it was 
   await post('coaching', { action: 'confirmDemo', id: held.booking.id, key: held.key }); await settle();
   assert.equal(mails.length, before + 1);
 });
-await check('coaching: Konnect\'s secrets holding « en-attente » keep the demo step (15 December)', async () => {
+await check('coaching: Konnect\'s secrets holding « en-attente » keep the demo step, and the webhook refuses every call (15 December)', async () => {
   secretValues = { KONNECT_API_KEY: 'en-attente', KONNECT_WALLET_ID: 'en-attente', KONNECT_API_URL: 'en-attente' };
-  try { assert.equal((await (await post('coaching', { action: 'agenda' })).json()).payment, 'demo'); }
-  finally { secretValues = {}; }
+  try {
+    assert.equal((await (await post('coaching', { action: 'agenda' })).json()).payment, 'demo');
+    assert.equal((await handlers.konnectWebhook(new Request(site + '/functions/konnectWebhook?k=&payment_ref=p-1'))).status, 403);
+  } finally { secretValues = {}; }
 });
 await check('coaching: with Konnect\'s keys, the demo step is refused', async () => {
   secretValues = { KONNECT_API_KEY: 'test', KONNECT_WALLET_ID: 'w1' };
@@ -373,16 +374,26 @@ await check('konnectWebhook: with Konnect keys, a verified payment confirms the 
   const a = await (await post('coaching', { action: 'availability', minutes: 60, date: MONDAY })).json();
   const start = a.slots.find(s => s.status === 'free').start;
   secretValues = { KONNECT_API_KEY: 'test', KONNECT_WALLET_ID: 'w1', KONNECT_API_URL: 'https://konnect.test/api/v2' };
-  globalThis.fetch = async url => (String(url).endsWith('/payments/init-payment')
-    ? new Response(JSON.stringify({ payUrl: 'https://pay.konnect.test/x', paymentRef: 'p-1' }), { status: 200 })
-    : new Response(JSON.stringify({ payment: { status: 'completed', amount: 95000, orderId: paid.booking.id, transactions: [{ status: 'success' }] } }), { status: 200 }));
+  let webhook = '', asked = 0;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith('/payments/init-payment')) { webhook = JSON.parse(init.body).webhook; return new Response(JSON.stringify({ payUrl: 'https://pay.konnect.test/x', paymentRef: 'p-1' }), { status: 200 }); }
+    asked++;
+    return new Response(JSON.stringify({ payment: { status: 'completed', amount: 95000, orderId: paid.booking.id, transactions: [{ status: 'success' }] } }), { status: 200 });
+  };
   try {
     paid = await (await post('coaching', { action: 'hold', minutes: 60, date: MONDAY, start, client: { name: 'E F', phone: '20123458' } })).json();
     assert.equal(paid.payUrl, 'https://pay.konnect.test/x');
+    // The address given to Konnect carries our key; a call without it, or with another, is refused before anything
+    // else, and Konnect isn't even asked (15 December).
+    assert.match(webhook, /^https:\/\/issolatej\.base44\.app\/functions\/konnectWebhook\?k=[0-9a-f]{40}$/);
+    assert.equal((await handlers.konnectWebhook(new Request(site + '/functions/konnectWebhook?payment_ref=p-1'))).status, 403);
+    assert.equal((await handlers.konnectWebhook(new Request(site + '/functions/konnectWebhook?k=' + '0'.repeat(40) + '&payment_ref=p-1'))).status, 403);
+    assert.equal(asked, 0); assert.equal(tables.CoachingBooking.find(x => x.id === paid.booking.id).status, 'pending');
     const before = mails.length;
-    const call = () => handlers.konnectWebhook(new Request(site + '/functions/konnectWebhook?payment_ref=p-1'));
-    assert.equal((await (await call()).json()).paid, true); await settle();
-    await call(); await settle();
+    // Konnect adds its reference to our address, after « & » or a second « ? »: both are understood.
+    const call = sep => handlers.konnectWebhook(new Request(webhook + sep + 'payment_ref=p-1'));
+    assert.equal((await (await call('&')).json()).paid, true); await settle();
+    assert.equal((await (await call('?')).json()).paid, true); await settle();
     assert.equal(tables.CoachingBooking.find(x => x.id === paid.booking.id).status, 'confirmed');
     assert.equal(mails.length, before + 1); assert.match(mails.at(-1).subject, /Coaching réservé/);
   } finally { globalThis.fetch = realFetch; secretValues = {}; }
@@ -394,15 +405,13 @@ await check('coaching: confirming a week is Rayda\'s only', async () => {
   assert.equal((await admin({ action: 'confirmWeek', week: LATER, days: [] })).status, 200);
   assert.deepEqual(tables.CoachingSettings[0].confirmedWeeks, [LATER]);
 });
-await check('agendaReminder: on Sunday from 11:00, once, only while next week isn\'t online; another time, only Rayda runs it', async () => {
+await check('agendaReminder: admin only (the workflow runs it as the app\'s admin); once a week, only while next week isn\'t online', async () => {
   const before = mails.length;
-  assert.equal((await onClock(tunisAt(SATURDAY, 12), () => scheduled('agendaReminder'))).skipped, 'not_now');
-  assert.equal((await onClock(tunisAt(SUNDAY, 10), () => scheduled('agendaReminder'))).skipped, 'not_now');
-  assert.equal((await onClock(tunisAt(SUNDAY, 10), () => scheduled('agendaReminder', { 'x-test-user': '1' }))).skipped, 'not_now');
+  assert.equal((await run('agendaReminder')).status, 401);
+  assert.equal((await run('agendaReminder', { 'x-test-user': '1' })).status, 403);
   assert.equal(mails.length, before);
-  await onClock(tunisAt(SUNDAY, 12), () => scheduled('agendaReminder'));
-  assert.equal((await onClock(tunisAt(SUNDAY, 12) + 60000, () => scheduled('agendaReminder'))).already, true);
-  assert.equal((await scheduled('agendaReminder', asRayda)).already, true, 'Rayda too: once a week');
+  await scheduled('agendaReminder');
+  assert.equal((await scheduled('agendaReminder')).already, true, 'once a week');
   const sent = mails.slice(before);
   assert.equal(sent.length, 1); assert.match(sent[0].subject, /Vos horaires de la semaine du \d\d\/\d\d/);
   assert.match(sent[0].body, /ne sont pas encore en ligne/); assert.match(sent[0].body, /lundi \d\d\/\d\d : /);
@@ -501,14 +510,13 @@ await check('visits: once per session, from the site\'s own pages only; the week
   const r = (await ask({ action: 'report', from: today, to: today })).body;
   assert.match(r.say, /• Visites : 3 \(dont 2 premières visites\)/); assert.match(r.say, /• Commandes : \d+/); assert.match(r.say, /Les plus commandés : Bracelet Énergie Amour/);
 });
-await check('weeklyReport: on Saturday from 09:00, the week\'s numbers and the question about her hours, once; another time, only Rayda runs it', async () => {
+await check('weeklyReport: admin only (the workflow runs it as the app\'s admin); the week\'s numbers and the question about her hours, once a week', async () => {
   const before = mails.length;
-  assert.equal((await onClock(tunisAt(SATURDAY, 8), () => scheduled('weeklyReport'))).skipped, 'not_now');
-  assert.equal((await onClock(tunisAt(SUNDAY, 10), () => scheduled('weeklyReport'))).skipped, 'not_now');
+  assert.equal((await run('weeklyReport')).status, 401);
+  assert.equal((await run('weeklyReport', { 'x-test-user': '1' })).status, 403);
   assert.equal(mails.length, before);
-  await onClock(tunisAt(SATURDAY, 10), () => scheduled('weeklyReport'));
-  assert.equal((await onClock(tunisAt(SATURDAY, 10) + 60000, () => scheduled('weeklyReport'))).already, true);
-  assert.equal((await scheduled('weeklyReport', asRayda)).already, true, 'Rayda too: once a week');
+  await scheduled('weeklyReport');
+  assert.equal((await scheduled('weeklyReport')).already, true, 'once a week');
   const sent = mails.slice(before);
   assert.equal(sent.length, 1); assert.match(sent[0].subject, /^Votre semaine sur Issolatej, et vos horaires du \d\d\/\d\d$/);
   assert.match(sent[0].body, /• Visites : /); assert.match(sent[0].body, /• Montant des commandes confirmées : \d+ TND/);
@@ -519,13 +527,13 @@ await check('weeklyReport: on Saturday from 09:00, the week\'s numbers and the q
   assert.equal(tables.Notification.at(-1).kind, 'report');
 });
 await check('weeklyReport: when every channel failed, the week is given back and the next run sends it (15 December)', async () => {
-  const nextSaturday = addDays(SATURDAY, 7);
+  const nextWeek = Date.now() + 7 * 86400000;
   const before = mails.length;
   secretValues = { EMAIL_DOWN: '1' };
-  try { assert.equal((await onClock(tunisAt(nextSaturday, 10), () => scheduled('weeklyReport'))).status, 'failed'); }
+  try { assert.equal((await onClock(nextWeek, () => scheduled('weeklyReport'))).status, 'failed'); }
   finally { secretValues = {}; }
   assert.equal(tables.CoachingSettings[0].reportSentFor, addDays(THIS_MONDAY, 7));
-  assert.equal((await onClock(tunisAt(nextSaturday, 11), () => scheduled('weeklyReport'))).status, 'sent');
+  assert.equal((await onClock(nextWeek + 3600000, () => scheduled('weeklyReport'))).status, 'sent');
   assert.equal(mails.length, before + 1);
   assert.equal(tables.CoachingSettings[0].reportSentFor, addDays(THIS_MONDAY, 14));
 });

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import * as shop from '../base44/server/shop.js';
 import * as coaching from '../base44/server/coaching.js';
-import { webhookRef } from '../base44/server/payments.js';
+import { webhookRef, webhookParam } from '../base44/server/payments.js';
 import { agentText } from '../base44/server/notify.js';
 import * as stats from '../base44/server/stats.js';
 import { DEFAULT_COACHING, weekOf, addDays, tunisNow, instant, daySlots } from '../src/coaching-core.js';
@@ -306,6 +306,12 @@ await check('the weekly question lists next week with her usual hours', async ()
 });
 await check('the payment reference is read from the webhook address', async () => {
   assert.equal(webhookRef('https://x.base44.app/functions/konnectWebhook?payment_ref=abc'), 'abc');
+  // Our address already carries its key; the provider's part may follow after « & » or a second « ? » (15 December).
+  for (const url of ['https://x.base44.app/functions/konnectWebhook?k=f00d&payment_ref=abc', 'https://x.base44.app/functions/konnectWebhook?k=f00d?payment_ref=abc']) {
+    assert.equal(webhookRef(url), 'abc'); assert.equal(webhookParam(url, 'k'), 'f00d');
+  }
+  assert.equal(webhookParam('https://x.base44.app/functions/konnectWebhook?payment_ref=abc', 'k'), '');
+  assert.equal(webhookParam('https://x.base44.app/functions/konnectWebhook?k=&payment_ref=abc', 'k'), '');
 });
 await check('the text Rayda reads on WhatsApp starts with the subject, never twice', async () => {
   assert.equal(agentText({ subject: 'Nouvelle commande IS-1', body: 'Nouvelle commande IS-1\n• Collier' }), 'Nouvelle commande IS-1\n• Collier');

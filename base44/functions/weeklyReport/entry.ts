@@ -843,14 +843,22 @@ function demoPayment(siteUrl) {
   };
 }
 
+// A parameter of the webhook's address. Read from the address as written: our webhook address already carries its key
+// (?k=…), and a provider that adds its own part with a second « ? » instead of « & » must still be understood.
+function webhookParam(url, ...names) {
+  for (const name of names) {
+    const found = String(url).match(new RegExp('[?&]' + name + '=([^&?#]*)'));
+    if (found && found[1]) { try { return decodeURIComponent(found[1].replace(/\+/g, ' ')); } catch { return found[1]; } }
+  }
+  return '';
+}
 // The payment reference in Konnect's webhook call. Its docs say the webhook is a GET to our URL; the parameter's
 // name is checked against the sandbox before going live, so the usual spellings are all accepted.
 function webhookRef(url) {
-  const params = new URL(url).searchParams;
-  return params.get('payment_ref') || params.get('paymentRef') || params.get('payment_id') || params.get('ref') || '';
+  return webhookParam(url, 'payment_ref', 'paymentRef', 'payment_id', 'ref');
 }
 
-return { konnect, demoPayment, webhookRef };
+return { konnect, demoPayment, webhookParam, webhookRef };
 })();
 
 __mods["base44/server/notify.js"] = (() => {
@@ -1613,6 +1621,26 @@ function lowStockMessage(low) {
   return { kind: 'stock', refId: low.map(l => l.productId).join(','), subject: low.length === 1 ? 'Stock bas : ' + low[0].name : 'Stock bas : ' + low.length + ' pièces', body: lines.concat('En avez-vous d’autres ? À 0, le site affiche la pièce « Indisponible ».').join('\n') };
 }
 
+// Two keys compared in a time that doesn't depend on where they differ.
+function sameKey(a, b) {
+  a = String(a || ''); b = String(b || '');
+  if (!a || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+// Konnect signs nothing it sends, so the webhook address given to it carries a key of ours, checked on every call
+// (Base44's advice for such providers). It is drawn from the Konnect API key, so it needs no secret of its own and
+// changes with it; without real Konnect keys there is no key, and the webhook refuses every call.
+async function konnectWebhookKey() {
+  const apiKey = secret('KONNECT_API_KEY');
+  if (!apiKey) return '';
+  const enc = new TextEncoder();
+  const hmac = await crypto.subtle.importKey('raw', enc.encode(apiKey), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', hmac, enc.encode('issolatej · webhook Konnect')));
+  return Array.from(mac, b => b.toString(16).padStart(2, '0')).join('').slice(0, 40);
+}
+
 // The payment provider: Konnect once its real keys replace « en-attente » in the secrets, else the site's demo step.
 function paymentProvider(origin) {
   const apiKey = secret('KONNECT_API_KEY'), walletId = secret('KONNECT_WALLET_ID');
@@ -1624,17 +1652,18 @@ function paymentProvider(origin) {
 // days (visits, orders, best sellers, promo codes, coaching) and the question about her hours for next week. She
 // answers her agent in her own words; it puts the week online (« assistant », setWeek). On Sunday, « agendaReminder »
 // asks once more if the week isn't online yet.
-// Anyone can reach its address, so it sends only on Saturday from 09:00 (Tunis), or when Rayda herself (signed in) runs
-// it, and once a week at most: the week is claimed before the message goes, and given back only if every channel failed.
+// Admin only, as Base44 asks of every scheduled function: its workflows run it as the app's admin, and anyone else is
+// refused. Once a week at most: the week is claimed before the message goes, and given back only if every channel
+// failed.
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
+  const user = await currentUser(base44);
+  if (!user) return json({ error: 'signed_out' }, 401);
+  if (user.role !== 'admin') return json({ error: 'forbidden' }, 403);
   const db = makeDb(base44);
   const now = Date.now();
   const core = __mods['src/coaching-core.js'];
-  const today = core.tunisNow(now);
-  const onTime = core.weekday(today.date) === 6 && today.minutes >= 9 * 60;
-  if (!onTime && !(await isAdmin(base44))) return json({ ok: true, skipped: 'not_now' });
-  const monday = core.addDays(core.weekOf(today.date), 7);
+  const monday = core.addDays(core.weekOf(core.tunisNow(now).date), 7);
   const settings = (await db.list('CoachingSettings'))[0] || await db.create('CoachingSettings', { reportSentFor: '' });
   const before = settings.reportSentFor ?? '';
   if (before === monday) return json({ ok: true, already: true });

@@ -1,6 +1,10 @@
-// ---- « konnectWebhook »: Konnect calls it (GET) when a payment changes. It asks Konnect again before believing it,
-// confirms the booking (twice is harmless), and tells Rayda once.
+// ---- « konnectWebhook »: Konnect calls it (GET) when a payment changes. Its address carries our key (?k=…, drawn from
+// the Konnect API key and given to Konnect with each payment): a call without it is refused before anything else.
+// Even then it asks Konnect again before believing anything, confirms the booking (twice is harmless), and tells
+// Rayda once.
 Deno.serve(async (req) => {
+  const key = await konnectWebhookKey();
+  if (!key || !sameKey(payments.webhookParam(req.url, 'k'), key)) return json({ error: 'forbidden' }, 403);
   const base44 = createClientFromRequest(req);
   const db = makeDb(base44);
   const ref = payments.webhookRef(req.url);

@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
         const page = origin + (b.lang === 'ar' ? '/ar' : '') + '/coaching/confirmation/?r=' + encodeURIComponent(b.id);
         const pay = await provider.create({
           amount: b.price, orderId: b.id, description: 'Coaching avec Rayda, ' + b.minutes + ' min, ' + b.date + ' à ' + b.start,
-          client: b.client, webhookUrl: origin + '/functions/konnectWebhook', successUrl: page, failUrl: page, lifespanMinutes: 15
+          client: b.client, webhookUrl: origin + '/functions/konnectWebhook?k=' + await konnectWebhookKey(), successUrl: page, failUrl: page, lifespanMinutes: 15
         });
         // The demo step is the site's own page, in the client's language (an address on the same site).
         const payUrl = provider.name === 'demo' ? (b.lang === 'ar' ? '/ar' : '') + '/coaching/paiement/?r=' + encodeURIComponent(b.id) : pay.payUrl;

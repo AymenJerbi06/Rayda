@@ -1,16 +1,17 @@
 // ---- « agendaReminder »: run by a scheduled Base44 workflow every Sunday at 12:00 (Tunis). If Rayda hasn't put next
 // week's hours online yet (she answers the Saturday message, « weeklyReport »), she is asked once more. With weekly
 // confirmation on, that week stays closed to bookings until she does; otherwise her usual hours stay open.
-// Anyone can reach its address, so it asks only on Sunday from 11:00 (Tunis), or when Rayda herself (signed in) runs
-// it, and once a week at most: the week is claimed before the message goes, and given back only if every channel failed.
+// Admin only, as Base44 asks of every scheduled function: its workflows run it as the app's admin, and anyone else is
+// refused. Once a week at most: the week is claimed before the message goes, and given back only if every channel
+// failed.
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
+  const user = await currentUser(base44);
+  if (!user) return json({ error: 'signed_out' }, 401);
+  if (user.role !== 'admin') return json({ error: 'forbidden' }, 403);
   const db = makeDb(base44);
   const core = __mods['src/coaching-core.js'];
-  const today = core.tunisNow(Date.now());
-  const onTime = core.weekday(today.date) === 0 && today.minutes >= 11 * 60;
-  if (!onTime && !(await isAdmin(base44))) return json({ ok: true, skipped: 'not_now' });
-  const monday = core.addDays(core.weekOf(today.date), 7);
+  const monday = core.addDays(core.weekOf(core.tunisNow(Date.now()).date), 7);
   const settings = (await db.list('CoachingSettings'))[0] || await db.create('CoachingSettings', { reminderSentFor: '' });
   if ((settings.confirmedWeeks || []).includes(monday)) return json({ ok: true, online: true });
   const before = settings.reminderSentFor ?? '';

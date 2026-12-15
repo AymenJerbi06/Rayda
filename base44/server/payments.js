@@ -51,9 +51,17 @@ export function demoPayment(siteUrl) {
   };
 }
 
+// A parameter of the webhook's address. Read from the address as written: our webhook address already carries its key
+// (?k=…), and a provider that adds its own part with a second « ? » instead of « & » must still be understood.
+export function webhookParam(url, ...names) {
+  for (const name of names) {
+    const found = String(url).match(new RegExp('[?&]' + name + '=([^&?#]*)'));
+    if (found && found[1]) { try { return decodeURIComponent(found[1].replace(/\+/g, ' ')); } catch { return found[1]; } }
+  }
+  return '';
+}
 // The payment reference in Konnect's webhook call. Its docs say the webhook is a GET to our URL; the parameter's
 // name is checked against the sandbox before going live, so the usual spellings are all accepted.
 export function webhookRef(url) {
-  const params = new URL(url).searchParams;
-  return params.get('payment_ref') || params.get('paymentRef') || params.get('payment_id') || params.get('ref') || '';
+  return webhookParam(url, 'payment_ref', 'paymentRef', 'payment_id', 'ref');
 }

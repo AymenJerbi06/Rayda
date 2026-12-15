@@ -843,14 +843,22 @@ function demoPayment(siteUrl) {
   };
 }
 
+// A parameter of the webhook's address. Read from the address as written: our webhook address already carries its key
+// (?k=…), and a provider that adds its own part with a second « ? » instead of « & » must still be understood.
+function webhookParam(url, ...names) {
+  for (const name of names) {
+    const found = String(url).match(new RegExp('[?&]' + name + '=([^&?#]*)'));
+    if (found && found[1]) { try { return decodeURIComponent(found[1].replace(/\+/g, ' ')); } catch { return found[1]; } }
+  }
+  return '';
+}
 // The payment reference in Konnect's webhook call. Its docs say the webhook is a GET to our URL; the parameter's
 // name is checked against the sandbox before going live, so the usual spellings are all accepted.
 function webhookRef(url) {
-  const params = new URL(url).searchParams;
-  return params.get('payment_ref') || params.get('paymentRef') || params.get('payment_id') || params.get('ref') || '';
+  return webhookParam(url, 'payment_ref', 'paymentRef', 'payment_id', 'ref');
 }
 
-return { konnect, demoPayment, webhookRef };
+return { konnect, demoPayment, webhookParam, webhookRef };
 })();
 
 __mods["base44/server/notify.js"] = (() => {
@@ -1613,6 +1621,26 @@ function lowStockMessage(low) {
   return { kind: 'stock', refId: low.map(l => l.productId).join(','), subject: low.length === 1 ? 'Stock bas : ' + low[0].name : 'Stock bas : ' + low.length + ' pièces', body: lines.concat('En avez-vous d’autres ? À 0, le site affiche la pièce « Indisponible ».').join('\n') };
 }
 
+// Two keys compared in a time that doesn't depend on where they differ.
+function sameKey(a, b) {
+  a = String(a || ''); b = String(b || '');
+  if (!a || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+// Konnect signs nothing it sends, so the webhook address given to it carries a key of ours, checked on every call
+// (Base44's advice for such providers). It is drawn from the Konnect API key, so it needs no secret of its own and
+// changes with it; without real Konnect keys there is no key, and the webhook refuses every call.
+async function konnectWebhookKey() {
+  const apiKey = secret('KONNECT_API_KEY');
+  if (!apiKey) return '';
+  const enc = new TextEncoder();
+  const hmac = await crypto.subtle.importKey('raw', enc.encode(apiKey), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', hmac, enc.encode('issolatej · webhook Konnect')));
+  return Array.from(mac, b => b.toString(16).padStart(2, '0')).join('').slice(0, 40);
+}
+
 // The payment provider: Konnect once its real keys replace « en-attente » in the secrets, else the site's demo step.
 function paymentProvider(origin) {
   const apiKey = secret('KONNECT_API_KEY'), walletId = secret('KONNECT_WALLET_ID');
@@ -1661,7 +1689,7 @@ Deno.serve(async (req) => {
         const page = origin + (b.lang === 'ar' ? '/ar' : '') + '/coaching/confirmation/?r=' + encodeURIComponent(b.id);
         const pay = await provider.create({
           amount: b.price, orderId: b.id, description: 'Coaching avec Rayda, ' + b.minutes + ' min, ' + b.date + ' à ' + b.start,
-          client: b.client, webhookUrl: origin + '/functions/konnectWebhook', successUrl: page, failUrl: page, lifespanMinutes: 15
+          client: b.client, webhookUrl: origin + '/functions/konnectWebhook?k=' + await konnectWebhookKey(), successUrl: page, failUrl: page, lifespanMinutes: 15
         });
         // The demo step is the site's own page, in the client's language (an address on the same site).
         const payUrl = provider.name === 'demo' ? (b.lang === 'ar' ? '/ar' : '') + '/coaching/paiement/?r=' + encodeURIComponent(b.id) : pay.payUrl;
