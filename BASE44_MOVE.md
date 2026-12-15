@@ -457,9 +457,13 @@ Before publishing, the user ran Dashboard › Security › « Run Security Scan 
   time »), and `status` answers only with the request's key or the token of the link e-mailed to the client (403
   `key`).
 - **The fourth scan** flagged the first version's fallback key written in the code (« critical », once per function,
-  since the shared code is in each): gone. The key is `FORM_KEY` if the app is ever given that secret, else
-  `RELAIS_TOKEN`; with neither, no token is issued or taken (503 `setup`) and the forms send nothing. The preview
-  makes a random `FORM_KEY` each time it starts, and the tests one per run.
+  since the shared code is in each), and the fifth still listed the shared code under « exposed secrets » while the
+  key was the relay's secret (`RELAIS_TOKEN`, which the site sends to the agent's app with every message). So the
+  forms now have a key of their own: random, made by the functions the first time a form opens, kept in a new table
+  `ServerKey` (« Clés du serveur », purpose `form`; only the functions and Rayda's admin read it) and never sent
+  anywhere. No secret to add. If two copies make one at the same moment, all use the older; a copy keeps it in
+  memory once it is a minute old. If the table can't be read, no token is issued or taken (503 `setup`). Deleting
+  the row makes a new key; forms opened before simply ask for a fresh token.
 
 ## Aymen and Rayda's meeting (15 December 2026): Wafa Cash, no Konnect, no WhatsApp number
 

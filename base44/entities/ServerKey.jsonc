@@ -1,0 +1,22 @@
+// Keys the backend functions make for themselves and never send anywhere: today one, the key that signs the forms'
+// tokens (purpose « form »: the contact form and coaching requests), so that nothing written in the code or shared
+// with another app signs them. A random value, made the first time a form opens; of two made at the same moment,
+// every function uses the older. Written only by the functions (base44/functions-src/_adapter.js, formKey); the
+// site never reads it. Deleting the row makes a new key: forms opened before then simply ask for a fresh token.
+{
+  "name": "ServerKey",
+  "type": "object",
+  "title": "Clés du serveur",
+  "description": "Random keys the backend functions make and keep for themselves (the key that signs the forms' tokens). Never shown on the site.",
+  "properties": {
+    "purpose": { "type": "string", "maxLength": 40, "description": "What the key signs: form" },
+    "value": { "type": "string", "maxLength": 200 }
+  },
+  "required": ["purpose", "value"],
+  "rls": {
+    "create": false,
+    "read": { "user_condition": { "role": "admin" } },
+    "update": false,
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

@@ -77,31 +77,52 @@ async function withinLimit(db, action, who, day, limit) {
 // A form's token (the contact form, a coaching request), as Base44's security check advised: the function issues it
 // when the page opens the form (shop, action « form »), signed with a secret, and takes it once, between 2 seconds
 // and 2 hours after it was issued. A script must ask for a fresh one before each send and wait; a token can't be made
-// up, reused, or used for another form. The key is a server secret: FORM_KEY if the app is ever given one of its own,
-// else the relay's (RELAIS_TOKEN), which the app already has. With neither, no token is issued and none is taken
-// (« setup »): the forms stop rather than trust a key anyone could read in this code.
+// up, reused, or used for another form.
+// The key is random, made by the functions the first time a form needs it and kept in the ServerKey table (only the
+// functions and Rayda's admin can read it); it is never sent anywhere, and no secret written in this code or shared
+// with another app signs anything. If two copies make one at the same moment, every copy takes the oldest; a copy
+// keeps it in memory once it is a minute old, when no other can still appear. Without it (the table unreachable),
+// no token is issued or taken (« setup »).
 const FORM_MIN_MS = 2000, FORM_MAX_MS = 2 * 3600000;
-function formKey() { return secret('FORM_KEY') || secret('RELAIS_TOKEN'); }
-async function signed(text) {
-  const raw = new TextEncoder().encode('form|' + formKey());
+let formKeyKept = '';
+async function formKey(db) {
+  if (formKeyKept) return formKeyKept;
+  const oldest = async () => (await db.list('ServerKey', { purpose: 'form' }))
+    .filter(row => row.value)
+    .sort((a, b) => String(a.created_date || '').localeCompare(String(b.created_date || '')) || String(a.id).localeCompare(String(b.id)))[0];
+  let row = await oldest();
+  if (!row) {
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    await db.create('ServerKey', { purpose: 'form', value: [...bytes].map(b => b.toString(16).padStart(2, '0')).join('') });
+    row = await oldest();
+  }
+  if (!row) return '';
+  const made = Date.parse(row.created_date);
+  if (Number.isFinite(made) && Date.now() - made > 60000) formKeyKept = row.value;
+  return row.value;
+}
+async function signed(keyText, text) {
+  const raw = new TextEncoder().encode('form|' + keyText);
   const key = await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text)));
   return [...mac.slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
-async function issueFormToken(purpose, nowMs) {
-  if (!formKey()) return '';
+async function issueFormToken(db, purpose, nowMs) {
+  const key = await formKey(db).catch(() => '');
+  if (!key) return '';
   const head = purpose + '.' + nowMs + '.' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-  return head + '.' + await signed(head);
+  return head + '.' + await signed(key, head);
 }
 // 'ok', or why not: 'form' (none, forged, another form's, too old, already used), 'early' (within 2 seconds) or
 // 'setup' (no key on the server).
 async function checkFormToken(db, token, purpose, nowMs, day) {
-  if (!formKey()) return 'setup';
+  const key = await formKey(db).catch(() => '');
+  if (!key) return 'setup';
   const parts = String(token || '').split('.');
   if (parts.length !== 4 || parts[0] !== purpose) return 'form';
   const issued = Number(parts[1]);
   if (!Number.isFinite(issued) || nowMs - issued > FORM_MAX_MS || issued - nowMs > 60000) return 'form';
-  if ((await signed(parts.slice(0, 3).join('.'))) !== parts[3]) return 'form';
+  if ((await signed(key, parts.slice(0, 3).join('.'))) !== parts[3]) return 'form';
   if (nowMs - issued < FORM_MIN_MS) return 'early';
   return (await withinLimit(db, 'form', await hashOf('form:' + parts[2]), day, 1)) ? 'ok' : 'form';
 }

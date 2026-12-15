@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
     if (input.action === 'form') {
       if (!fromSite(req)) return json({ ok: false, reason: 'origin' }, 403);
       if (!['message', 'coaching'].includes(input.purpose)) return json({ ok: false, reason: 'purpose' }, 400);
-      const token = await issueFormToken(input.purpose, Date.now());
+      const token = await issueFormToken(db, input.purpose, Date.now());
       return token ? json({ ok: true, token }) : json({ ok: false, reason: 'setup' }, 503);
     }
     // A message from the contact page: to Rayda, after the answer (she answers the visitor herself).
