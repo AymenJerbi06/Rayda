@@ -43,7 +43,7 @@ export const H = {
       steps: [
         ['Vous commandez', 'Sans rien payer en ligne. Pour une pièce composée pour vous, vous indiquez aussi votre date de naissance.'],
         ['Rayda confirme votre commande', 'Votre adresse, vous l’indiquez vous-même en commandant.'],
-        ['Vous recevez votre pièce', `Livraison en Tunisie pour ${deliveryLabel}, paiement à la livraison.`]
+        ['Vous recevez votre pièce', `Livraison en Tunisie pour ${deliveryLabel}, paiement à la livraison ou par Wafa Cash.`]
       ],
       shop: 'Voir la boutique', shopHref: '/collections/all/',
       question: 'Une question avant de commander ?', ask: 'Écrire à Rayda', askHref: '/contact/'
@@ -80,7 +80,7 @@ export const H = {
       steps: [
         ['تطلبون القطعة', 'دون أي دفع عبر الإنترنت. وللقطع المُركّبة خصيصًا لكم، تُدخلون أيضًا تاريخ ميلادكم.'],
         ['تؤكّد رايدا طلبكم', 'عنوانكم تكتبونه بأنفسكم عند الطلب.'],
-        ['تستلمون قطعتكم', `التوصيل في تونس بـ${deliveryLabelAr}، والدفع عند الاستلام.`]
+        ['تستلمون قطعتكم', `التوصيل في تونس بـ${deliveryLabelAr}، والدفع عند الاستلام أو عبر وفا كاش.`]
       ],
       shop: 'تصفّحوا المتجر', shopHref: '/ar/boutique/',
       question: 'سؤال قبل الطلب؟', ask: 'راسلوا رايدا', askHref: '/ar/contact/'

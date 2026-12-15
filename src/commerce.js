@@ -84,6 +84,15 @@ function renderSelection() {
     box.hidden = !digital;
     box.querySelectorAll('input').forEach(input => { input.disabled = !digital; });
   });
+  // How to pay (15 December 2026): on delivery or by Wafa Cash. A PDF alone has nothing to deliver: Wafa Cash.
+  document.querySelectorAll('[data-payment-fields]').forEach(box => {
+    const cod = box.querySelector('[data-pay-cod]');
+    cod.hidden = !physical;
+    cod.querySelector('input').disabled = !physical;
+    if (!physical) box.querySelector('input[value="wafacash"]').checked = true;
+    box.querySelector('[data-pdf-only-note]').hidden = physical;
+    showWafa(box);
+  });
   // Custom pieces (BaZi bracelets and necklaces, the Hafidha El Mel wallet) cannot be made without the birth date,
   // and the wallet also needs the client's goals: the checkout asks for them, and only then.
   const needsBirth = items.some(item => products.find(p => p.id === item.productId)?.custom);
@@ -299,6 +308,16 @@ if (productRoot) {
 
 // What every page may know from the shop's server: the pieces that are « épuisé », the delivery fee and the courses.
 // One call per page, shared.
+// The Wafa Cash box shows who to send the money to, once Wafa Cash is chosen. The name and the city are Rayda's
+// settings (the shop's state); the page starts with the same defaults.
+function showWafa(box) { box.querySelector('[data-wafa-box]').hidden = !box.querySelector('input[value="wafacash"]:checked'); }
+document.querySelectorAll('[data-payment-fields]').forEach(box => box.addEventListener('change', () => showWafa(box)));
+if (document.querySelector('[data-wafa-name]')) shopState().then(state => {
+  const w = state?.wafa;
+  if (!w) return;
+  document.querySelectorAll('[data-wafa-name]').forEach(el => { el.textContent = w.name; });
+  document.querySelectorAll('[data-wafa-city]').forEach(el => { el.textContent = isAr && /^sfax$/i.test(w.city) ? 'صفاقس (Sfax)' : w.city; });
+});
 function shopState() {
   stateRequest ||= call('shop', { action: 'state' }).then(r => (r.ok ? r.data : null));
   return stateRequest;
@@ -423,7 +442,8 @@ if (selectionForm) {
     submit.disabled = true;
     submit.innerHTML = '';
     submit.append(window.IssolatejLeaf?.loader(isAr ? 'جارٍ إرسال طلبكم…' : 'Envoi de votre commande…', true) || (isAr ? 'جارٍ الإرسال…' : 'Envoi…'));
-    const r = await call('shop', { action: 'order', items: selectionItems(), promoCode: promoInput?.value.trim() || '', client, lang: isAr ? 'ar' : 'fr' });
+    const payment = selectionForm.querySelector('[name="payment"]:checked:not(:disabled)')?.value || 'cash_on_delivery';
+    const r = await call('shop', { action: 'order', items: selectionItems(), promoCode: promoInput?.value.trim() || '', client, payment, lang: isAr ? 'ar' : 'fr' });
     submit.disabled = false;
     submit.innerHTML = submitLabel;
     if (!r.ok) {
@@ -441,6 +461,13 @@ if (selectionForm) {
     appliedCode = '';
     showPromo('');
     result.querySelectorAll('[data-order-number]').forEach(el => { el.textContent = r.data.number || ''; });
+    // Paid by Wafa Cash: the amount to send and to whom, under the order's number.
+    const wafaLine = result.querySelector('[data-result-wafa]');
+    if (wafaLine) {
+      wafaLine.hidden = r.data.payment !== 'wafacash';
+      const max = r.data.totalMax;
+      wafaLine.querySelector('[data-result-total]').textContent = max != null && max !== r.data.total ? moneyAuto(r.data.total) + ' – ' + moneyAuto(max) : moneyAuto(r.data.total);
+    }
     selectionForm.classList.add('is-complete');
     selectionForm.hidden = false;
     result.hidden = false;

@@ -118,24 +118,24 @@ export const orderSteps = {
     custom: [
       ['Vous commandez', 'Vous indiquez votre date de naissance, sans rien payer en ligne.'],
       ['Rayda confirme votre commande', 'Votre adresse, vous l’indiquez vous-même en commandant.'],
-      ['Vous recevez votre pièce', 'Livraison en Tunisie, paiement à la livraison.']
+      ['Vous recevez votre pièce', 'Livraison en Tunisie, paiement à la livraison ou par Wafa Cash.']
     ],
     ready: [
       ['Vous commandez', 'Sans rien payer en ligne.'],
       ['Rayda confirme votre commande', 'Votre adresse, vous l’indiquez vous-même en commandant.'],
-      ['Vous recevez votre pièce', 'Livraison en Tunisie, paiement à la livraison.']
+      ['Vous recevez votre pièce', 'Livraison en Tunisie, paiement à la livraison ou par Wafa Cash.']
     ],
     // Books: the printed book is delivered; the PDF is sent by email after payment.
     book: [
       ['Vous commandez', 'Le livre imprimé ou le PDF, sans rien payer en ligne.'],
       ['Rayda confirme votre commande', 'Pour le livre imprimé, vous indiquez vous-même votre adresse en commandant.'],
-      ['Vous recevez votre livre', 'Imprimé : livré en Tunisie, paiement à la livraison. PDF : envoyé par e-mail après le paiement.']
+      ['Vous recevez votre livre', 'Imprimé : livré en Tunisie, paiement à la livraison ou par Wafa Cash. PDF : envoyé par e-mail après le paiement par Wafa Cash.']
     ],
     // « Votre excellence est votre choix »: the same, with the student's first name and birth date.
     student: [
       ['Vous commandez', 'Le livre imprimé ou le PDF, avec le prénom de l’élève et sa date de naissance, sans rien payer en ligne.'],
       ['Rayda confirme votre commande', 'Pour le livre imprimé, vous indiquez vous-même votre adresse en commandant.'],
-      ['Vous recevez votre livre', 'Imprimé : livré en Tunisie, paiement à la livraison. PDF : envoyé par e-mail après le paiement.']
+      ['Vous recevez votre livre', 'Imprimé : livré en Tunisie, paiement à la livraison ou par Wafa Cash. PDF : envoyé par e-mail après le paiement par Wafa Cash.']
     ]
   },
   ar: {
@@ -143,22 +143,22 @@ export const orderSteps = {
     custom: [
       ['تطلبون القطعة', 'تُدخلون تاريخ ميلادكم، دون أي دفع عبر الإنترنت.'],
       ['تؤكّد رايدا طلبكم', 'عنوانكم تكتبونه بأنفسكم عند الطلب.'],
-      ['تستلمون قطعتكم', 'التوصيل في تونس والدفع عند الاستلام.']
+      ['تستلمون قطعتكم', 'التوصيل في تونس، والدفع عند الاستلام أو عبر وفا كاش.']
     ],
     ready: [
       ['تطلبون القطعة', 'دون أي دفع عبر الإنترنت.'],
       ['تؤكّد رايدا طلبكم', 'عنوانكم تكتبونه بأنفسكم عند الطلب.'],
-      ['تستلمون قطعتكم', 'التوصيل في تونس والدفع عند الاستلام.']
+      ['تستلمون قطعتكم', 'التوصيل في تونس، والدفع عند الاستلام أو عبر وفا كاش.']
     ],
     book: [
       ['تطلبون الكتاب', 'الكتاب الورقي أو نسخة PDF، دون أي دفع عبر الإنترنت.'],
       ['تؤكّد رايدا طلبكم', 'بالنسبة إلى الكتاب الورقي، تكتبون عنوانكم بأنفسكم عند الطلب.'],
-      ['تستلمون كتابكم', 'الكتاب الورقي: التوصيل في تونس والدفع عند الاستلام. نسخة PDF: تُرسَل عبر البريد الإلكتروني بعد الدفع.']
+      ['تستلمون كتابكم', 'الكتاب الورقي: التوصيل في تونس، والدفع عند الاستلام أو عبر وفا كاش. نسخة PDF: تُرسَل عبر البريد الإلكتروني بعد الدفع عبر وفا كاش.']
     ],
     student: [
       ['تطلبون الكتاب', 'الكتاب الورقي أو نسخة PDF، مع اسم التلميذ وتاريخ ولادته، دون أي دفع عبر الإنترنت.'],
       ['تؤكّد رايدا طلبكم', 'بالنسبة إلى الكتاب الورقي، تكتبون عنوانكم بأنفسكم عند الطلب.'],
-      ['تستلمون كتابكم', 'الكتاب الورقي: التوصيل في تونس والدفع عند الاستلام. نسخة PDF: تُرسَل عبر البريد الإلكتروني بعد الدفع.']
+      ['تستلمون كتابكم', 'الكتاب الورقي: التوصيل في تونس، والدفع عند الاستلام أو عبر وفا كاش. نسخة PDF: تُرسَل عبر البريد الإلكتروني بعد الدفع عبر وفا كاش.']
     ]
   }
 };

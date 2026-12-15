@@ -134,8 +134,8 @@ test("homepage carries the full brand narrative with illustrated categories and 
   // The hero, then five chapters, each about one thing (24 November 2026, night): the shop, coaching and courses,
   // Rayda and her method, the clients' words, how to order. A bar of chips points at each of them, in order.
   const chapters = ['boutique','coaching','rayda','avis','commander'];
-  for (const [page, words] of [[main, ['Je suis Raida Ghrab, chercheuse en sciences énergétiques','Une lecture unique à chaque personne','Des traditions anciennes, pensées pour aujourd’hui','Composer pour vous, pas pour tout le monde.','Livraison en Tunisie pour 7 TND, paiement à la livraison.']],
-    [(await readFile(path.join(root,'dist/ar/index.html'),'utf8')).match(/<main[^>]*>([\s\S]*?)<\/main>/)[1], ['رايدا الغراب باحثة في علوم الطاقة','قراءة فريدة لكل شخص','تقاليد قديمة، بروح اليوم','نُركّب من أجلكم، لا من أجل الجميع.','التوصيل في تونس بـ7 د.ت، والدفع عند الاستلام.']]]) {
+  for (const [page, words] of [[main, ['Je suis Raida Ghrab, chercheuse en sciences énergétiques','Une lecture unique à chaque personne','Des traditions anciennes, pensées pour aujourd’hui','Composer pour vous, pas pour tout le monde.','Livraison en Tunisie pour 7 TND, paiement à la livraison ou par Wafa Cash.']],
+    [(await readFile(path.join(root,'dist/ar/index.html'),'utf8')).match(/<main[^>]*>([\s\S]*?)<\/main>/)[1], ['رايدا الغراب باحثة في علوم الطاقة','قراءة فريدة لكل شخص','تقاليد قديمة، بروح اليوم','نُركّب من أجلكم، لا من أجل الجميع.','التوصيل في تونس بـ7 د.ت، والدفع عند الاستلام أو عبر وفا كاش.']]]) {
     assert.equal((page.match(/<section /g)||[]).length,6);
     assert.deepEqual([...page.matchAll(/<section class="[^"]*h-chapter[^"]*" id="([a-z]+)"/g)].map(m=>m[1]),chapters);
     assert.deepEqual([...page.matchAll(/class="h-chip" href="#([a-z]+)"/g)].map(m=>m[1]),chapters);
@@ -501,10 +501,10 @@ test("motion.css and motion.js load last on every page, respect reduced motion a
     assert.match(html, /<script defer src="\/src\/motion\.js"><\/script>/, file);
   }
   // Miller's law: the checkout form is cut into numbered groups: you, delivery, the birth date for a piece made for
-  // you, and (14 December) the student for the book « Votre excellence est votre choix ». commerce.js numbers the
-  // groups that are shown, in order.
+  // you, (14 December) the student for the book « Votre excellence est votre choix », and (15 December) how to pay.
+  // commerce.js numbers the groups that are shown, in order.
   for (const file of ['dist/checkout/index.html', 'dist/ar/checkout/index.html']) {
-    assert.equal(((await readFile(path.join(root, file), 'utf8')).match(/class="s-form-step"/g) || []).length, 4, file);
+    assert.equal(((await readFile(path.join(root, file), 'utf8')).match(/class="s-form-step"/g) || []).length, 5, file);
   }
 });
 test("Rayda's welcome and who-is texts lead the home pages, in French and in Arabic", async () => {
@@ -1321,6 +1321,32 @@ test("WhatsApp leaves the site: no number anywhere, and the contact page sends t
   assert.ok(js.includes("call('shop', { action: 'message',"));
   assert.ok(js.includes("'Bonjour Rayda, merci de me prévenir quand vos formations en vidéo seront disponibles.'"));
   assert.ok(js.includes("'Bonjour Rayda, je souhaite en savoir plus sur : ' + name + '.'"));
+});
+
+test("checkout: pay on delivery or by Wafa Cash, to Raida Ghrab in Sfax, the receipt asked for when Rayda confirms (15 December 2026)", async () => {
+  if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
+  const page = (file) => readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
+  for (const [file, cod, wafa, keep] of [
+    ['checkout', 'À la livraison', 'Wafa Cash', 'Rayda vous le demande quand elle confirme votre commande.'],
+    ['ar/checkout', 'عند الاستلام', 'وفا كاش (Wafa Cash)', 'احتفظوا بالوصل: تطلبه منكم رايدا عند تأكيد طلبكم.']
+  ]) {
+    const html = await page(file);
+    assert.match(html, /<div class="s-payment" data-payment-fields role="radiogroup"/, file);
+    assert.ok(html.includes(`<label class="s-pay-option" data-pay-cod><input type="radio" name="payment" value="cash_on_delivery" checked /><span><b>${cod}</b>`), file);
+    assert.ok(html.includes(`<input type="radio" name="payment" value="wafacash" /><span><b>${wafa}</b>`), file);
+    assert.match(html, /<div class="s-wafa" data-wafa-box hidden><p>[^<]+<b data-checkout-grand-total><\/b>/, file);
+    assert.match(html, /<b( dir="ltr")? data-wafa-name>Raida Ghrab<\/b>/, file);
+    assert.ok(html.includes(keep), file);
+    assert.match(html, /<p data-result-wafa hidden>/, file);
+    assert.doesNotMatch(html, /Rayda vous appelle|تتصل بكم رايدا/, file);
+  }
+  assert.ok((await page('checkout')).includes('Paiement à la livraison ou par Wafa Cash, au choix.'));
+  const js = await readFile(path.join(root, 'src/commerce.js'), 'utf8');
+  assert.ok(js.includes("client, payment, lang: isAr ? 'ar' : 'fr' });"));
+  assert.ok(js.includes("if (!physical) box.querySelector('input[value=\"wafacash\"]').checked = true;"), 'a PDF alone: Wafa Cash');
+  // Every page's footer says both ways to pay.
+  assert.ok((await page('')).includes('Paiement à la livraison ou par Wafa Cash</span>'));
+  assert.ok((await page('ar')).includes('الدفع عند الاستلام أو عبر وفا كاش</span>'));
 });
 
 test("the stone keyring carries her BaZi accessories text, and the Arbre de Vie keyring has left the shop (14 December 2026)", async () => {

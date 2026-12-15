@@ -207,9 +207,9 @@ body.has-floating-header{padding-top:var(--header-space,100px)}
 
 /* ---------- The contact form sends the message itself (15 December 2026): no number on the page ---------- */
 .g-contact-how{max-width:34ch;margin:24px 0 0;padding-inline-start:16px;border-inline-start:3px solid var(--sage);font-size:15px;line-height:1.6}
-.g-contact-form .s-order-error{margin-top:-6px}
-.g-contact-form.is-sent>:not(.g-form-result){display:none}
-.g-contact-form .g-form-result p{margin:0 0 12px;line-height:1.6}
-.g-contact-form .g-form-result b{display:block;margin-bottom:4px;font-size:17px}
+[data-message-form] .s-order-error{margin-top:-6px}
+[data-message-form].is-sent>:not(.g-form-result){display:none}
+[data-message-form] .g-form-result p{margin:0 0 12px;line-height:1.6}
+[data-message-form] .g-form-result p>b:first-child{display:block;margin-bottom:4px;font-size:17px}
 [dir="rtl"] .g-contact-form input[type="tel"],[dir="rtl"] .g-contact-form input[type="email"]{direction:ltr;text-align:right}
 @media(max-width:700px){.g-contact-how{margin-top:16px;font-size:14px}}

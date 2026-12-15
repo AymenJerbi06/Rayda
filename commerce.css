@@ -287,3 +287,28 @@ body.s-dialog-open{overflow:hidden}.s-selection,.s-lightbox{color:var(--ink);bac
 .s-total-discount strong{color:var(--green)}
 .s-order-error{margin:0 0 18px;padding:12px 14px;border-radius:9px;border-inline-start:3px solid #a24c38;background:#f3e3dc;color:#6f2f23;font-size:13px;font-weight:600}
 .s-order-error[hidden]{display:none}
+
+/* ---------- How to pay: on delivery or by Wafa Cash (15 December 2026) ---------- */
+.s-payment{margin:4px 0 24px}
+.s-pay-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.s-checkout-form .s-pay-option{position:relative;display:block;margin:0;font-weight:400;cursor:pointer}
+.s-checkout-form .s-pay-option input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
+.s-pay-option>span{display:flex;flex-direction:column;gap:4px;height:100%;padding:15px 16px 15px 46px;border:1.5px solid #c9c1b4;border-radius:14px;background:var(--petal);color:var(--forest);transition:background .2s,border-color .2s,color .2s}
+[dir="rtl"] .s-pay-option>span{padding:15px 46px 15px 16px}
+.s-pay-option>span::before{content:"";position:absolute;inset-inline-start:17px;top:18px;width:17px;height:17px;border:1.5px solid currentColor;border-radius:50%;box-sizing:border-box}
+.s-pay-option b{font-size:15px;font-weight:700}
+.s-pay-option small{font-size:12.5px;font-weight:500;line-height:1.45;opacity:.85}
+[dir="rtl"] .s-pay-option small{font-size:13.5px}
+.s-pay-option:hover>span{border-color:var(--forest)}
+.s-pay-option input:checked+span{background:var(--forest);border-color:var(--forest);color:var(--cream)}
+.s-pay-option input:checked+span::before{border-color:var(--sage);background:radial-gradient(circle,var(--sage) 0 4px,transparent 4.5px)}
+.s-pay-option input:checked+span b{color:var(--sage)}
+.s-pay-option input:focus-visible+span{outline:2px solid var(--green);outline-offset:3px}
+.s-pay-option[hidden],.s-wafa[hidden],[data-pdf-only-note][hidden],[data-result-wafa][hidden]{display:none!important}
+.s-payment [data-pdf-only-note]{margin:10px 0 0}
+.s-wafa{margin-top:12px;padding:14px 16px;border-radius:14px;background:var(--cream);border-inline-start:3px solid var(--forest);color:var(--ink);font-size:14px;line-height:1.6}
+.s-wafa p{margin:0}
+.s-wafa p+p{margin-top:6px;font-weight:600}
+.s-wafa b{color:var(--forest)}
+.g-form-result [data-result-wafa]{margin-top:10px;line-height:1.6}
+@media(max-width:560px){.s-pay-options{grid-template-columns:1fr}}

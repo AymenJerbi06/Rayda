@@ -111,10 +111,12 @@ await check('shop: an order is saved and holds its piece; with no agent yet, Ray
   const res = await post('shop', { action: 'order', items: [{ productId: 'collier-cle', quantity: 1, variant: 'Collier long' }], promoCode: 'BIENVENUE10', client });
   const r = await res.json();
   assert.equal(res.status, 200, JSON.stringify(r)); assert.match(r.number, /^IS-\d{6}-[A-Z0-9]{4}$/);
+  assert.equal(r.payment, 'cash_on_delivery', 'paid on delivery unless Wafa Cash is chosen');
   await settle();
   assert.deepEqual([tables.StockItem[0].stock, tables.StockItem[0].reserved], [1, 1]); // held until Rayda's OK
   assert.equal(tables.PromoCode[0].used, 1);
   assert.equal(mails.length, 1); assert.equal(mails[0].to, 'backup@example.tn'); assert.match(mails[0].body, /Collier Clé \(Collier long\) × 1 : 55 TND/);
+  assert.match(mails[0].body, /Paiement à la livraison/);
   assert.match(mails[0].body, /\/admin\/orders\/ — le stock baisse à la confirmation/); assert.doesNotMatch(mails[0].body, /répondez à ce message/);
   assert.equal(tables.Order[0].items[0].custom, false);
   const log = tables.Notification.at(-1);
@@ -615,6 +617,23 @@ await check('shop: the book « Votre excellence est votre choix » asks for the 
   const order = tables.Order.at(-1);
   assert.deepEqual([order.studentName, order.studentBirthDate], ['Yassine', '2016-03-01']);
   assert.ok(mails.slice(before).some(m => /Élève \(livre\) : Yassine, né\(e\) le 2016-03-01/.test(m.body)));
+});
+
+await check('shop: an order paid by Wafa Cash says so to Rayda, who asks for the receipt; a PDF alone is paid by Wafa Cash (15 December)', async () => {
+  const before = mails.length;
+  const res = await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1 }], client, payment: 'wafacash' });
+  const r = await res.json();
+  assert.equal(res.status, 200); assert.equal(r.payment, 'wafacash');
+  await settle();
+  const order = tables.Order.at(-1);
+  assert.equal(order.payment, 'wafacash');
+  assert.ok(mails.slice(before).some(m => m.body.includes('Paiement par Wafa Cash : demandez le reçu du transfert en confirmant la commande')));
+  order.status = 'Annulée';
+  const pdf = await post('shop', { action: 'order', items: [{ productId: 'livre-excellence', quantity: 1, variant: 'Primaire', format: 'PDF' }], payment: 'cash_on_delivery', client: Object.assign({ studentName: 'Yassine', studentBirthDate: '2016-03-01', email: 'parent@example.tn' }, client) });
+  const p = await pdf.json();
+  assert.equal(pdf.status, 200, JSON.stringify(p)); assert.equal(p.payment, 'wafacash', 'nothing to pay on delivery');
+  await settle();
+  tables.Order.at(-1).status = 'Annulée';
 });
 
 console.log(`function checks: ${pass} passed, ${fail} failed`);

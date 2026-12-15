@@ -1747,7 +1747,7 @@ async function confirmSession(base44, db, id, origin, nowMs) {
   return { ok: true, booking, cancelled: r.rivals.length };
 }
 
-// ---- « shop »: public. POST { action: 'state' } · { action: 'quote' | 'order', items, promoCode, client, lang } ·
+// ---- « shop »: public. POST { action: 'state' } · { action: 'quote' | 'order', items, promoCode, client, payment, lang } ·
 // { action: 'visit', first, referrer } (once per browser session, from every page) ·
 // { action: 'message', name, phone, email, goal, message, lang, piece?, topic? } (the contact page)
 
@@ -1825,7 +1825,7 @@ Deno.serve(async (req) => {
         const log = await notifyRayda(base44, db, Object.assign({ kind: 'order', refId: r.order.id, subject: 'Nouvelle commande ' + r.order.number, body: shop.orderMessage(r.order) }, NOTES.order(siteOrigin(req))));
         if (log?.status === 'sent') await db.update('Order', r.order.id, { notifiedAt: new Date().toISOString() });
       })());
-      return json({ ok: true, number: r.order.number, total: r.order.total, totalMax: r.order.totalMax, discount: r.order.discount, priceToConfirm: r.order.priceToConfirm });
+      return json({ ok: true, number: r.order.number, total: r.order.total, totalMax: r.order.totalMax, discount: r.order.discount, priceToConfirm: r.order.priceToConfirm, payment: r.order.payment });
     }
     return json({ error: 'unknown action' }, 400);
   } catch (error) {
