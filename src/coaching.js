@@ -29,7 +29,7 @@ const T = ar ? {
   noSlots: 'لا يوجد وقت متاح في هذا اليوم.', pickDay: 'اختاروا يومًا أولًا.', taken: 'محجوز',
   noDays: 'لا توجد أوقات متاحة حاليًا. أعيدوا المحاولة لاحقًا.',
   chooseSlot: 'اختاروا يومًا وساعة.', holding: 'جارٍ إرسال طلبكم…',
-  errors: { taken: 'تمّ حجز هذا الوقت للتوّ. اختاروا وقتًا آخر.', closed: 'هذا الوقت لم يعد متاحًا. اختاروا وقتًا آخر.', horizon: 'هذا الوقت لم يعد متاحًا. اختاروا وقتًا آخر.', session: 'هذه المدة لم تعد مقترحة.', client: 'تثبّتوا من الاسم ورقم الهاتف والبريد الإلكتروني.', offline: 'تعذّر إرسال الطلب. تثبّتوا من الاتصال وأعيدوا المحاولة.', too_many: 'لديكم طلبان في انتظار الدفع. ادفعوا أحدهما أو ألغوه قبل طلب وقت آخر.', busy: 'تلقّينا طلبات كثيرة اليوم. أعيدوا المحاولة غدًا.', crowded: 'طلبات كثيرة تنتظر هذا الوقت: اختاروا وقتًا آخر.', form: 'انتهت صلاحية الصفحة. أعيدوا تحميلها ثم أرسلوا طلبكم من جديد.', early: 'انتهت صلاحية الصفحة. أعيدوا تحميلها ثم أرسلوا طلبكم من جديد.' },
+  errors: { taken: 'تمّ حجز هذا الوقت للتوّ. اختاروا وقتًا آخر.', closed: 'هذا الوقت لم يعد متاحًا. اختاروا وقتًا آخر.', horizon: 'هذا الوقت لم يعد متاحًا. اختاروا وقتًا آخر.', session: 'هذه المدة لم تعد مقترحة.', client: 'تثبّتوا من الاسم ورقم الهاتف والبريد الإلكتروني.', offline: 'تعذّر إرسال الطلب. تثبّتوا من الاتصال وأعيدوا المحاولة.', too_many: 'لديكم طلبان في انتظار الدفع. ادفعوا أحدهما أو ألغوه قبل طلب وقت آخر.', busy: 'تلقّينا طلبات كثيرة اليوم. أعيدوا المحاولة غدًا.', crowded: 'طلبات كثيرة تنتظر هذا الوقت: اختاروا وقتًا آخر.', form: 'انتهت صلاحية الصفحة. أعيدوا تحميلها ثم أرسلوا طلبكم من جديد.', early: 'انتهت صلاحية الصفحة. أعيدوا تحميلها ثم أرسلوا طلبكم من جديد.', setup: 'تعذّر إرسال الطلب. أعيدوا المحاولة بعد قليل.' },
   cancelledNotice: 'أُلغي طلبكم.',
   heldNotice: (day, time) => 'طلبكم ليوم ' + day + ' على الساعة ' + time + ' ينتظر دفعكم عبر وفا كاش.', resume: 'عرض طلبي', release: 'إلغاء طلبي',
   session: 'جلسة كوتشينغ مع رايدا', duration: 'المدة', day: 'اليوم', time: 'الساعة', price: 'السعر', to: ' – ',
@@ -67,7 +67,7 @@ const T = ar ? {
   noSlots: 'Aucun créneau libre ce jour-là.', pickDay: 'Choisissez d’abord un jour.', taken: 'Réservé',
   noDays: 'Aucun créneau libre pour le moment. Revenez bientôt.',
   chooseSlot: 'Choisissez un jour et une heure.', holding: 'Envoi de votre demande…',
-  errors: { taken: 'Ce créneau vient d’être pris. Choisissez-en un autre.', closed: 'Ce créneau n’est plus disponible. Choisissez-en un autre.', horizon: 'Ce créneau n’est plus disponible. Choisissez-en un autre.', session: 'Cette durée n’est plus proposée.', client: 'Vérifiez votre prénom, votre numéro de téléphone et votre e-mail.', offline: 'La demande n’a pas pu être envoyée. Vérifiez votre connexion et réessayez.', too_many: 'Vous avez déjà deux demandes en attente de paiement. Payez-en une ou annulez-la avant d’en faire une autre.', busy: 'Nous avons reçu beaucoup de demandes aujourd’hui. Réessayez demain.', crowded: 'Beaucoup de demandes attendent déjà pour ce moment : choisissez-en un autre.', form: 'La page a expiré. Rechargez-la, puis envoyez à nouveau votre demande.', early: 'La page a expiré. Rechargez-la, puis envoyez à nouveau votre demande.' },
+  errors: { taken: 'Ce créneau vient d’être pris. Choisissez-en un autre.', closed: 'Ce créneau n’est plus disponible. Choisissez-en un autre.', horizon: 'Ce créneau n’est plus disponible. Choisissez-en un autre.', session: 'Cette durée n’est plus proposée.', client: 'Vérifiez votre prénom, votre numéro de téléphone et votre e-mail.', offline: 'La demande n’a pas pu être envoyée. Vérifiez votre connexion et réessayez.', too_many: 'Vous avez déjà deux demandes en attente de paiement. Payez-en une ou annulez-la avant d’en faire une autre.', busy: 'Nous avons reçu beaucoup de demandes aujourd’hui. Réessayez demain.', crowded: 'Beaucoup de demandes attendent déjà pour ce moment : choisissez-en un autre.', form: 'La page a expiré. Rechargez-la, puis envoyez à nouveau votre demande.', early: 'La page a expiré. Rechargez-la, puis envoyez à nouveau votre demande.', setup: 'La demande n’a pas pu être envoyée. Réessayez dans un moment.' },
   cancelledNotice: 'Votre demande est annulée.',
   heldNotice: (day, time) => 'Votre demande pour le ' + day + ' à ' + time + ' attend votre paiement Wafa Cash.', resume: 'Voir ma demande', release: 'Annuler ma demande',
   session: 'Séance de coaching avec Rayda', duration: 'Durée', day: 'Jour', time: 'Heure', price: 'Tarif', to: ' – ',
@@ -398,7 +398,7 @@ async function bookPage() {
       await load();
       state.start = null;
       render();
-      showStep(result.reason === 'session' ? 1 : result.reason === 'client' ? 4 : ['too_many', 'busy', 'form', 'early'].includes(result.reason) ? 5 : 3);
+      showStep(result.reason === 'session' ? 1 : result.reason === 'client' ? 4 : ['too_many', 'busy', 'form', 'early', 'setup'].includes(result.reason) ? 5 : 3);
       showError(T.errors[result.reason] || T.errors.closed);
       return;
     }

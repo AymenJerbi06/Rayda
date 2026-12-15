@@ -451,11 +451,15 @@ Before publishing, the user ran Dashboard › Security › « Run Security Scan 
 - **The third rescan** (low only) suggested, per function: a check that a person sent the coaching request and the
   contact message, a cap per time, and a key for reading a request. Done: the page asks the shop function for a
   form token when the form opens (`{ action: 'form', purpose: 'message' | 'coaching' }`, from the site only); the
-  token is signed with RELAIS_TOKEN, taken only after 2 seconds and within 2 hours, and once (`Throttle`, kind
+  token is signed with a server secret, taken only after 2 seconds and within 2 hours, and once (`Throttle`, kind
   `form`). A message or request without a valid one is refused (409 `form` or `early`; the page gets a fresh token,
   waits and resends once by itself). One time takes 5 waiting requests at most (409 `crowded`: « choose another
   time »), and `status` answers only with the request's key or the token of the link e-mailed to the client (403
   `key`).
+- **The fourth scan** flagged the first version's fallback key written in the code (« critical », once per function,
+  since the shared code is in each): gone. The key is `FORM_KEY` if the app is ever given that secret, else
+  `RELAIS_TOKEN`; with neither, no token is issued or taken (503 `setup`) and the forms send nothing. The preview
+  makes a random `FORM_KEY` each time it starts, and the tests one per run.
 
 ## Aymen and Rayda's meeting (15 December 2026): Wafa Cash, no Konnect, no WhatsApp number
 

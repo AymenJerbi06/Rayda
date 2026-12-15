@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
         if (!clean(client.name, 120) || digits(client.phone).length < 8 || !isEmail(clean(client.email, 200))) return json({ ok: false, reason: 'client' }, 400);
         const today = core.tunisNow(now).date;
         const form = await checkFormToken(db, input.form, 'coaching', now, today);
-        if (form !== 'ok') return json({ ok: false, reason: form }, 409);
+        if (form !== 'ok') return json({ ok: false, reason: form }, form === 'setup' ? 503 : 409);
         const all = await db.list('CoachingBooking');
         const waiting = all.filter(b => core.bookingState(b, now) === 'requested');
         const mine = waiting.filter(b => digits(b.client?.phone) === digits(client.phone) || String(b.client?.email || '').toLowerCase() === clean(client.email, 200).toLowerCase());

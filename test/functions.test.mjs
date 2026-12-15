@@ -4,12 +4,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { addDays, tunisNow, weekOf } from '../src/coaching-core.js';
 // A Monday at least a few days ahead, so the check never depends on today's date.
 const MONDAY = addDays(weekOf(addDays(tunisNow(Date.now()).date, 3)), 7);
 
 const tables = {}; let n = 0; const mails = []; let secretValues = {}; const background = [];
+// The forms' signing key, a server secret on Base44 (FORM_KEY, else RELAIS_TOKEN): a random one for this run.
+let formKey = randomBytes(24).toString('base64url');
 const copy = v => (v == null ? v : JSON.parse(JSON.stringify(v)));
 const matches = (row, cond) => Object.entries(cond || {}).every(([k, v]) => row[k] === v);
 const entity = name => {
@@ -40,7 +43,7 @@ globalThis.__b44 = {
     },
     asServiceRole: { entities: new Proxy({}, { get: (_, name) => entity(name) }), integrations: { Core: { SendEmail: async m => { if (secretValues.EMAIL_DOWN) throw new Error('email down'); mails.push(m); } } } }
   }),
-  secrets: { get: k => secretValues[k] },
+  secrets: { get: k => (k === 'FORM_KEY' && !(k in secretValues) ? formKey : secretValues[k]) },
   waitUntil: p => { background.push(p); }
 };
 const settle = async () => { while (background.length) await Promise.all(background.splice(0)); };
@@ -758,6 +761,19 @@ await check('Base44\'s security check (15 December, third rescan): a form\'s tok
   // Only the site's own pages get one.
   assert.equal((await rawPost('shop', { action: 'form', purpose: 'message' })).status, 403);
   assert.equal((await rawPost('shop', { action: 'form', purpose: 'message' }, { origin: 'https://elsewhere.example' })).status, 403);
+  // The key is a server secret only (the fourth scan, 15 December): with none set, no token is issued or taken,
+  // even one signed before; with the relay's secret alone, tokens work.
+  const before = await formToken('message');
+  const kept = formKey; formKey = '';
+  try {
+    const none = await rawPost('shop', { action: 'form', purpose: 'message' }, headers);
+    assert.equal(none.status, 503); assert.equal((await none.json()).reason, 'setup');
+    const refused = await send(before);
+    assert.equal(refused.status, 503); assert.equal((await refused.json()).reason, 'setup');
+    secretValues = { RELAIS_TOKEN: 'relay-' + randomBytes(12).toString('hex') };
+    assert.equal((await send(await formToken('message'))).status, 200);
+    assert.equal((await send(before)).status, 409, 'signed with another key');
+  } finally { formKey = kept; secretValues = {}; }
   await settle();
   // One time can't have more than five requests waiting.
   const day = addDays(MONDAY, 14);

@@ -59,7 +59,8 @@ Deno.serve(async (req) => {
     if (input.action === 'form') {
       if (!fromSite(req)) return json({ ok: false, reason: 'origin' }, 403);
       if (!['message', 'coaching'].includes(input.purpose)) return json({ ok: false, reason: 'purpose' }, 400);
-      return json({ ok: true, token: await issueFormToken(input.purpose, Date.now()) });
+      const token = await issueFormToken(input.purpose, Date.now());
+      return token ? json({ ok: true, token }) : json({ ok: false, reason: 'setup' }, 503);
     }
     // A message from the contact page: to Rayda, after the answer (she answers the visitor herself).
     if (input.action === 'message') {
@@ -68,7 +69,7 @@ Deno.serve(async (req) => {
       if (!m.ok) return json(m, 400);
       const today = __mods['src/coaching-core.js'].tunisNow(Date.now()).date;
       const form = await checkFormToken(db, input.form, 'message', Date.now(), today);
-      if (form !== 'ok') return json({ ok: false, reason: form }, 409);
+      if (form !== 'ok') return json({ ok: false, reason: form }, form === 'setup' ? 503 : 409);
       if (!(await withinLimit(db, 'message', await callerOf(req), today, MESSAGES_PER_ADDRESS))) return json({ ok: false, reason: 'busy' }, 429);
       if (!(await withinLimit(db, 'message', 'all', today, MESSAGES_A_DAY))) return json({ ok: false, reason: 'busy' }, 429);
       await later(notifyRayda(base44, db, Object.assign(m.message, NOTES.contact())));

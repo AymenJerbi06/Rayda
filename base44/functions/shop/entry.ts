@@ -1709,20 +1709,26 @@ async function withinLimit(db, action, who, day, limit) {
 // A form's token (the contact form, a coaching request), as Base44's security check advised: the function issues it
 // when the page opens the form (shop, action « form »), signed with a secret, and takes it once, between 2 seconds
 // and 2 hours after it was issued. A script must ask for a fresh one before each send and wait; a token can't be made
-// up, reused, or used for another form. The key is the relay's secret (a server secret the site already has).
+// up, reused, or used for another form. The key is a server secret: FORM_KEY if the app is ever given one of its own,
+// else the relay's (RELAIS_TOKEN), which the app already has. With neither, no token is issued and none is taken
+// (« setup »): the forms stop rather than trust a key anyone could read in this code.
 const FORM_MIN_MS = 2000, FORM_MAX_MS = 2 * 3600000;
+function formKey() { return secret('FORM_KEY') || secret('RELAIS_TOKEN'); }
 async function signed(text) {
-  const raw = new TextEncoder().encode('form|' + (secret('RELAIS_TOKEN') || secret('SITE_URL') || 'issolatej-preview'));
+  const raw = new TextEncoder().encode('form|' + formKey());
   const key = await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text)));
   return [...mac.slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 async function issueFormToken(purpose, nowMs) {
+  if (!formKey()) return '';
   const head = purpose + '.' + nowMs + '.' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
   return head + '.' + await signed(head);
 }
-// 'ok', or why not: 'form' (none, forged, another form's, too old, already used) or 'early' (within 2 seconds).
+// 'ok', or why not: 'form' (none, forged, another form's, too old, already used), 'early' (within 2 seconds) or
+// 'setup' (no key on the server).
 async function checkFormToken(db, token, purpose, nowMs, day) {
+  if (!formKey()) return 'setup';
   const parts = String(token || '').split('.');
   if (parts.length !== 4 || parts[0] !== purpose) return 'form';
   const issued = Number(parts[1]);
@@ -1910,7 +1916,8 @@ Deno.serve(async (req) => {
     if (input.action === 'form') {
       if (!fromSite(req)) return json({ ok: false, reason: 'origin' }, 403);
       if (!['message', 'coaching'].includes(input.purpose)) return json({ ok: false, reason: 'purpose' }, 400);
-      return json({ ok: true, token: await issueFormToken(input.purpose, Date.now()) });
+      const token = await issueFormToken(input.purpose, Date.now());
+      return token ? json({ ok: true, token }) : json({ ok: false, reason: 'setup' }, 503);
     }
     // A message from the contact page: to Rayda, after the answer (she answers the visitor herself).
     if (input.action === 'message') {
@@ -1919,7 +1926,7 @@ Deno.serve(async (req) => {
       if (!m.ok) return json(m, 400);
       const today = __mods['src/coaching-core.js'].tunisNow(Date.now()).date;
       const form = await checkFormToken(db, input.form, 'message', Date.now(), today);
-      if (form !== 'ok') return json({ ok: false, reason: form }, 409);
+      if (form !== 'ok') return json({ ok: false, reason: form }, form === 'setup' ? 503 : 409);
       if (!(await withinLimit(db, 'message', await callerOf(req), today, MESSAGES_PER_ADDRESS))) return json({ ok: false, reason: 'busy' }, 429);
       if (!(await withinLimit(db, 'message', 'all', today, MESSAGES_A_DAY))) return json({ ok: false, reason: 'busy' }, 429);
       await later(notifyRayda(base44, db, Object.assign(m.message, NOTES.contact())));
