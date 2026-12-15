@@ -493,6 +493,12 @@ Before publishing, the user ran Dashboard › Security › « Run Security Scan 
      once Rayda has seen the receipt (its WhatsApp message says so; « confirm » answers `admin_only`), and promo
      codes are created or restarted in the admin (by message she can still stop one). Confirming an order paid on
      delivery, cancelling, the stock and her hours stay by message.
+- **Where it ends (15 December, morning in Tunis):** after `1532311` reached Base44, its scans show **Issues (0)**, with
+  the one structural finding acknowledged for each of the 7 functions (the user's choice: « Acknowledge only »; an
+  app without a visitor login always lists its functions as callable by anyone). Its last note, on `shop`: the form
+  token is a speed bump, not proof of a person (a script can still ask for one and wait 2 seconds); the limits per
+  address and per day hold behind it. A real human check would be a CAPTCHA such as Cloudflare Turnstile, which
+  needs an account and a key only the user can create.
 
 ## Aymen and Rayda's meeting (15 December 2026): Wafa Cash, no Konnect, no WhatsApp number
 
