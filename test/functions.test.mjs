@@ -1,6 +1,6 @@
 // The generated Base44 functions (base44/functions/*/entry.ts), run in Node against a stand-in for Base44: its
-// entities, its e-mail, the caller's login, its secrets and its after-the-answer work; and stand-ins for Konnect and
-// for Rayda's agent (the relay in the agent's own space). Run: node test/functions.test.mjs
+// entities, its e-mail, the caller's login, its secrets and its after-the-answer work; and a stand-in for Rayda's agent
+// (the relay in the agent's own space). Run: node test/functions.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -47,7 +47,7 @@ const settle = async () => { while (background.length) await Promise.all(backgro
 const handlers = {};
 globalThis.Deno = { serve: fn => fn };
 const dir = mkdtempSync(path.join(tmpdir(), 'b44-'));
-for (const name of ['shop', 'admin', 'assistant', 'coaching', 'konnectWebhook', 'weeklyReport', 'agendaReminder', 'notifyWatchdog']) {
+for (const name of ['shop', 'admin', 'assistant', 'coaching', 'weeklyReport', 'agendaReminder', 'notifyWatchdog']) {
   const src = readFileSync(new URL(`../base44/functions/${name}/entry.ts`, import.meta.url), 'utf8')
     .replace('import { createClientFromRequest } from "npm:@base44/sdk";', 'const { createClientFromRequest } = globalThis.__b44;')
     .replace('import { secrets, waitUntil } from "base44:runtime";', 'const { secrets, waitUntil } = globalThis.__b44;')
@@ -302,7 +302,11 @@ await check('admin: a promo code, refused twice under the same name', async () =
 await check('admin: settings check the backup e-mail and the delivery fee', async () => {
   assert.equal((await admin({ action: 'saveSettings', backupEmail: 'pas-un-email' })).body.reason, 'backupEmail');
   const r = await admin({ action: 'saveSettings', deliveryFee: 8, backupEmail: 'Backup@Example.tn' });
-  assert.deepEqual(r.body.settings, { deliveryFee: 8, backupEmail: 'backup@example.tn', notifyAgent: true });
+  assert.deepEqual(r.body.settings, { deliveryFee: 8, backupEmail: 'backup@example.tn', notifyAgent: true, wafa: { name: 'Raida Ghrab', city: 'Sfax' }, wafaName: '', wafaCity: '' });
+  // Wafa Cash: the name and city a client sends to, shown by the checkout and the coaching (15 December).
+  const wafa = await admin({ action: 'saveSettings', wafaName: '  Raida Ghrab  ', wafaCity: 'Sfax' });
+  assert.deepEqual(wafa.body.settings.wafa, { name: 'Raida Ghrab', city: 'Sfax' });
+  assert.deepEqual((await (await post('shop', { action: 'state' })).json()).wafa, { name: 'Raida Ghrab', city: 'Sfax' });
   assert.equal((await (await post('shop', { action: 'quote', items: [{ productId: 'bracelet-amour', quantity: 1 }] })).json()).delivery, 8);
   await admin({ action: 'saveSettings', deliveryFee: 7 });
   assert.equal((await admin({ action: 'settings' })).body.agentReady, false);
@@ -326,89 +330,84 @@ await check('coaching: the agenda is public, without clients, ids, Rayda\'s note
   assert.equal(r.ok, true); assert.equal(r.settings.exceptions[0].note, undefined); assert.equal(r.settings.created_by, undefined);
   assert.deepEqual(r.busy, []);
 });
-let held;
-await check('coaching: a hold, then the agenda shows the time taken, anonymously', async () => {
+// Since 15 December 2026: a choice is a request paid by Wafa Cash; Rayda confirms the payment; the first confirmed wins.
+const asker = (name, phone, email) => ({ name, phone, email });
+let asked, rival;
+await check('coaching: a request books nothing, needs an e-mail, answers its key, and both Rayda and the client are told', async () => {
   const a = await (await post('coaching', { action: 'availability', minutes: 60, date: MONDAY })).json();
   const start = a.slots.find(s => s.status === 'free').start;
-  const res = await post('coaching', { action: 'hold', minutes: 60, date: MONDAY, start, client: { name: 'A B', phone: '20123456', email: 'a@b.tn' } });
-  held = await res.json();
-  assert.equal(res.status, 200, JSON.stringify(held)); assert.equal(held.payUrl, '/coaching/paiement/?r=' + held.booking.id); assert.equal(held.provider, 'demo');
-  assert.equal(typeof held.key, 'string'); assert.ok(held.key.length >= 32); assert.notEqual(held.key, held.booking.id);
-  const busy = (await (await post('coaching', { action: 'agenda' })).json()).busy;
-  assert.equal(busy.length, 1); assert.deepEqual(Object.keys(busy[0]).sort(), ['date', 'endMs', 'holdUntil', 'startMs', 'status']);
-  assert.equal((await post('coaching', { action: 'hold', minutes: 60, date: MONDAY, start, client: { name: 'C D', phone: '20123457' } })).status, 409);
-});
-await check('coaching: the payment page reads its booking, without the client', async () => {
-  const r = await (await post('coaching', { action: 'status', id: held.booking.id })).json();
-  assert.equal(r.state, 'pending'); assert.equal(r.booking.price, 90); assert.equal(r.booking.payUrl, held.payUrl); assert.equal(r.booking.client, undefined);
-  assert.equal(JSON.stringify(r).includes(held.key), false, 'never the hold\'s key');
-});
-await check('coaching: without the hold\'s key, no one else can let the time go or book it (15 December)', async () => {
+  assert.equal((await post('coaching', { action: 'request', minutes: 60, date: MONDAY, start, client: asker('A B', '20123456', '') })).status, 400, 'an e-mail is needed');
   const before = mails.length;
-  assert.equal((await post('coaching', { action: 'confirmDemo', id: held.booking.id })).status, 403);
-  assert.equal((await post('coaching', { action: 'confirmDemo', id: held.booking.id, key: 'not-the-key' })).status, 403);
-  assert.equal((await post('coaching', { action: 'cancel', id: held.booking.id })).status, 403);
-  assert.equal((await post('coaching', { action: 'cancel', id: held.booking.id, key: 'not-the-key' })).status, 403);
+  const res = await post('coaching', { action: 'request', minutes: 60, date: MONDAY, start, client: asker('A B', '20123456', 'A.B@Example.tn'), lang: 'fr' });
+  asked = await res.json();
+  assert.equal(res.status, 200, JSON.stringify(asked)); assert.equal(asked.booking.status, 'requested'); assert.ok(asked.key.length >= 32);
+  assert.equal(asked.booking.payBy, asked.booking.startMs - 24 * 3600000);
   await settle();
-  assert.equal(tables.CoachingBooking.find(b => b.id === held.booking.id).status, 'pending'); assert.equal(mails.length, before);
+  const sent = mails.slice(before);
+  const toRayda = sent.find(m => m.to === 'backup@example.tn'), toClient = sent.find(m => m.to === 'a.b@example.tn');
+  assert.match(toRayda.subject, /^Demande de séance : \d\d\/\d\d à \d\d:\d\d$/); assert.match(toRayda.body, /Paiement Wafa Cash attendu avant le/);
+  assert.match(toRayda.body, /confirmez la séance dans l’espace admin \(Coaching, Réservations\) : https:\/\/issolatej\.base44\.app\/admin\/coaching\//);
+  assert.match(toClient.subject, /^Votre demande de séance du /);
+  assert.ok(toClient.body.includes('Envoyez 90 TND par Wafa Cash à Raida Ghrab, ville de destination : Sfax (Tunisie).'));
+  assert.ok(toClient.body.includes('/coaching/paiement/?r=' + encodeURIComponent(asked.booking.id) + '#' + asked.key), 'the e-mail carries the page with its key');
+  assert.match(toClient.body, /<br>/);
+  // The time stays open: someone else may ask for it too.
+  const busy = (await (await post('coaching', { action: 'agenda' })).json()).busy;
+  assert.deepEqual(busy, []);
+  const r2 = await post('coaching', { action: 'request', minutes: 60, date: MONDAY, start, client: asker('C D', '20123457', 'c@d.tn'), lang: 'ar' });
+  rival = await r2.json(); assert.equal(r2.status, 200); await settle();
+  const arMail = mails.filter(m => m.to === 'c@d.tn').at(-1);
+  assert.match(arMail.subject, /^طلب جلستكم يوم /); assert.match(arMail.body, /^<div dir="rtl" style="text-align:right">/);
 });
-await check('coaching: the demo step books the session and Rayda is told it was not paid', async () => {
+await check('coaching: the request page reads its state and deadline, without the client', async () => {
+  const r = await (await post('coaching', { action: 'status', id: asked.booking.id })).json();
+  assert.equal(r.state, 'requested'); assert.equal(r.booking.price, 90); assert.equal(r.booking.client, undefined); assert.equal(r.booking.payBy, asked.booking.payBy);
+  assert.equal(JSON.stringify(r).includes(asked.key), false, 'never the request\'s key');
+});
+await check('coaching: only the person who asked sends the reference or lets the request go; Rayda hears of the reference', async () => {
+  assert.equal((await post('coaching', { action: 'reference', id: asked.booking.id, code: '1234567890', sender: 'A B' })).status, 403);
+  assert.equal((await post('coaching', { action: 'cancel', id: asked.booking.id, key: 'not-the-key' })).status, 403);
+  assert.equal((await post('coaching', { action: 'reference', id: asked.booking.id, key: asked.key, code: '12', sender: 'A B' })).status, 409);
   const before = mails.length;
-  const res = await post('coaching', { action: 'confirmDemo', id: held.booking.id, key: held.key });
+  const res = await post('coaching', { action: 'reference', id: asked.booking.id, key: asked.key, code: 'WC 1234 5678', sender: 'A B' });
   assert.equal(res.status, 200); await settle();
-  assert.equal(tables.CoachingBooking.find(b => b.id === held.booking.id).status, 'confirmed');
-  assert.equal(mails.length, before + 1); assert.match(mails.at(-1).subject, /aperçu, non payée/);
-  await post('coaching', { action: 'confirmDemo', id: held.booking.id, key: held.key }); await settle();
-  assert.equal(mails.length, before + 1);
+  assert.equal(mails.length, before + 1); assert.match(mails.at(-1).subject, /^Paiement Wafa Cash annoncé : séance du/); assert.match(mails.at(-1).body, /Référence du transfert : WC 1234 5678/);
+  assert.equal((await (await post('coaching', { action: 'status', id: asked.booking.id })).json()).booking.referenceSent, true);
 });
-await check('coaching: Konnect\'s secrets holding « en-attente » keep the demo step, and the webhook refuses every call (15 December)', async () => {
-  secretValues = { KONNECT_API_KEY: 'en-attente', KONNECT_WALLET_ID: 'en-attente', KONNECT_API_URL: 'en-attente' };
-  try {
-    assert.equal((await (await post('coaching', { action: 'agenda' })).json()).payment, 'demo');
-    assert.equal((await handlers.konnectWebhook(new Request(site + '/functions/konnectWebhook?k=&payment_ref=p-1'))).status, 403);
-  } finally { secretValues = {}; }
+await check('coaching: a request is rationed: two waiting per phone number or e-mail, then « too many »', async () => {
+  const day = addDays(MONDAY, 2);
+  const a = await (await post('coaching', { action: 'availability', minutes: 60, date: day })).json();
+  const ask = start => post('coaching', { action: 'request', minutes: 60, date: day, start, client: asker('A B', '20 123 456', 'other@example.tn') });
+  const second = await ask(a.slots[0].start);
+  assert.equal(second.status, 200, 'the second waiting request of A B (same phone)');
+  const third = await ask(a.slots[2].start);
+  assert.equal(third.status, 429); assert.equal((await third.json()).reason, 'too_many');
+  const extra = await second.json(); await settle();
+  assert.equal((await post('coaching', { action: 'cancel', id: extra.booking.id, key: extra.key })).status, 200);
 });
-await check('coaching: with Konnect\'s keys, the demo step is refused', async () => {
-  secretValues = { KONNECT_API_KEY: 'test', KONNECT_WALLET_ID: 'w1' };
-  try { assert.equal((await post('coaching', { action: 'confirmDemo', id: held.booking.id, key: held.key })).status, 403); }
-  finally { secretValues = {}; }
+await check('admin: Rayda confirms the paid request: the session is booked, the client and the other asker get their e-mails', async () => {
+  assert.equal((await post('coaching', { action: 'confirmBooking', id: rival.booking.id })).status, 403, 'not by anyone');
+  const before = mails.length;
+  const r = await admin({ action: 'confirmBooking', id: rival.booking.id });
+  assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.booking.status, 'confirmed'); assert.equal(r.body.cancelled, 1); assert.equal(r.body.booking.clientKey, undefined);
+  await settle();
+  const sent = mails.slice(before);
+  const confirmed = sent.find(m => m.to === 'c@d.tn'), taken = sent.find(m => m.to === 'a.b@example.tn');
+  assert.match(confirmed.subject, /^جلستكم يوم .* مؤكّدة$/);
+  assert.match(taken.subject, /^Le moment du .* a été réservé$/);
+  assert.ok(taken.body.includes('Indiquez la même référence de transfert (WC 1234 5678) dans votre nouvelle demande'), 'A B had paid: nothing more to pay');
+  assert.deepEqual([tables.CoachingBooking.find(b => b.id === asked.booking.id).status, tables.CoachingBooking.find(b => b.id === asked.booking.id).cancelledBy], ['cancelled', 'taken']);
+  assert.equal((await (await post('coaching', { action: 'status', id: asked.booking.id })).json()).booking.taken, true);
+  assert.equal((await (await post('coaching', { action: 'agenda' })).json()).busy.length, 1);
+  assert.equal((await admin({ action: 'confirmBooking', id: asked.booking.id })).body.reason, 'cancelled');
 });
 await check('admin: the coaching page reads every booking with its client, saves hours, cancels', async () => {
   const r = await admin({ action: 'coaching' });
-  assert.equal(r.body.bookings.find(b => b.id === held.booking.id).client.name, 'A B');
+  assert.equal(r.body.bookings.find(b => b.id === rival.booking.id).client.name, 'C D');
   const saved = await admin({ action: 'saveCoaching', settings: { sessions: [{ minutes: 30, price: '', enabled: true }, { minutes: 60, price: 95, enabled: true }], created_by: 'x' } });
   assert.deepEqual(saved.body.settings.sessions, [{ minutes: 30, enabled: true }, { minutes: 60, enabled: true, price: 95 }]);
   assert.equal(tables.CoachingSettings[0].created_by, 'owner@example.tn');
-  assert.equal((await admin({ action: 'cancelBooking', id: held.booking.id })).body.ok, true);
-});
-let paid;
-await check('konnectWebhook: with Konnect keys, a verified payment confirms the booking once, and Rayda is told once', async () => {
-  const a = await (await post('coaching', { action: 'availability', minutes: 60, date: MONDAY })).json();
-  const start = a.slots.find(s => s.status === 'free').start;
-  secretValues = { KONNECT_API_KEY: 'test', KONNECT_WALLET_ID: 'w1', KONNECT_API_URL: 'https://konnect.test/api/v2' };
-  let webhook = '', asked = 0;
-  globalThis.fetch = async (url, init) => {
-    if (String(url).endsWith('/payments/init-payment')) { webhook = JSON.parse(init.body).webhook; return new Response(JSON.stringify({ payUrl: 'https://pay.konnect.test/x', paymentRef: 'p-1' }), { status: 200 }); }
-    asked++;
-    return new Response(JSON.stringify({ payment: { status: 'completed', amount: 95000, orderId: paid.booking.id, transactions: [{ status: 'success' }] } }), { status: 200 });
-  };
-  try {
-    paid = await (await post('coaching', { action: 'hold', minutes: 60, date: MONDAY, start, client: { name: 'E F', phone: '20123458' } })).json();
-    assert.equal(paid.payUrl, 'https://pay.konnect.test/x');
-    // The address given to Konnect carries our key; a call without it, or with another, is refused before anything
-    // else, and Konnect isn't even asked (15 December).
-    assert.match(webhook, /^https:\/\/issolatej\.base44\.app\/functions\/konnectWebhook\?k=[0-9a-f]{40}$/);
-    assert.equal((await handlers.konnectWebhook(new Request(site + '/functions/konnectWebhook?payment_ref=p-1'))).status, 403);
-    assert.equal((await handlers.konnectWebhook(new Request(site + '/functions/konnectWebhook?k=' + '0'.repeat(40) + '&payment_ref=p-1'))).status, 403);
-    assert.equal(asked, 0); assert.equal(tables.CoachingBooking.find(x => x.id === paid.booking.id).status, 'pending');
-    const before = mails.length;
-    // Konnect adds its reference to our address, after « & » or a second « ? »: both are understood.
-    const call = sep => handlers.konnectWebhook(new Request(webhook + sep + 'payment_ref=p-1'));
-    assert.equal((await (await call('&')).json()).paid, true); await settle();
-    assert.equal((await (await call('?')).json()).paid, true); await settle();
-    assert.equal(tables.CoachingBooking.find(x => x.id === paid.booking.id).status, 'confirmed');
-    assert.equal(mails.length, before + 1); assert.match(mails.at(-1).subject, /Coaching réservé/);
-  } finally { globalThis.fetch = realFetch; secretValues = {}; }
+  assert.equal((await admin({ action: 'cancelBooking', id: rival.booking.id })).body.ok, true);
 });
 // A week ten weeks ahead, so next week stays unconfirmed for the reminder below, whatever today is.
 const LATER = addDays(MONDAY, 70);
@@ -521,6 +520,52 @@ await check('visits: once per session, from the site\'s own pages only; the week
   const today = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
   const r = (await ask({ action: 'report', from: today, to: today })).body;
   assert.match(r.say, /• Visites : 3 \(dont 2 premières visites\)/); assert.match(r.say, /• Commandes : \d+/); assert.match(r.say, /Les plus commandés : Bracelet Énergie Amour/);
+});
+await check('visits: one address counts 30 visits a day at most; another address still counts (15 December)', async () => {
+  const total = () => tables.DailyStat.reduce((n, d) => n + (d.visits || 0), 0);
+  const before = total();
+  for (let i = 0; i < 32; i++) await post('shop', { action: 'visit', first: false, referrer: '' }, { origin: site, 'cf-connecting-ip': '203.0.113.7' });
+  await post('shop', { action: 'visit', first: false, referrer: '' }, { origin: site, 'cf-connecting-ip': '203.0.113.8' });
+  await settle();
+  assert.equal(total(), before + 31);
+});
+await check('contact page: the message reaches Rayda with a phone or an e-mail to answer on; from the site only, and rationed (15 December)', async () => {
+  const from = (ip, origin = site) => ({ origin, 'cf-connecting-ip': ip });
+  const message = (body, headers = from('198.51.100.20')) => post('shop', Object.assign({ action: 'message' }, body), headers);
+  const base = { name: 'Amel', message: 'Bonjour, je cherche un cadeau.', lang: 'fr' };
+  assert.equal((await message(Object.assign({ phone: '20 123 456' }, base), from('198.51.100.20', 'https://ailleurs.example'))).status, 403, 'from another site');
+  for (const [extra, reason] of [[{}, 'reach'], [{ phone: '1234' }, 'phone'], [{ email: 'amel@' }, 'email'], [{ phone: '20 123 456', message: '   ' }, 'fields']]) {
+    const res = await message(Object.assign({}, base, extra));
+    assert.equal(res.status, 400, reason); assert.equal((await res.json()).reason, reason);
+  }
+  const logs = tables.Notification.length, sent = mails.length;
+  const res = await message(Object.assign({}, base, { phone: '+216 20 123 456', goal: 'Trouver un cadeau', piece: 'Bracelet Énergie Amour' }));
+  assert.equal(res.status, 200); assert.deepEqual(await res.json(), { ok: true });
+  await settle();
+  assert.equal(tables.Notification.length, logs + 1);
+  const log = tables.Notification.at(-1);
+  assert.equal(log.kind, 'contact'); assert.equal(log.subject, 'Message du site : Amel');
+  assert.equal(log.body, 'Message du site, de Amel\nAu sujet de : la pièce « Bracelet Énergie Amour »\nSon objectif : Trouver un cadeau\nTéléphone : +216 20 123 456\nLangue : français\n\nBonjour, je cherche un cadeau.');
+  // No agent in this run: the backup e-mail has it, saying to answer the person directly.
+  assert.equal(mails.length, sent + 1); assert.equal(mails.at(-1).to, 'backup@example.tn');
+  assert.ok(mails.at(-1).body.includes('Répondez à la personne directement'));
+  await message({ name: 'سلمى', email: 'Salma@Example.tn', message: 'السلام عليكم', lang: 'ar', topic: 'formations' });
+  await settle();
+  assert.equal(tables.Notification.at(-1).body, 'Message du site, de سلمى\nAu sujet de : les formations en vidéo (page Formations)\nE-mail : salma@example.tn\nLangue : arabe\n\nالسلام عليكم');
+  // Five a day from one address; another address still goes through.
+  for (let i = 0; i < 3; i++) assert.equal((await message(Object.assign({ phone: '20 123 456' }, base))).status, 200);
+  const sixth = await message(Object.assign({ phone: '20 123 456' }, base));
+  assert.equal(sixth.status, 429); assert.equal((await sixth.json()).reason, 'busy');
+  assert.equal((await message(Object.assign({ phone: '20 123 456' }, base), from('198.51.100.21'))).status, 200);
+  await settle();
+  // And 30 a day for the whole site.
+  const today = tables.Notification.filter(n => n.kind === 'contact').length;
+  const fillers = Array.from({ length: 30 - today }, (_, i) => ({ id: 'filler-' + i, kind: 'contact', subject: 'x', body: 'x', status: 'sent', createdAt: Date.now() }));
+  tables.Notification.push(...fillers);
+  try {
+    const full = await message(Object.assign({ phone: '20 123 456' }, base), from('198.51.100.22'));
+    assert.equal(full.status, 429);
+  } finally { tables.Notification.splice(tables.Notification.length - fillers.length, fillers.length); }
 });
 await check('weeklyReport: admin only (the workflow runs it as the app\'s admin); the week\'s numbers and the question about her hours, once a week', async () => {
   const before = mails.length;

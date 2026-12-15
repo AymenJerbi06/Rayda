@@ -668,14 +668,14 @@ html:not([dir="rtl"]) .h-welcome.is-open .h-welcome-middle{animation:h-unfold 28
 
 /* Ordering: the ways to write */
 .h-order-actions{gap:14px 22px;margin-top:32px}
-.h-wa{display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:10px 17px;border:1px solid #c9c0b2;border-radius:9px;background:var(--petal);color:var(--forest);font:600 12px/1.4 var(--sans);letter-spacing:.045em;text-transform:uppercase}
-.h-wa svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.h-wa:hover{border-color:var(--forest);background:var(--forest);color:var(--sage)}
-[dir="rtl"] .h-wa{font-size:13.5px;letter-spacing:0}
+.h-ask{display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:10px 17px;border:1px solid #c9c0b2;border-radius:9px;background:var(--petal);color:var(--forest);font:600 12px/1.4 var(--sans);letter-spacing:.045em;text-transform:uppercase}
+.h-ask svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.h-ask:hover{border-color:var(--forest);background:var(--forest);color:var(--sage)}
+[dir="rtl"] .h-ask{font-size:13.5px;letter-spacing:0}
 @media(max-width:700px){
   .h-order-actions{display:grid;gap:12px;justify-items:start}
   .h-order-actions .g-button{width:100%;justify-content:center}
-  .h-wa{width:100%;justify-content:center}
+  .h-ask{width:100%;justify-content:center}
 }
 
 /* ---------- Phones, below the first screen (15 December 2026, evening) ---------- */

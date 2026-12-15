@@ -11,12 +11,19 @@ const ORDER = [1, 2, 3, 4, 5, 6, 0];
 const dateLabel = date => { const [y, m, d] = date.split('-').map(Number); return SHORT[weekday(date)] + ' ' + d + ' ' + MONTHS[m - 1] + ' ' + y; };
 const duration = minutes => (Number(minutes) === 60 ? '1 h' : minutes + ' min');
 const tunisClock = ms => fromMinutes(tunisNow(ms).minutes);
-const isDemo = b => b.payment?.provider === 'demo';
+// Where a booking stands (15 December 2026: requests paid by Wafa Cash, confirmed by Rayda). A request shows its
+// payment deadline and, once the client sent it, the transfer's reference to check before confirming.
+const deadline = ms => { const t = tunisNow(ms); return dateLabel(t.date) + ' à ' + fromMinutes(t.minutes); };
 function statusBadge(booking, now) {
   const state = bookingState(booking, now);
-  if (state === 'confirmed') return isDemo(booking) ? '<span class="a-badge warn">Réservée · aperçu, non payée</span>' : '<span class="a-badge ok">Payée</span>';
+  if (state === 'confirmed') return booking.payment?.provider === 'demo' ? '<span class="a-badge warn">Réservée · aperçu, non payée</span>' : '<span class="a-badge ok">Payée · confirmée</span>';
+  if (state === 'requested') {
+    const ref = booking.payment?.code ? '<small class="a-note">Référence Wafa Cash : <b>' + esc(booking.payment.code) + '</b>' + (booking.payment.sender ? ' · envoyé par ' + esc(booking.payment.sender) : '') + '</small>' : '';
+    return (booking.payment?.code ? '<span class="a-badge warn">Paiement annoncé : à vérifier</span>' : '<span class="a-badge warn">Demande · paiement attendu</span>') + '<small class="a-note">Avant le ' + deadline(booking.payBy) + '</small>' + ref;
+  }
   if (state === 'pending') return '<span class="a-badge warn">En cours de paiement · jusqu’à ' + tunisClock(booking.holdUntil) + '</span>';
-  if (state === 'expired') return '<span class="a-badge off">Non payée (expirée)</span>';
+  if (state === 'expired') return '<span class="a-badge off">Non payée (expirée)</span>' + (booking.payment?.code ? '<small class="a-note">Référence annoncée : ' + esc(booking.payment.code) + '</small>' : '');
+  if (booking.cancelledBy === 'taken') return '<span class="a-badge off">Annulée : moment pris par un paiement confirmé</span>';
   return '<span class="a-badge off">' + (booking.status === 'conflict' ? 'Payée trop tard : à rembourser' : 'Annulée') + '</span>';
 }
 
@@ -67,7 +74,8 @@ async function coachingPage() {
     // The visible hours: from the earliest opening or session to the latest, at least 9:00 to 18:00.
     let from = 9 * 60, to = 18 * 60;
     days.forEach(date => rangesFor(open, date).forEach(([a, b]) => { from = Math.min(from, a); to = Math.max(to, b); }));
-    const active = bookings.filter(b => b.date >= days[0] && b.date <= days[6] && ['confirmed', 'pending'].includes(bookingState(b, now)));
+    // Confirmed sessions take their time; requests waiting for payment show too, lighter (several may ask for one time).
+    const active = bookings.filter(b => b.date >= days[0] && b.date <= days[6] && ['confirmed', 'pending', 'requested'].includes(bookingState(b, now)));
     active.forEach(b => { from = Math.min(from, toMinutes(b.start)); to = Math.max(to, toMinutes(b.end)); });
     from = Math.floor(from / 60) * 60; to = Math.ceil(to / 60) * 60;
     const row = 22; // pixels per half hour
@@ -79,8 +87,8 @@ async function coachingPage() {
       const exception = (settings.exceptions || []).find(e => e.date === date);
       const blocks = ranges.map(([a, b]) => `<div class="a-block is-open" style="top:${y(a)}px;height:${y(b) - y(a)}px"><span>${fromMinutes(a)}–${fromMinutes(b)}</span></div>`).join('');
       const sessions = active.filter(b => b.date === date).map(b => {
-        const pending = bookingState(b, now) === 'pending';
-        return `<div class="a-block ${pending ? 'is-pending' : 'is-booked'}" style="top:${y(toMinutes(b.start))}px;height:${y(toMinutes(b.end)) - y(toMinutes(b.start))}px" title="${esc(b.start + '–' + b.end + ' · ' + (b.client?.name || ''))}"><b>${b.start}–${b.end}</b><span>${esc(b.client?.name || '')}${pending ? ' · paiement en cours' : ''}</span></div>`;
+        const pending = ['pending', 'requested'].includes(bookingState(b, now));
+        return `<div class="a-block ${pending ? 'is-pending' : 'is-booked'}" style="top:${y(toMinutes(b.start))}px;height:${y(toMinutes(b.end)) - y(toMinutes(b.start))}px" title="${esc(b.start + '–' + b.end + ' · ' + (b.client?.name || ''))}"><b>${b.start}–${b.end}</b><span>${esc(b.client?.name || '')}${pending ? ' · demande, paiement attendu' : ''}</span></div>`;
       }).join('');
       const closed = !ranges.length ? `<div class="a-day-closed">${exception?.closed ? 'Fermé' + (exception.note ? ' · ' + esc(exception.note) : '') : 'Fermé'}</div>` : '';
       return `<div class="a-day${date === today ? ' is-today' : ''}${date < today ? ' is-past' : ''}"><p class="a-day-head"><b>${SHORT[weekday(date)]}</b> ${Number(date.slice(8))}${exception && !exception.closed ? ' <em>horaires spéciaux</em>' : ''}</p><div class="a-day-body" style="height:${y(to)}px">${blocks}${sessions}${closed}</div></div>`;
@@ -119,12 +127,21 @@ async function coachingPage() {
     body.innerHTML = list.map(b => {
       const state = bookingState(b, now);
       const contact = [b.client?.phone, b.client?.email].filter(Boolean).map(esc).join('<br />');
-      const action = state === 'confirmed' || state === 'pending' ? `<button type="button" class="a-icon-btn danger a-wide-btn" data-cancel="${esc(b.id)}">Annuler</button>` : '';
+      // A request: Rayda confirms it once the Wafa Cash payment is there (the client gets the confirmation by e-mail, and
+      // the others who asked for that time are told it was taken), or cancels it.
+      const confirm = state === 'requested' || (state === 'expired' && b.status === 'requested' && b.startMs > now) ? `<button type="button" class="g-button a-wide-btn" data-confirm-paid="${esc(b.id)}">Paiement reçu : confirmer</button>` : '';
+      const action = confirm + (['confirmed', 'pending', 'requested'].includes(state) ? `<button type="button" class="a-icon-btn danger a-wide-btn" data-cancel="${esc(b.id)}">Annuler</button>` : '');
       return `<tr class="${state === 'cancelled' || state === 'expired' ? 'is-muted' : ''}"><td>${dateLabel(b.date)}</td><td>${b.start}–${b.end}</td><td>${duration(b.minutes)}</td><td><b>${esc(b.client?.name || '—')}</b>${b.client?.note ? `<small class="a-note">${esc(b.client.note)}</small>` : ''}</td><td>${contact || '—'}</td><td>${money(b.price)}</td><td>${statusBadge(b, now)}</td><td class="a-row-actions">${action}</td></tr>`;
     }).join('');
     body.querySelectorAll('[data-cancel]').forEach(button => twoStep(button, 'Confirmer ?', async () => {
       const r = await admin('cancelBooking', { id: button.dataset.cancel });
       if (!r.ok) loadError(reasonText(r));
+      await reload();
+    }));
+    body.querySelectorAll('[data-confirm-paid]').forEach(button => twoStep(button, 'Oui, le paiement est là', async () => {
+      const r = await admin('confirmBooking', { id: button.dataset.confirmPaid });
+      // The table then shows the session confirmed and the other requests for that time cancelled.
+      if (!r.ok) loadError(r.data?.reason === 'taken' ? 'Ce moment est déjà pris par une séance confirmée : annulez cette demande, ou proposez un autre moment à la cliente.' : reasonText(r));
       await reload();
     }));
   }
@@ -200,7 +217,7 @@ async function coachingPage() {
   });
 
   const rules = document.querySelector('[data-rules-form]');
-  const RULES = ['minNoticeHours', 'horizonDays', 'bufferMinutes', 'holdMinutes', 'stepMinutes'];
+  const RULES = ['minNoticeHours', 'horizonDays', 'bufferMinutes', 'stepMinutes'];
   function drawRules() {
     RULES.forEach(key => { rules.elements[key].value = settings[key]; });
     rules.elements.confirmWeeks.checked = !!settings.confirmWeeks;

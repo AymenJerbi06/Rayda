@@ -158,8 +158,10 @@
     },
     "payment": {
       "type": "string",
+      "description": "How the client pays: on delivery, or by Wafa Cash to Rayda before she sends the order",
       "enum": [
         "cash_on_delivery",
+        "wafacash",
         "paid_online"
       ],
       "default": "cash_on_delivery"

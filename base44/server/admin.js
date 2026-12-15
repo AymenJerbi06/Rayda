@@ -2,7 +2,7 @@
 // agenda and the courses. The function checks her Base44 login (role admin) before anything here runs; this file
 // only reads and writes the records, over the same `db` interface as the shop and the coaching:
 //   list · get · create · update · updateWhere · remove(entity, id)
-import { setOrderStatus } from './shop.js';
+import { setOrderStatus, wafaOf } from './shop.js';
 import { cancel as cancelBooking, confirmWeek } from './coaching.js';
 
 const text = (value, max) => String(value ?? '').trim().slice(0, max);
@@ -32,7 +32,9 @@ export async function setStock(db, productId, stock, soldOut) {
 }
 
 // Only what the coaching pages read; anything else sent is ignored.
-const COACHING_FIELDS = ['sessions', 'weekly', 'exceptions', 'stepMinutes', 'bufferMinutes', 'minNoticeHours', 'horizonDays', 'holdMinutes', 'confirmWeeks'];
+const COACHING_FIELDS = ['sessions', 'weekly', 'exceptions', 'stepMinutes', 'bufferMinutes', 'minNoticeHours', 'horizonDays', 'confirmWeeks'];
+
+const settingsView = s => ({ deliveryFee: s.deliveryFee ?? 7, backupEmail: s.backupEmail || '', notifyAgent: s.notifyAgent !== false, wafa: wafaOf(s), wafaName: s.wafaName || '', wafaCity: s.wafaCity || '' });
 
 export async function handle(db, input, nowMs, deps = {}) {
   switch (input.action) {
@@ -97,15 +99,18 @@ export async function handle(db, input, nowMs, deps = {}) {
     /* ---------------- the shop's settings and the messages to Rayda */
     case 'settings': {
       const s = (await first(db, 'ShopSettings')) || {};
-      return { ok: true, settings: { deliveryFee: s.deliveryFee ?? 7, backupEmail: s.backupEmail || '', notifyAgent: s.notifyAgent !== false }, agentReady: !!deps.agentReady };
+      return { ok: true, settings: settingsView(s), agentReady: !!deps.agentReady };
     }
     case 'saveSettings': {
       const data = {};
       if ('deliveryFee' in input) { const fee = amount(input.deliveryFee); if (fee == null) return fail('deliveryFee'); data.deliveryFee = fee; }
       if ('backupEmail' in input) { const email = text(input.backupEmail, 200).toLowerCase(); if (email && !isEmail(email)) return fail('backupEmail'); data.backupEmail = email; }
       if ('notifyAgent' in input) data.notifyAgent = !!input.notifyAgent;
+      // Wafa Cash: the name a client writes when sending her money, and the city it goes to. Empty: Rayda's own name and Sfax.
+      if ('wafaName' in input) data.wafaName = text(input.wafaName, 80);
+      if ('wafaCity' in input) data.wafaCity = text(input.wafaCity, 60);
       const saved = await saveOne(db, 'ShopSettings', data);
-      return { ok: true, settings: { deliveryFee: saved.deliveryFee ?? 7, backupEmail: saved.backupEmail || '', notifyAgent: saved.notifyAgent !== false } };
+      return { ok: true, settings: settingsView(saved) };
     }
     case 'notifications': {
       if (deps.confirmRelayed) { try { await deps.confirmRelayed(); } catch { /* the list still shows */ } }
@@ -135,6 +140,8 @@ export async function handle(db, input, nowMs, deps = {}) {
       return { ok: true, settings: await saveOne(db, 'CoachingSettings', data) };
     }
     case 'cancelBooking': return cancelBooking(db, String(input.id || ''), 'rayda', nowMs);
+    // Rayda has the Wafa Cash payment: the session is hers to confirm; the e-mails go out from the function's glue.
+    case 'confirmBooking': if (!deps.confirmSession) return fail('unavailable'); return deps.confirmSession(String(input.id || ''));
     case 'confirmWeek': return confirmWeek(db, { week: String(input.week || ''), days: input.days || [] });
 
     /* ---------------- courses */

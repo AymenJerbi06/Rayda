@@ -6,7 +6,7 @@
 // - Sign-in: e-mail rayda@preview.test and the password printed when it starts, new each run (PREVIEW_PASSWORD sets
 //   your own); « Continuer avec Google » signs in as her too. Its admin token is new each run as well: nothing here is
 //   a fixed password, and none of it works anywhere but this preview.
-// Nothing here reaches Base44, Konnect or anyone's inbox.
+// Nothing here reaches Base44 or anyone’s inbox.
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
@@ -49,7 +49,7 @@ globalThis.__b44 = {
 globalThis.Deno = { serve: fn => fn };
 const work = mkdtempSync(path.join(tmpdir(), 'issolatej-preview-'));
 const handlers = {};
-for (const name of ['shop', 'admin', 'assistant', 'coaching', 'konnectWebhook', 'weeklyReport', 'agendaReminder', 'notifyWatchdog']) {
+for (const name of ['shop', 'admin', 'assistant', 'coaching', 'weeklyReport', 'agendaReminder', 'notifyWatchdog']) {
   const src = readFileSync(path.join(root, 'base44/functions', name, 'entry.ts'), 'utf8')
     .replace('import { createClientFromRequest } from "npm:@base44/sdk";', 'const { createClientFromRequest } = globalThis.__b44;')
     .replace('import { secrets, waitUntil } from "base44:runtime";', 'const { secrets, waitUntil } = globalThis.__b44;')

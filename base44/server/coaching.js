@@ -1,6 +1,8 @@
 // Coaching on the server, over the same `db` interface as the shop. The rules are src/coaching-core.js, exactly as
 // the site and the admin use them; this file only loads the records, saves the result, and settles races.
-import { daysOverview, daySlots, createHold, confirmBooking, cancelBooking, bookingState, addDays, weekOf, tunisNow, rangesFor, fromMinutes } from '../../src/coaching-core.js';
+// Since 15 December 2026 (Rayda's decision): sessions are paid by Wafa Cash. A visitor's choice is a request; the
+// session is booked when Rayda confirms the payment, and the first payment she confirms takes the time.
+import { daysOverview, daySlots, createRequest, confirmRequest, cancelBooking, bookingState, addDays, weekOf, tunisNow, rangesFor, fromMinutes } from '../../src/coaching-core.js';
 
 async function settingsOf(db) { return (await db.list('CoachingSettings'))[0] || {}; }
 // Bookings that matter for a set of dates (a session never crosses midnight, so the date is enough).
@@ -8,10 +10,9 @@ async function bookingsOn(db, dates) {
   const lists = await Promise.all([...new Set(dates)].map(date => db.list('CoachingBooking', { date })));
   return lists.flat();
 }
-const active = (b, nowMs) => ['pending', 'confirmed'].includes(bookingState(b, nowMs));
+// A confirmed session takes its time (and an old online-payment hold while it ran); a request doesn't.
+const takesTime = (b, nowMs) => ['pending', 'confirmed'].includes(bookingState(b, nowMs));
 const overlaps = (a, b) => a.startMs < b.endMs && a.endMs > b.startMs;
-// Who was first: the earlier hold wins; at the same millisecond, the smaller id.
-const before = (a, b) => (a.createdAt - b.createdAt) || String(a.id).localeCompare(String(b.id));
 
 // The calendar a visitor sees for one session length: each day's status, and the times of one chosen day.
 export async function availability(db, { minutes, date }, nowMs) {
@@ -25,76 +26,87 @@ export async function availability(db, { minutes, date }, nowMs) {
   return { days, slots, sessions: (settings.sessions || []).filter(s => s.enabled !== false).map(({ minutes, price }) => ({ minutes, price })) };
 }
 
-// Holding a slot while the client pays. The hold is saved first, then checked against everyone else's: if another
-// hold or booking overlapping it was made first, ours is cancelled at once and the client is told the time was
-// just taken. Two people pressing at the same moment can't both keep the slot.
-// The hold gets its own random key (`holdKey`), given only to the browser that made it: letting the time go, or the
-// demo step's « payment », needs it, so no one else can free or book someone's slot by its id.
-export async function hold(db, request, nowMs, newId) {
+// A visitor asks for a time. It is saved as a request with its own random key (`clientKey`), given only to the
+// browser that made it: sending the payment's reference, or letting the request go, needs it.
+export async function request(db, input, nowMs, newId) {
   const settings = await settingsOf(db);
-  const existing = await bookingsOn(db, [request.date]);
-  const result = createHold(settings, existing, request, nowMs, newId());
+  const result = createRequest(settings, await bookingsOn(db, [input.date]), input, nowMs, newId());
   if (!result.ok) return result;
   const { id: _draftId, ...draft } = result.booking;
-  const saved = await db.create('CoachingBooking', Object.assign(draft, { holdKey: newId() }));
-  const mine = Object.assign({}, result.booking, saved, { id: saved.id });
-  const rivals = (await bookingsOn(db, [request.date])).filter(b => b.id !== mine.id && active(b, nowMs) && overlaps(b, mine));
-  if (rivals.some(b => b.status === 'confirmed' || before(b, mine) < 0)) {
-    await db.update('CoachingBooking', mine.id, { status: 'cancelled', cancelledAt: nowMs, cancelledBy: 'taken' });
-    return { ok: false, reason: 'taken' };
-  }
-  return { ok: true, booking: mine };
+  const saved = await db.create('CoachingBooking', Object.assign(draft, { clientKey: newId() }));
+  return { ok: true, booking: Object.assign({}, result.booking, saved, { id: saved.id }) };
 }
 
-// The payment went through (from the webhook, after checking it with the payment provider). Safe to call twice.
-export async function confirm(db, bookingId, payment, nowMs) {
+// The key a request was given, as the browser that made it sends it back.
+export const keyMatches = (booking, key) => !!booking?.clientKey && typeof key === 'string' && key === booking.clientKey;
+
+// The visitor sends the reference of their Wafa Cash transfer (and the sender's name): Rayda checks it, then confirms.
+// Possible while the request stands and the session is ahead; sending again replaces it.
+export async function sendReference(db, bookingId, key, { code, sender }, nowMs) {
   const booking = await db.get('CoachingBooking', bookingId);
   if (!booking) return { ok: false, reason: 'missing' };
-  if (booking.status === 'confirmed') return { ok: true, booking };
-  const settings = await settingsOf(db);
-  const result = confirmBooking(settings, await bookingsOn(db, [booking.date]), bookingId, payment, nowMs);
-  if (!result.ok) {
-    if (result.reason === 'conflict') await db.update('CoachingBooking', bookingId, { status: 'conflict', payment });
-    return result;
-  }
-  const saved = await db.update('CoachingBooking', bookingId, { status: 'confirmed', paidAt: nowMs, payment });
-  return { ok: true, booking: saved, newlyConfirmed: true };
+  if (!keyMatches(booking, key)) return { ok: false, reason: 'key' };
+  if (booking.status !== 'requested' || booking.startMs <= nowMs) return { ok: false, reason: booking.status === 'confirmed' ? 'confirmed' : 'closed' };
+  const clean = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+  const payment = { method: 'wafacash', code: clean(code, 40), sender: clean(sender, 80), sentAt: nowMs };
+  if (payment.code.length < 4) return { ok: false, reason: 'code' };
+  if (!payment.sender) return { ok: false, reason: 'sender' };
+  return { ok: true, booking: await db.update('CoachingBooking', bookingId, { payment }) };
 }
 
-// The key a hold was given, as the browser that made it sends it back.
-export const holdKeyMatches = (booking, key) => !!booking?.holdKey && typeof key === 'string' && key === booking.holdKey;
+// Rayda confirms the payment (from the admin): the request becomes the session, and every other request for an
+// overlapping time is cancelled (`rivals`, to be told by e-mail). If two confirmations crossed, the one that came
+// first keeps the time and this one goes back to waiting.
+export async function confirm(db, bookingId, nowMs) {
+  const booking = await db.get('CoachingBooking', bookingId);
+  if (!booking) return { ok: false, reason: 'missing' };
+  if (booking.status === 'confirmed') return { ok: true, booking, rivals: [] };
+  const settings = await settingsOf(db);
+  const result = confirmRequest(settings, await bookingsOn(db, [booking.date]), bookingId, { confirmedBy: 'rayda' }, nowMs);
+  if (!result.ok) return result;
+  const saved = await db.update('CoachingBooking', bookingId, { status: 'confirmed', paidAt: nowMs, payment: result.booking.payment });
+  const others = (await bookingsOn(db, [booking.date])).filter(b => b.id !== bookingId && b.status === 'confirmed' && overlaps(b, saved));
+  if (others.some(b => (b.paidAt || 0) <= nowMs)) {
+    await db.update('CoachingBooking', bookingId, { status: 'requested', paidAt: null });
+    return { ok: false, reason: 'taken' };
+  }
+  const rivals = [];
+  for (const rival of result.rivals) {
+    if (await db.updateWhere('CoachingBooking', { id: rival.id, status: rival.status }, { status: 'cancelled', cancelledAt: nowMs, cancelledBy: 'taken' })) rivals.push(rival);
+  }
+  return { ok: true, booking: saved, rivals, newlyConfirmed: true };
+}
 
-// The client gives up on paying (only a hold, with its key), or Rayda cancels from the admin (any booking).
+// The client lets their request go (with its key), or Rayda cancels from the admin (any booking).
 export async function cancel(db, bookingId, by, nowMs, key) {
   const booking = await db.get('CoachingBooking', bookingId);
   if (!booking) return { ok: false, reason: 'missing' };
-  if (by !== 'rayda' && !holdKeyMatches(booking, key)) return { ok: false, reason: 'key' };
-  if (by !== 'rayda' && booking.status !== 'pending') return { ok: false, reason: 'not_allowed' };
+  if (by !== 'rayda' && !keyMatches(booking, key)) return { ok: false, reason: 'key' };
+  if (by !== 'rayda' && !['requested', 'pending'].includes(booking.status)) return { ok: false, reason: 'not_allowed' };
   const result = cancelBooking([booking], bookingId, by, nowMs);
   await db.update('CoachingBooking', bookingId, { status: 'cancelled', cancelledAt: nowMs, cancelledBy: by });
   return { ok: true, booking: result.booking };
 }
 
-// What the payment and confirmation pages may show, to whoever holds the booking's id: the state, the time, the
-// length, the price and where to pay. Nothing about the client.
+// What the request's page may show, to whoever holds its id: the state, the time, the length, the price, the payment
+// deadline, whether a reference was sent, and why it was cancelled. Nothing about the client.
 export async function status(db, bookingId, nowMs) {
   const booking = await db.get('CoachingBooking', bookingId);
   if (!booking) return { ok: false, reason: 'missing' };
   return {
     ok: true, state: bookingState(booking, nowMs),
     booking: {
-      id: booking.id, status: booking.status === 'conflict' ? 'cancelled' : booking.status, holdUntil: booking.holdUntil,
+      id: booking.id, status: booking.status === 'conflict' ? 'cancelled' : booking.status, payBy: booking.payBy ?? null,
       minutes: booking.minutes, date: booking.date, start: booking.start, end: booking.end, startMs: booking.startMs, endMs: booking.endMs,
       price: booking.price ?? null, createdAt: booking.createdAt ?? null, paidAt: booking.paidAt ?? null,
-      provider: booking.payment?.provider || null, payUrl: booking.status === 'pending' ? booking.payment?.payUrl || null : null,
-      conflict: booking.status === 'conflict'
+      referenceSent: !!booking.payment?.code, taken: booking.cancelledBy === 'taken'
     }
   };
 }
 
 // The settings a visitor's browser needs to draw the agenda: hours, sessions, prices and booking rules. Rayda's own
 // notes on her days off, and the records' bookkeeping (who saved them, when), stay out.
-const PUBLIC_SETTINGS = ['sessions', 'weekly', 'exceptions', 'stepMinutes', 'bufferMinutes', 'minNoticeHours', 'horizonDays', 'holdMinutes', 'example', 'confirmWeeks', 'confirmedWeeks'];
+const PUBLIC_SETTINGS = ['sessions', 'weekly', 'exceptions', 'stepMinutes', 'bufferMinutes', 'minNoticeHours', 'horizonDays', 'example', 'confirmWeeks', 'confirmedWeeks'];
 export function publicSettings(settings) {
   const out = {};
   for (const key of PUBLIC_SETTINGS) if (settings[key] !== undefined) out[key] = settings[key];
@@ -109,7 +121,7 @@ export async function agenda(db, nowMs) {
   const today = tunisNow(nowMs).date;
   const last = addDays(today, Number(settings.horizonDays) || 42);
   const busy = (await db.list('CoachingBooking'))
-    .filter(b => b.date >= today && b.date <= last && active(b, nowMs))
+    .filter(b => b.date >= today && b.date <= last && takesTime(b, nowMs))
     .map(b => ({ date: b.date, startMs: b.startMs, endMs: b.endMs, status: b.status, holdUntil: b.holdUntil }));
   return { ok: true, settings: publicSettings(settings), busy };
 }
@@ -140,4 +152,96 @@ export function weekSummary(settings, monday) {
     lines.push(names[(i + 1) % 7] + ' ' + date.slice(8) + '/' + date.slice(5, 7) + ' : ' + (ranges.length ? ranges.join(', ') : 'fermé'));
   }
   return lines;
+}
+
+/* ---------------------------------------------------------------- messages */
+const MONTHS = {
+  fr: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+  ar: ['جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان', 'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
+};
+const WEEKDAYS = {
+  fr: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
+  ar: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
+};
+const ddmm = date => date.slice(8) + '/' + date.slice(5, 7);
+const clockOf = ms => fromMinutes(tunisNow(ms).minutes);
+// « lundi 21 décembre 2026 » / « الاثنين 21 ديسمبر 2026 » (the year left out with `short`).
+function longDate(date, lang, short) {
+  const l = lang === 'ar' ? 'ar' : 'fr';
+  const [y, m, d] = date.split('-').map(Number);
+  const day = l === 'fr' && d === 1 ? '1er' : String(d);
+  const wd = WEEKDAYS[l][new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return wd + ' ' + day + ' ' + MONTHS[l][m - 1] + (short ? '' : ' ' + y);
+}
+const money = (value, lang) => lang === 'ar'
+  ? new Intl.NumberFormat('ar-TN', { maximumFractionDigits: 0 }).format(value) + ' د.ت'
+  : new Intl.NumberFormat('fr-TN', { maximumFractionDigits: 0 }).format(value) + ' TND';
+const lengthLabel = (minutes, lang) => lang === 'ar' ? (Number(minutes) === 60 ? 'ساعة' : minutes + ' دقيقة') : (Number(minutes) === 60 ? '1 heure' : minutes + ' minutes');
+const priced = b => b.price != null && b.price !== '';
+
+// For Rayda (WhatsApp through her agent, or the backup e-mail), in French as all her messages.
+const sessionLine = b => 'Séance de ' + (Number(b.minutes) === 60 ? '1 h' : b.minutes + ' min') + ' le ' + ddmm(b.date) + ' à ' + b.start + ' (heure de Tunis)' + (priced(b) ? ', ' + money(b.price, 'fr') : '');
+const clientLine = b => 'Cliente / client : ' + [b.client?.name, b.client?.phone, b.client?.email].filter(Boolean).join(' · ');
+const payByLine = b => ddmm(new Date(b.payBy + 3600000).toISOString().slice(0, 10)) + ' à ' + clockOf(b.payBy);
+export function requestMessage(b) {
+  return {
+    kind: 'coaching', refId: b.id, subject: 'Demande de séance : ' + ddmm(b.date) + ' à ' + b.start,
+    body: [sessionLine(b), 'Paiement Wafa Cash attendu avant le ' + payByLine(b) + ' : la séance n’est réservée qu’une fois le paiement confirmé par vous.', clientLine(b), b.client?.note ? 'Note : ' + b.client.note : ''].filter(Boolean).join('\n')
+  };
+}
+export function referenceMessage(b) {
+  return {
+    kind: 'coaching', refId: b.id, subject: 'Paiement Wafa Cash annoncé : séance du ' + ddmm(b.date) + ' à ' + b.start,
+    body: ['Référence du transfert : ' + (b.payment?.code || ''), 'Envoyé par : ' + (b.payment?.sender || ''), sessionLine(b), clientLine(b)].join('\n')
+  };
+}
+
+// For the client, by e-mail, in the language they booked in: the request and how to pay, the confirmation, or the time
+// taken by someone whose payment was confirmed first. `links`: the request's page and the agenda.
+export function clientMail(kind, b, { wafa = {}, page = '', agenda = '' } = {}) {
+  const ar = b.lang === 'ar';
+  const name = String(b.client?.name || '').trim();
+  const when = longDate(b.date, b.lang) + (ar ? ' على الساعة ' : ' à ') + b.start;
+  const whenShort = longDate(b.date, b.lang, true) + (ar ? ' على الساعة ' : ' à ') + b.start;
+  const session = ar
+    ? 'جلسة مدتها ' + lengthLabel(b.minutes, 'ar') + '، يوم ' + when + ' (بتوقيت تونس)'
+    : 'Séance de ' + lengthLabel(b.minutes, 'fr') + ', ' + when + ' (heure de Tunis)';
+  const sign = ar ? 'رايدا · Issolatej' : 'Rayda · Issolatej';
+  const to = String(wafa.name || '').trim(), cityFr = String(wafa.city || '').trim();
+  const city = ar && /^sfax$/i.test(cityFr) ? 'صفاقس (Sfax)' : cityFr;
+  const lines = [];
+  if (kind === 'requested') {
+    const deadline = longDate(new Date(b.payBy + 3600000).toISOString().slice(0, 10), b.lang, true) + (ar ? ' على الساعة ' : ' à ') + clockOf(b.payBy);
+    if (ar) {
+      lines.push('مرحبًا ' + name + '،', '', 'سجّلنا طلب جلستكم مع رايدا:', session, priced(b) ? 'السعر: ' + money(b.price, 'ar') : 'السعر يُؤكَّد لاحقًا', '',
+        'لم تُحجز الجلسة بعد. لحجزها:',
+        '1. أرسلوا ' + (priced(b) ? money(b.price, 'ar') : 'ثمن الجلسة') + ' عبر وفا كاش (Wafa Cash) إلى ' + to + '، مدينة الوصول: ' + city + '، تونس.',
+        '2. اكتبوا مرجع التحويل على صفحة طلبكم: ' + page,
+        'يجب أن يصل الدفع إلى رايدا قبل ' + deadline + '، أي قبل الجلسة بـ24 ساعة.', '',
+        'قد يطلب أشخاص آخرون الوقت نفسه: أول دفع تؤكّده رايدا يحجزه. كلّما دفعتم أبكر، تأكّدت جلستكم أبكر.', '', sign);
+    } else {
+      lines.push('Bonjour ' + name + ',', '', 'Votre demande de séance avec Rayda est bien enregistrée :', session, priced(b) ? 'Tarif : ' + money(b.price, 'fr') : 'Tarif à confirmer', '',
+        'Elle n’est pas encore réservée. Pour la réserver :',
+        '1. Envoyez ' + (priced(b) ? money(b.price, 'fr') : 'le tarif de la séance') + ' par Wafa Cash à ' + to + ', ville de destination : ' + cityFr + ' (Tunisie).',
+        '2. Indiquez la référence de votre transfert sur la page de votre demande : ' + page,
+        'Le paiement doit parvenir à Rayda avant le ' + deadline + ', soit 24 heures avant la séance.', '',
+        'D’autres personnes peuvent demander le même moment : le premier paiement confirmé par Rayda le réserve. Plus tôt vous payez, plus tôt votre séance est confirmée.', '', sign);
+    }
+    return { subject: ar ? 'طلب جلستكم يوم ' + whenShort : 'Votre demande de séance du ' + whenShort, body: lines.join('\n') };
+  }
+  if (kind === 'confirmed') {
+    if (ar) lines.push('مرحبًا ' + name + '،', '', 'تلقّت رايدا دفعكم عبر وفا كاش: جلستكم مؤكّدة.', session, '', 'لا شيء آخر عليكم القيام به. تجدون جلستكم هنا، مع إمكانية إضافتها إلى أجندتكم: ' + page, '', sign);
+    else lines.push('Bonjour ' + name + ',', '', 'Rayda a bien reçu votre paiement Wafa Cash : votre séance est confirmée.', session, '', 'Vous n’avez plus rien à faire. Vous retrouvez votre séance ici, avec l’ajout à votre agenda : ' + page, '', sign);
+    return { subject: ar ? 'جلستكم يوم ' + whenShort + ' مؤكّدة' : 'Votre séance du ' + whenShort + ' est confirmée', body: lines.join('\n') };
+  }
+  // kind === 'taken'
+  const paid = !!b.payment?.code;
+  if (ar) {
+    lines.push('مرحبًا ' + name + '،', '', 'الوقت الذي طلبتموه، يوم ' + when + '، حجزه شخص آخر تأكّد دفعه أولًا، لذلك أُلغي طلبكم.', '', 'اختاروا وقتًا آخر في أجندة رايدا: ' + agenda,
+      paid ? 'لقد دفعتم عبر وفا كاش: لا شيء آخر عليكم دفعه. اكتبوا مرجع التحويل نفسه (' + b.payment.code + ') في طلبكم الجديد، وستؤكّده رايدا.' : 'يُحجز طلبكم الجديد بمجرد أن تؤكّد رايدا دفعكم عبر وفا كاش.', '', sign);
+  } else {
+    lines.push('Bonjour ' + name + ',', '', 'Le moment que vous aviez demandé, ' + when + ', vient d’être réservé par une autre personne dont le paiement a été confirmé en premier. Votre demande est donc annulée.', '', 'Choisissez un autre moment dans l’agenda de Rayda : ' + agenda,
+      paid ? 'Vous avez déjà payé par Wafa Cash : vous n’avez rien à payer de plus. Indiquez la même référence de transfert (' + b.payment.code + ') dans votre nouvelle demande, et Rayda la confirmera.' : 'Votre nouvelle demande sera réservée dès que Rayda aura confirmé votre paiement Wafa Cash.', '', sign);
+  }
+  return { subject: ar ? 'حُجز وقت يوم ' + whenShort : 'Le moment du ' + whenShort + ' a été réservé', body: lines.join('\n') };
 }

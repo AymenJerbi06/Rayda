@@ -1,14 +1,13 @@
-// The coaching pages at work: the agenda on /coaching/, the payment step on /coaching/paiement/ and the confirmation
-// on /coaching/confirmation/, in French and Arabic. The rules live in coaching-core.js and the agenda on the server
-// (coaching-store.js); this file only draws them and reacts to clicks.
+// The coaching pages at work: the agenda on /coaching/ (a request for a time) and the request's page on
+// /coaching/paiement/ (how to pay by Wafa Cash, the transfer's reference, then the confirmed session), in French and
+// Arabic. The rules live in coaching-core.js and the agenda on the server (coaching-store.js); this file only draws
+// them and reacts to clicks.
 import { daysOverview, daySlots, sessionFor, bookingState, tunisNow, weekday, icsFor } from './coaching-core.js';
-import { coachingStore as store, paymentUrl, confirmationUrl } from './coaching-store.js';
+import { coachingStore as store, requestUrl } from './coaching-store.js';
 import { call } from './backend.js';
 
 const root = document.querySelector('[data-coaching]');
 const ar = root?.dataset.lang === 'ar';
-// Konnect or the demo step: the server says which, with the agenda and with each booking.
-let live = false;
 // The time this browser holds while paying: its booking's id and the key the server gave with the hold (letting the
 // time go, or the demo step, needs the key). Kept for this tab only.
 const HOLD_KEY = 'coaching-hold';
@@ -28,21 +27,29 @@ const T = ar ? {
   dayStatus: { full: 'محجوز بالكامل', closed: 'غير متاح', soon: 'قريب جدًا للحجز' },
   progress: n => 'المرحلة ' + n + ' من 5', change: 'تغيير',
   noSlots: 'لا يوجد وقت متاح في هذا اليوم.', pickDay: 'اختاروا يومًا أولًا.', taken: 'محجوز',
-  noDays: 'لا توجد أوقات متاحة حاليًا. أعيدوا المحاولة لاحقًا أو راسلوا رايدا عبر واتساب.',
-  chooseSlot: 'اختاروا يومًا وساعة.', holding: 'جارٍ حجز الوقت لكم…',
-  errors: { taken: 'تمّ حجز هذا الوقت للتوّ. اختاروا وقتًا آخر.', closed: 'هذا الوقت لم يعد متاحًا. اختاروا وقتًا آخر.', horizon: 'هذا الوقت لم يعد متاحًا. اختاروا وقتًا آخر.', session: 'هذه المدة لم تعد مقترحة.', client: 'تثبّتوا من اسمكم ورقم هاتفكم.', offline: 'تعذّر إرسال الحجز. تثبّتوا من الاتصال وأعيدوا المحاولة.' },
-  cancelledNotice: 'أُلغي الدفع، وعاد الوقت متاحًا.',
-  heldNotice: until => 'نحتفظ لكم بوقت حتى الساعة ' + until + '.', resume: 'متابعة الدفع', release: 'إلغاء الحجز',
+  noDays: 'لا توجد أوقات متاحة حاليًا. أعيدوا المحاولة لاحقًا.',
+  chooseSlot: 'اختاروا يومًا وساعة.', holding: 'جارٍ إرسال طلبكم…',
+  errors: { taken: 'تمّ حجز هذا الوقت للتوّ. اختاروا وقتًا آخر.', closed: 'هذا الوقت لم يعد متاحًا. اختاروا وقتًا آخر.', horizon: 'هذا الوقت لم يعد متاحًا. اختاروا وقتًا آخر.', session: 'هذه المدة لم تعد مقترحة.', client: 'تثبّتوا من الاسم ورقم الهاتف والبريد الإلكتروني.', offline: 'تعذّر إرسال الطلب. تثبّتوا من الاتصال وأعيدوا المحاولة.', too_many: 'لديكم طلبان في انتظار الدفع. ادفعوا أحدهما أو ألغوه قبل طلب وقت آخر.', busy: 'تلقّينا طلبات كثيرة اليوم. أعيدوا المحاولة غدًا.' },
+  cancelledNotice: 'أُلغي طلبكم.',
+  heldNotice: (day, time) => 'طلبكم ليوم ' + day + ' على الساعة ' + time + ' ينتظر دفعكم عبر وفا كاش.', resume: 'عرض طلبي', release: 'إلغاء طلبي',
   session: 'جلسة كوتشينغ مع رايدا', duration: 'المدة', day: 'اليوم', time: 'الساعة', price: 'السعر', to: ' – ',
-  holdLeft: 'نحتفظ لكم بهذا الوقت لمدة', demoTitle: 'معاينة', demoText: 'لم يُربط الدفع عبر الإنترنت بعد. في الموقع النهائي، يفتح هذا الزر صفحة الدفع الآمنة لـ Konnect ثم يعيدكم إلى هنا. لا يُقتطع أي مبلغ.',
-  liveText: 'سيتم تحويلكم إلى صفحة الدفع الآمنة.',
-  simulate: 'محاكاة دفع مقبول', cancel: 'إلغاء وتحرير الوقت', confirming: 'جارٍ تأكيد الدفع…',
-  missing: 'لم نجد هذا الحجز.', expired: 'انتهى وقت الدفع، وعاد الوقت متاحًا.', cancelled: 'أُلغي هذا الحجز.',
-  conflict: 'حُجز هذا الوقت في الأثناء. يُستردّ المبلغ في هذه الحالة.', back: 'العودة إلى الأجندة',
-  doneTitle: 'جلستكم محجوزة.', doneText: 'يقع الاتصال بكم قبل الجلسة لإعطائكم تفاصيلها.',
-  addCalendar: 'أضيفوها إلى أجندتي', home: 'العودة إلى الصفحة الرئيسية', waiting: 'ننتظر تأكيد الدفع…',
-  slow: 'يتأخر التأكيد. أعيدوا تحميل هذه الصفحة بعد لحظات.',
-  donePreview: 'معاينة: لم يُقتطع أي مبلغ. تمّ إعلام رايدا بحجزكم.',
+  reqTitle: 'سجّلنا طلبكم.', notBooked: 'لم تُحجز الجلسة بعد: يصبح الوقت لكم بمجرد أن تؤكّد رايدا دفعكم عبر وفا كاش.',
+  howTitle: 'لحجزها',
+  step1: (amount, name, city) => 'أرسلوا <b>' + amount + '</b> عبر وفا كاش (Wafa Cash) إلى <b dir="ltr">' + name + '</b>، مدينة الوصول: ' + city + '، تونس.',
+  step2: 'اكتبوا أدناه مرجع التحويل المكتوب على وصلكم.',
+  deadline: date => 'يجب أن يصل الدفع إلى رايدا قبل ' + date + '، أي قبل الجلسة بـ24 ساعة.',
+  firstWins: 'قد يطلب أشخاص آخرون الوقت نفسه: أول دفع تؤكّده رايدا يحجزه. كلّما دفعتم أبكر، تأكّدت جلستكم أبكر.',
+  emailSent: 'أرسلنا إليكم هذه المعلومات أيضًا عبر البريد الإلكتروني.',
+  refCode: 'مرجع تحويل وفا كاش', refCodePh: 'الرمز المكتوب على الوصل', refSender: 'اسم الشخص الذي أرسل المبلغ', refSenderPh: 'الاسم واللقب',
+  refSend: 'أرسلوا المرجع', refSending: 'جارٍ الإرسال…', refAgain: 'تصحيح المرجع',
+  refSent: 'وصل المرجع. تتحقّق رايدا من دفعكم، وتصلكم رسالة عبر البريد الإلكتروني بمجرد تأكيد جلستكم.',
+  refNoKey: 'لإرسال المرجع، افتحوا هذه الصفحة من الرابط الذي وصلكم عبر البريد الإلكتروني.',
+  refErrors: { code: 'تثبّتوا من مرجع التحويل.', sender: 'اكتبوا اسم الشخص الذي أرسل المبلغ.', closed: 'لم يعد هذا الطلب يقبل مرجعًا.', confirmed: 'جلستكم مؤكّدة بالفعل.', offline: 'تعذّر إرسال المرجع. تثبّتوا من الاتصال وأعيدوا المحاولة.' },
+  cancel: 'إلغاء طلبي', priceUnknownPay: 'ثمن الجلسة',
+  missing: 'لم نجد هذا الطلب.', expired: 'انتهت مهلة الدفع: لم يُحجز هذا الطلب. اختاروا وقتًا آخر.', cancelled: 'أُلغي هذا الطلب.',
+  takenText: 'حجز هذا الوقت شخص آخر تأكّد دفعه أولًا. اختاروا وقتًا آخر.', back: 'العودة إلى الأجندة',
+  doneTitle: 'جلستكم مؤكّدة.', doneText: 'تلقّت رايدا دفعكم عبر وفا كاش: لا شيء آخر عليكم القيام به. يقع الاتصال بكم قبل الجلسة لإعطائكم تفاصيلها.',
+  addCalendar: 'أضيفوها إلى أجندتي', home: 'العودة إلى الصفحة الرئيسية',
   calendarTitle: 'جلسة كوتشينغ مع رايدا', file: 'جلسة-رايدا.ics'
 } : {
   months: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
@@ -56,21 +63,29 @@ const T = ar ? {
   dayStatus: { full: 'complet', closed: 'indisponible', soon: 'trop proche pour réserver' },
   progress: n => 'Étape ' + n + ' sur 5', change: 'Modifier',
   noSlots: 'Aucun créneau libre ce jour-là.', pickDay: 'Choisissez d’abord un jour.', taken: 'Réservé',
-  noDays: 'Aucun créneau libre pour le moment. Revenez bientôt ou écrivez à Rayda sur WhatsApp.',
-  chooseSlot: 'Choisissez un jour et une heure.', holding: 'Nous vous gardons le créneau…',
-  errors: { taken: 'Ce créneau vient d’être pris. Choisissez-en un autre.', closed: 'Ce créneau n’est plus disponible. Choisissez-en un autre.', horizon: 'Ce créneau n’est plus disponible. Choisissez-en un autre.', session: 'Cette durée n’est plus proposée.', client: 'Vérifiez votre nom et votre numéro de téléphone.', offline: 'La réservation n’a pas pu être envoyée. Vérifiez votre connexion et réessayez.' },
-  cancelledNotice: 'Paiement annulé : le créneau est de nouveau libre.',
-  heldNotice: until => 'Un créneau vous est gardé jusqu’à ' + until + '.', resume: 'Reprendre le paiement', release: 'Libérer le créneau',
+  noDays: 'Aucun créneau libre pour le moment. Revenez bientôt.',
+  chooseSlot: 'Choisissez un jour et une heure.', holding: 'Envoi de votre demande…',
+  errors: { taken: 'Ce créneau vient d’être pris. Choisissez-en un autre.', closed: 'Ce créneau n’est plus disponible. Choisissez-en un autre.', horizon: 'Ce créneau n’est plus disponible. Choisissez-en un autre.', session: 'Cette durée n’est plus proposée.', client: 'Vérifiez votre prénom, votre numéro de téléphone et votre e-mail.', offline: 'La demande n’a pas pu être envoyée. Vérifiez votre connexion et réessayez.', too_many: 'Vous avez déjà deux demandes en attente de paiement. Payez-en une ou annulez-la avant d’en faire une autre.', busy: 'Nous avons reçu beaucoup de demandes aujourd’hui. Réessayez demain.' },
+  cancelledNotice: 'Votre demande est annulée.',
+  heldNotice: (day, time) => 'Votre demande pour le ' + day + ' à ' + time + ' attend votre paiement Wafa Cash.', resume: 'Voir ma demande', release: 'Annuler ma demande',
   session: 'Séance de coaching avec Rayda', duration: 'Durée', day: 'Jour', time: 'Heure', price: 'Tarif', to: ' – ',
-  holdLeft: 'Créneau gardé pendant', demoTitle: 'Aperçu', demoText: 'Le paiement en ligne n’est pas encore branché. Sur le site final, ce bouton ouvre la page de paiement sécurisée de Konnect, puis vous ramène ici. Aucun paiement n’est encaissé.',
-  liveText: 'Vous allez être redirigé·e vers la page de paiement sécurisée.',
-  simulate: 'Simuler un paiement accepté', cancel: 'Annuler et libérer le créneau', confirming: 'Confirmation du paiement…',
-  missing: 'Cette réservation est introuvable.', expired: 'Le temps de paiement est écoulé : le créneau a été libéré.', cancelled: 'Cette réservation a été annulée.',
-  conflict: 'Ce créneau a été pris entre-temps. Dans ce cas, le paiement est remboursé.', back: 'Retour à l’agenda',
-  doneTitle: 'Votre séance est réservée.', doneText: 'Nous vous contactons avant la séance pour vous en donner les détails.',
-  addCalendar: 'Ajouter à mon agenda', home: 'Retour à l’accueil', waiting: 'Nous attendons la confirmation du paiement…',
-  slow: 'La confirmation tarde. Rechargez cette page dans quelques instants.',
-  donePreview: 'Aperçu : aucun paiement n’a été encaissé. Rayda est prévenue de votre réservation.',
+  reqTitle: 'Votre demande est enregistrée.', notBooked: 'La séance n’est pas encore réservée : le moment est à vous dès que Rayda confirme votre paiement Wafa Cash.',
+  howTitle: 'Pour la réserver',
+  step1: (amount, name, city) => 'Envoyez <b>' + amount + '</b> par Wafa Cash à <b>' + name + '</b>, ville de destination : ' + city + ' (Tunisie).',
+  step2: 'Indiquez ci-dessous la référence inscrite sur votre reçu.',
+  deadline: date => 'Le paiement doit parvenir à Rayda avant le ' + date + ', soit 24 heures avant la séance.',
+  firstWins: 'D’autres personnes peuvent demander le même moment : le premier paiement confirmé par Rayda le réserve. Plus tôt vous payez, plus tôt votre séance est confirmée.',
+  emailSent: 'Ces informations vous ont aussi été envoyées par e-mail.',
+  refCode: 'Référence du transfert Wafa Cash', refCodePh: 'Le code inscrit sur le reçu', refSender: 'Nom de la personne qui a envoyé l’argent', refSenderPh: 'Prénom et nom',
+  refSend: 'Envoyer la référence', refSending: 'Envoi…', refAgain: 'Corriger la référence',
+  refSent: 'Référence reçue. Rayda vérifie votre paiement : vous recevez un e-mail dès que votre séance est confirmée.',
+  refNoKey: 'Pour envoyer la référence, ouvrez cette page depuis le lien reçu par e-mail.',
+  refErrors: { code: 'Vérifiez la référence du transfert.', sender: 'Indiquez le nom de la personne qui a envoyé l’argent.', closed: 'Cette demande ne peut plus recevoir de référence.', confirmed: 'Votre séance est déjà confirmée.', offline: 'La référence n’a pas pu être envoyée. Vérifiez votre connexion et réessayez.' },
+  cancel: 'Annuler ma demande', priceUnknownPay: 'le tarif de la séance',
+  missing: 'Cette demande est introuvable.', expired: 'Le délai de paiement est passé : cette demande n’a pas été réservée. Choisissez un autre moment.', cancelled: 'Cette demande a été annulée.',
+  takenText: 'Ce moment a été réservé par une autre personne dont le paiement a été confirmé en premier. Choisissez un autre moment.', back: 'Retour à l’agenda',
+  doneTitle: 'Votre séance est confirmée.', doneText: 'Rayda a bien reçu votre paiement Wafa Cash : vous n’avez plus rien à faire. Nous vous contactons avant la séance pour vous en donner les détails.',
+  addCalendar: 'Ajouter à mon agenda', home: 'Retour à l’accueil',
   calendarTitle: 'Séance de coaching avec Rayda', file: 'seance-rayda.ics'
 };
 
@@ -90,7 +105,6 @@ function dayLabel(date, withYear) {
 const cap = text => text.charAt(0).toUpperCase() + text.slice(1);
 const priceLabel = price => (price == null || price === '' ? T.priceUnknown : T.money(price));
 const timeLabel = booking => booking.start + T.to + booking.end;
-const clock = ms => { const s = Math.max(0, Math.round(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 const tunisTime = ms => { const t = tunisNow(ms); return String(Math.floor(t.minutes / 60)).padStart(2, '0') + ':' + String(t.minutes % 60).padStart(2, '0'); };
 
 function summaryList(booking) {
@@ -160,7 +174,6 @@ async function bookPage() {
     const agenda = await store.load();
     state.settings = agenda.settings;
     state.bookings = agenda.busy;
-    live = agenda.payment === 'konnect';
   }
 
   const fields = () => ['name', 'phone', 'email'].map(name => form.elements[name]);
@@ -172,8 +185,8 @@ async function bookPage() {
   function render() {
     const now = Date.now();
     const s = state.settings;
-    root.querySelector('[data-coaching-preview]').hidden = live && !s.example;
-    root.querySelectorAll('[data-hold]').forEach(el => { el.textContent = s.holdMinutes; });
+    // The hours shown are an example until Rayda saves her own.
+    root.querySelector('[data-coaching-preview]').hidden = !s.example;
     // The two sessions: their price, and whether Rayda offers them.
     root.querySelectorAll('input[name="minutes"]').forEach(input => {
       const session = sessionFor(s, input.value);
@@ -355,7 +368,8 @@ async function bookPage() {
   // The phone's back button steps back through the questions instead of leaving the page.
   window.addEventListener('popstate', event => { if (event.state && event.state.coachingStep) showStep(event.state.coachingStep, { push: false }); });
 
-  // Enter in a field moves on; on the last step, the form books and goes to the payment.
+  // Enter in a field moves on; on the last step, the form sends the request and opens its page (how to pay by Wafa
+  // Cash, and where to send the transfer's reference).
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (state.step < 5) { next(); return; }
@@ -365,41 +379,39 @@ async function bookPage() {
     payButton.appendChild(loader(T.holding, true));
     const data = new FormData(form);
     const client = { name: String(data.get('name')).trim(), phone: String(data.get('phone')).trim(), email: String(data.get('email')).trim(), note: String(data.get('note') || '').trim() };
-    const result = await store.hold({ minutes: state.minutes, date: state.date, start: state.start, client, lang });
+    const result = await store.request({ minutes: state.minutes, date: state.date, start: state.start, client, lang });
     if (!result.ok) {
       payButton.disabled = false;
       payButton.innerHTML = payLabel;
       await load();
       state.start = null;
       render();
-      showStep(result.reason === 'session' ? 1 : 3);
+      showStep(result.reason === 'session' ? 1 : result.reason === 'client' ? 4 : result.reason === 'too_many' || result.reason === 'busy' ? 5 : 3);
       showError(T.errors[result.reason] || T.errors.closed);
       return;
     }
-    try { sessionStorage.setItem(HOLD_KEY, JSON.stringify({ id: result.booking.id, key: result.key })); } catch { /* the hold still stands */ }
-    // The site's own payment step gets the key after « # », which never leaves the browser.
-    const own = result.payUrl || paymentUrl(result.booking, lang);
-    const payAt = own.startsWith('/') && result.key ? own + '#' + encodeURIComponent(result.key) : own;
-    window.IssolatejLeaf ? window.IssolatejLeaf.go(payAt, payButton) : (location.href = payAt);
+    try { sessionStorage.setItem(HOLD_KEY, JSON.stringify({ id: result.booking.id, key: result.key })); } catch { /* the request still stands */ }
+    // The request's page gets the key after « # », which never leaves the browser.
+    go(requestUrl(result.booking, lang, result.key), payButton);
   });
 
-  // A slot this visitor is already holding (they came back from the payment page): continue or let it go.
+  // A request this visitor made (they came back to the agenda): see it again, or let it go.
   async function heldSlot() {
     const held = heldHold();
     if (!held || params.get('annule')) return false;
     const { id, key } = held;
     const booking = await store.booking(id);
-    if (!booking || bookingState(booking, Date.now()) !== 'pending') return false;
+    if (!booking || bookingState(booking, Date.now()) !== 'requested') return false;
     const actions = document.createElement('div');
     actions.className = 'c-notice-actions';
-    actions.innerHTML = `<a class="g-button" href="${paymentUrl(booking, lang)}">${T.resume} ${arrow}</a><button type="button" class="g-text-link">${T.release}</button>`;
+    actions.innerHTML = `<a class="g-button" href="${requestUrl(booking, lang, key)}">${T.resume} ${arrow}</a><button type="button" class="g-text-link">${T.release}</button>`;
     actions.querySelector('button').addEventListener('click', async () => {
       await store.cancel(id, key);
       try { sessionStorage.removeItem(HOLD_KEY); } catch { /* gone anyway */ }
       root.querySelector('.c-notice')?.remove();
       await load(); render();
     });
-    showNotice(T.heldNotice(tunisTime(booking.holdUntil)), actions);
+    showNotice(T.heldNotice(dayLabel(booking.date), booking.start), actions);
     return true;
   }
 
@@ -421,9 +433,8 @@ async function bookPage() {
   store.subscribe(refresh);
   setInterval(refresh, 30000);
 
-  // Back from the payment page, the browser can bring this page back exactly as it was left, the pay button still
-  // waiting. Wake it up: the visitor's own hold now covers the time they chose, so they see the times again, with
-  // the notice to go back to the payment or let the slot go.
+  // Back from the request's page, the browser can bring this page back exactly as it was left, the button still
+  // waiting. Wake it up: the visitor sees the times again, with the notice to see their request or let it go.
   window.addEventListener('pageshow', async event => {
     if (!event.persisted) return;
     payButton.disabled = false;
@@ -436,87 +447,81 @@ async function bookPage() {
   });
 }
 
-/* ---------------------------------------------------------------- The payment step: /coaching/paiement/ ---------------------------------------------------------------- */
+/* ---------------------------------------------------------------- A request's page: /coaching/paiement/ ---------------------------------------------------------------- */
+// Where a request stands: how to pay by Wafa Cash and the transfer's reference to send while it waits, the session
+// once Rayda has confirmed the payment, or why it ended. The key (after « # », or kept by this tab) sends the
+// reference or lets the request go; without it the page only shows the state.
 async function payPage() {
   const body = root.querySelector('[data-pay-body]');
   const id = new URLSearchParams(location.search).get('r');
-  // The hold's key: after « # » in the address, or kept by this tab when it held the time.
   const held = heldHold();
   let key = '';
   try { key = decodeURIComponent(location.hash.slice(1)); } catch { /* a broken address: the tab's copy below */ }
   if (!key && held && held.id === id) key = held.key || '';
-  let timer = null;
+  if (key && id) { try { sessionStorage.setItem(HOLD_KEY, JSON.stringify({ id, key })); } catch { /* the address keeps it */ } }
   const backLink = `<a class="g-button" href="${bookHref}">${T.back} ${arrow}</a>`;
-  const message = text => { clearInterval(timer); body.innerHTML = `<p class="c-message">${esc(text)}</p>${backLink}`; };
+  const message = text => { body.innerHTML = `<p class="c-message">${esc(text)}</p>${backLink}`; };
+  const wafa = store.wafa();
 
   async function render() {
     const booking = id ? await store.booking(id) : null;
     if (!booking) return message(T.missing);
     const state = bookingState(booking, Date.now());
-    if (state === 'confirmed') { location.replace(confirmationUrl(booking, lang)); return; }
-    // With Konnect, the payment happens on its own page.
-    if (state === 'pending' && booking.provider === 'konnect' && booking.payUrl) { location.replace(booking.payUrl); return; }
-    live = booking.provider === 'konnect';
-    if (state === 'cancelled') return message(T.cancelled);
-    if (state === 'expired') return message(T.expired);
-    body.innerHTML = `<h2 class="c-pay-session">${T.session}</h2>${summaryList(booking)}<p class="c-hold">${T.holdLeft} <b data-countdown>${clock(booking.holdUntil - Date.now())}</b></p>
-<div class="c-demo-pay">${live ? `<p>${T.liveText}</p>` : `<p><b>${T.demoTitle}</b> ${T.demoText}</p>`}<div class="c-pay-actions"><button type="button" class="g-button" data-pay-ok>${T.simulate} ${arrow}</button><button type="button" class="g-text-link" data-pay-cancel>${T.cancel}</button></div></div>`;
-    const countdown = body.querySelector('[data-countdown]');
-    clearInterval(timer);
-    timer = setInterval(() => {
-      const left = booking.holdUntil - Date.now();
-      countdown.textContent = clock(left);
-      if (left <= 0) render();
-    }, 1000);
-    body.querySelector('[data-pay-ok]').addEventListener('click', async event => {
-      const box = event.currentTarget.getBoundingClientRect();
-      const from = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
-      clearInterval(timer);
-      body.querySelector('.c-demo-pay').replaceChildren(loader(T.confirming));
-      await new Promise(resolve => setTimeout(resolve, 1100)); // the time a payment page takes to answer
-      const result = await store.confirm(booking.id, key);
-      if (!result.ok) return message(result.reason === 'conflict' ? T.conflict : result.reason === 'cancelled' ? T.cancelled : result.reason === 'key' ? T.missing : T.expired);
-      try { sessionStorage.removeItem(HOLD_KEY); } catch { /* nothing to clear */ }
-      go(confirmationUrl(booking, lang), from);
+    if (state === 'confirmed') return showConfirmed(booking);
+    if (state === 'cancelled') return message(booking.taken ? T.takenText : T.cancelled);
+    if (state !== 'requested') return message(T.expired);
+    const w = (await wafa) || { name: '', city: '' };
+    const amount = booking.price == null || booking.price === '' ? T.priceUnknownPay : T.money(booking.price);
+    const city = ar && /^sfax$/i.test(w.city) ? 'صفاقس (Sfax)' : esc(w.city);
+    const deadline = dayLabel(tunisNow(booking.payBy).date) + (ar ? ' على الساعة ' : ' à ') + tunisTime(booking.payBy);
+    const form = key ? `<form class="g-contact-form c-ref-form" data-ref-form novalidate><label>${T.refCode}<input name="code" required minlength="4" maxlength="40" autocomplete="off" dir="ltr" placeholder="${T.refCodePh}" /></label><label>${T.refSender}<input name="sender" required maxlength="80" autocomplete="name" placeholder="${T.refSenderPh}" /></label><p class="c-error" data-ref-error role="alert" hidden></p><div class="c-pay-actions"><button class="g-button" type="submit">${booking.referenceSent ? T.refAgain : T.refSend} ${arrow}</button><button type="button" class="g-text-link" data-pay-cancel>${T.cancel}</button></div></form>` : `<p class="c-message">${T.refNoKey}</p>`;
+    body.innerHTML = `<h2 class="c-pay-session">${T.reqTitle}</h2><p>${T.notBooked}</p>${summaryList(booking)}
+<div class="c-wafa"><h3>${T.howTitle}</h3><ol><li>${T.step1(esc(amount), esc(w.name), city)}</li><li>${T.step2}</li></ol><p class="c-deadline">${esc(T.deadline(deadline))}</p><p class="s-small">${T.firstWins}</p></div>
+${booking.referenceSent ? `<p class="c-notice c-ref-done" role="status">${T.refSent}</p>` : ''}${form}<p class="s-small">${T.emailSent}</p>`;
+    const refForm = body.querySelector('[data-ref-form]');
+    if (!refForm) return;
+    const refError = refForm.querySelector('[data-ref-error]');
+    refForm.addEventListener('input', () => { refError.hidden = true; });
+    refForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!refForm.reportValidity()) return;
+      const button = refForm.querySelector('[type="submit"]'), label = button.innerHTML;
+      button.disabled = true; button.innerHTML = ''; button.appendChild(loader(T.refSending, true));
+      const data = new FormData(refForm);
+      const r = await store.reference(booking.id, key, String(data.get('code') || '').trim(), String(data.get('sender') || '').trim());
+      if (!r.ok) {
+        button.disabled = false; button.innerHTML = label;
+        refError.textContent = T.refErrors[r.reason] || T.refErrors.offline; refError.hidden = false;
+        if (r.reason === 'confirmed' || r.reason === 'closed') render();
+        return;
+      }
+      render();
     });
     body.querySelector('[data-pay-cancel]').addEventListener('click', async event => {
-      clearInterval(timer);
       await store.cancel(booking.id, key);
       try { sessionStorage.removeItem(HOLD_KEY); } catch { /* nothing to clear */ }
       go(bookHref + '?annule=1', event.currentTarget);
     });
   }
+
+  // The session, once Rayda has the payment: its details, and a file to add it to one's calendar.
+  function showConfirmed(booking) {
+    try { sessionStorage.removeItem(HOLD_KEY); } catch { /* nothing to clear */ }
+    body.innerHTML = `<h2 class="c-pay-session">${T.doneTitle}</h2>${summaryList(booking)}<p>${T.doneText}</p><div class="c-pay-actions"><a class="g-button" data-ics download="${T.file}">${T.addCalendar} ${arrow}</a><a class="g-text-link" href="${ar ? '/ar/' : '/'}">${T.home}</a></div>`;
+    const ics = icsFor(Object.assign({}, booking, { createdAt: booking.createdAt || Date.now() }), T.calendarTitle, '');
+    body.querySelector('[data-ics]').href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+    window.IssolatejLeaf?.bloom(body);
+  }
+
   render();
-  // Back from the confirmation, this page may come back as it was left, mid-payment: read the booking again.
+  // Back from another page, this one may come back as it was left: read the request again.
   window.addEventListener('pageshow', event => { if (event.persisted) render(); });
 }
 
 /* ---------------------------------------------------------------- The confirmation: /coaching/confirmation/ ---------------------------------------------------------------- */
-async function donePage() {
-  const body = root.querySelector('[data-done-body]');
-  const id = new URLSearchParams(location.search).get('r');
-  const started = Date.now();
-  const backLink = `<a class="g-button" href="${bookHref}">${T.back} ${arrow}</a>`;
-
-  async function render() {
-    const booking = id ? await store.booking(id) : null;
-    if (!booking) { body.innerHTML = `<p class="c-message">${esc(T.missing)}</p>${backLink}`; return; }
-    const state = bookingState(booking, Date.now());
-    if (state === 'pending') {
-      // The payment provider confirms on its own schedule (a webhook): wait for it, a little.
-      if (Date.now() - started > 40000) { body.innerHTML = `<p class="c-message">${esc(T.slow)}</p>`; return; }
-      if (!body.querySelector('.lf-loader')) body.replaceChildren(loader(T.waiting));
-      setTimeout(render, 1500);
-      return;
-    }
-    if (state !== 'confirmed') { body.innerHTML = `<p class="c-message">${esc(booking.conflict ? T.conflict : state === 'expired' ? T.expired : T.cancelled)}</p>${backLink}`; return; }
-    live = booking.provider === 'konnect';
-    body.innerHTML = `<h1>${T.doneTitle}</h1>${summaryList(booking)}<p>${T.doneText}</p><div class="c-pay-actions"><a class="g-button" data-ics download="${T.file}">${T.addCalendar} ${arrow}</a><a class="g-text-link" href="${ar ? '/ar/' : '/'}">${T.home}</a></div>${live ? '' : `<p class="c-preview c-preview-small">${T.donePreview}</p>`}`;
-    const ics = icsFor(Object.assign({ createdAt: Date.now() }, booking, { createdAt: booking.createdAt || Date.now() }), T.calendarTitle, '');
-    body.querySelector('[data-ics]').href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
-    window.IssolatejLeaf?.bloom(body);
-  }
-  render();
+// The address older messages and calendars point to: the request's own page shows everything now.
+function donePage() {
+  location.replace((ar ? '/ar' : '') + '/coaching/paiement/' + location.search + location.hash);
 }
 
 /* ---------------------------------------------------------------- Formations: the list Rayda keeps in the admin ---------------------------------------------------------------- */
@@ -536,11 +541,9 @@ if (courseGrid) {
       const text = (arabic ? course.ar : course.fr) || course.fr || {};
       card.querySelector('h3').textContent = text.title || course.fr?.title || '';
       card.querySelector('p').textContent = text.text || course.fr?.text || '';
+      // Every course says « Bientôt » for now (Rayda, 15 December 2026): none can be bought yet, whatever the admin says.
       const badge = card.querySelector('.c-soon');
-      if (badge) {
-        badge.textContent = course.status === 'published' ? (arabic ? 'متاحة' : 'Disponible') : (arabic ? 'قريبًا' : 'Bientôt');
-        badge.classList.toggle('is-live', course.status === 'published');
-      }
+      if (badge) badge.textContent = arabic ? 'قريبًا' : 'Bientôt';
       return card;
     }));
   });

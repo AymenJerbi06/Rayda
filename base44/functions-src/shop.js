@@ -1,9 +1,11 @@
 // ---- « shop »: public. POST { action: 'state' } · { action: 'quote' | 'order', items, promoCode, client, lang } ·
-// { action: 'visit', first, referrer } (once per browser session, from every page)
+// { action: 'visit', first, referrer } (once per browser session, from every page) ·
+// { action: 'message', name, phone, email, goal, message, lang, piece?, topic? } (the contact page)
 
-// A visit counts only when the call comes from one of the site's own pages: the browser names the page's address
-// (Origin), and a page elsewhere can't change it. Calls made outside a browser could still pretend: the daily ceiling
-// (stats.js) bounds those, and once a day reaches it, this copy of the function stops asking for the rest of that day.
+// A visit or a message counts only when the call comes from one of the site's own pages: the browser names the page's
+// address (Origin), and a page elsewhere can't change it. Calls made outside a browser could still pretend: daily
+// ceilings bound those (stats.js for visits, MESSAGES_A_DAY below), and once visits reach theirs, this copy of the
+// function stops asking for the rest of that day.
 const SITE_HOSTS = ['issolatej.com', 'www.issolatej.com', 'issolatej-a4401c64.base44.app'];
 function fromSite(req) {
   let host = '';
@@ -13,6 +15,23 @@ function fromSite(req) {
   return own.includes(host);
 }
 let fullDay = '';
+// And one caller can't count for many: by the visitor's address as Cloudflare, in front of the site, passes it on
+// (cf-connecting-ip), 30 visits and 5 messages a day at most per address. The addresses stay in this copy's memory for
+// the day only, never written anywhere. A call without that header has no address to go by: only the ceilings apply.
+function perAddress(limit) {
+  let day = '', seen = new Map();
+  return (req, today) => {
+    const address = String(req.headers.get('cf-connecting-ip') || '').trim().slice(0, 64);
+    if (!address) return true;
+    if (day !== today || seen.size > 50000) { day = today; seen = new Map(); }
+    const count = (seen.get(address) || 0) + 1;
+    seen.set(address, count);
+    return count <= limit;
+  };
+}
+const visitFrom = perAddress(30), messageFrom = perAddress(5);
+// Messages from the contact page reach Rayda on WhatsApp: 30 a day for the whole site at most.
+const MESSAGES_A_DAY = 30;
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
@@ -25,12 +44,24 @@ Deno.serve(async (req) => {
     // A visit, for Rayda's weekly numbers: no name, no address, only the day and where it came from.
     if (input.action === 'visit') {
       const now = Date.now(), today = __mods['src/coaching-core.js'].tunisNow(now).date;
-      if (fromSite(req) && fullDay !== today) {
+      if (fromSite(req) && fullDay !== today && visitFrom(req, today)) {
         await later((async () => {
           const r = await stats.recordVisit(db, { first: input.first === true, referrer: String(input.referrer || '').slice(0, 300), host: new URL(req.url).hostname }, now);
           if (r.capped) fullDay = today;
         })());
       }
+      return json({ ok: true });
+    }
+    // A message from the contact page: to Rayda, after the answer (she answers the visitor herself).
+    if (input.action === 'message') {
+      if (!fromSite(req)) return json({ ok: false, reason: 'origin' }, 403);
+      const m = shop.contactMessage(input);
+      if (!m.ok) return json(m, 400);
+      const now = Date.now(), tunisDay = __mods['src/coaching-core.js'].tunisNow, today = tunisDay(now).date;
+      if (!messageFrom(req, today)) return json({ ok: false, reason: 'busy' }, 429);
+      const todays = (await db.list('Notification', { kind: 'contact' }, '-created_date')).filter(n => tunisDay(Number(n.createdAt) || 0).date === today);
+      if (todays.length >= MESSAGES_A_DAY) return json({ ok: false, reason: 'busy' }, 429);
+      await later(notifyRayda(base44, db, Object.assign(m.message, NOTES.contact())));
       return json({ ok: true });
     }
     if (input.action === 'quote') {

@@ -1,5 +1,5 @@
-// Every message to Rayda (a new order, a booked session, a refund to make, stock running low, the Saturday numbers and
-// question about her hours, the Sunday reminder), and
+// Every message to Rayda (a new order, a session request and its Wafa Cash payment, a message from the contact page,
+// stock running low, the Saturday numbers and question about her hours, the Sunday reminder), and
 // where it went: her agent, or the backup e-mail when the agent couldn't take it. Written only by the functions
 // (base44/server/notify.js); the admin lists them.
 {
@@ -8,7 +8,7 @@
   "title": "Message à Rayda",
   "description": "A message to Rayda and how it was delivered: agent first, backup e-mail only when the agent fails.",
   "properties": {
-    "kind": { "type": "string", "enum": ["order", "booking", "refund", "agenda", "report", "stock", "test"] },
+    "kind": { "type": "string", "enum": ["order", "booking", "coaching", "contact", "refund", "agenda", "report", "stock", "test"], "description": "coaching: a session request or its Wafa Cash payment; contact: a message from the contact page" },
     "refId": { "type": "string", "description": "The order, booking or week it is about" },
     "subject": { "type": "string", "maxLength": 200 },
     "body": { "type": "string", "maxLength": 4000 },

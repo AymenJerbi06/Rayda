@@ -2,8 +2,8 @@
 // The `db` interface the rules expect, on Base44's entities with the service role (the functions check who may do
 // what themselves). updateWhere uses updateMany with the conditions that must still hold, and counts what changed.
 // Base44's updateMany takes update operators ({ $set: ... }) and answers { success, updated, has_more }.
-const { shop, coaching, payments, notify, admin, stats, assistant } = {
-  shop: __mods['base44/server/shop.js'], coaching: __mods['base44/server/coaching.js'], payments: __mods['base44/server/payments.js'],
+const { shop, coaching, notify, admin, stats, assistant } = {
+  shop: __mods['base44/server/shop.js'], coaching: __mods['base44/server/coaching.js'],
   notify: __mods['base44/server/notify.js'], admin: __mods['base44/server/admin.js'], stats: __mods['base44/server/stats.js'],
   assistant: __mods['base44/server/assistant.js']
 };
@@ -11,7 +11,8 @@ function makeDb(base44) {
   const E = name => base44.asServiceRole.entities[name];
   const changedCount = r => Number(r?.updated ?? r?.modified ?? r?.modifiedCount ?? r?.count ?? (Array.isArray(r) ? r.length : 0));
   return {
-    list: (name, filter) => E(name).filter(filter || {}, undefined, 1000),
+    // `sort` as Base44 writes it ('-created_date': newest first), to read the latest of a long table.
+    list: (name, filter, sort) => E(name).filter(filter || {}, sort, 1000),
     get: async (name, id) => { try { return await E(name).get(id); } catch { return null; } },
     create: (name, data) => E(name).create(data),
     update: (name, id, data) => E(name).update(id, data),
@@ -24,8 +25,8 @@ async function readBody(req) { try { return await req.json(); } catch { return {
 // Who is calling: Rayda's Base44 login travels with the admin's requests (Authorization: Bearer …).
 async function currentUser(base44) { try { return await base44.auth.me(); } catch { return null; } }
 async function isAdmin(base44) { return (await currentUser(base44))?.role === 'admin'; }
-// A secret's value. Base44 wants every secret the code reads registered in the app, even one that comes later (the
-// Konnect keys): until the real value exists, the secret holds the placeholder « en-attente », which counts as not set.
+// A secret's value. A secret holding the placeholder « en-attente » (a name registered before its real value exists)
+// counts as not set.
 const PLACEHOLDER = /^(en[-\s]?attente|pending)?$/i;
 function secret(name) { const value = String(secrets.get(name) ?? '').trim(); return PLACEHOLDER.test(value) ? '' : value; }
 // A turn taken on a settings record (this week's message, the watchdog's run): `field` moves from the value read to
@@ -83,12 +84,18 @@ const asHtml = text => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp
 function channels(base44) {
   return {
     relay: relayChannel(),
-    email: { async send(to, subject, body) { await base44.asServiceRole.integrations.Core.SendEmail({ to, subject: String(subject ?? '').replace(/[\r\n]+/g, ' '), body: asHtml(body) }); return { ok: true }; } }
+    email: {
+      async send(to, subject, body, { rtl = false } = {}) {
+        const html = rtl ? '<div dir="rtl" style="text-align:right">' + asHtml(body) + '</div>' : asHtml(body);
+        await base44.asServiceRole.integrations.Core.SendEmail({ to, subject: String(subject ?? '').replace(/[\r\n]+/g, ' '), body: html });
+        return { ok: true };
+      }
+    }
   };
 }
 // Tells Rayda (agent first, backup e-mail only if the agent fails) and returns the message's log.
 function notifyRayda(base44, db, payload) { return notify.notify(db, channels(base44), payload, Date.now()); }
-// The site's own address, for links in messages and Konnect's return pages (SITE_URL once a domain is chosen).
+// The site's own address, for links in messages and e-mails (SITE_URL: https://issolatej.com).
 const siteOrigin = req => (secret('SITE_URL') || new URL(req.url).origin).replace(/\/$/, '');
 // What Rayda reads under each kind of message, by channel: on WhatsApp how to answer her agent, by e-mail where to
 // do it in the admin.
@@ -100,6 +107,15 @@ const NOTES = {
   stock: origin => ({
     agentNote: 'Répondez avec le nombre à ajouter (par exemple « +5 »), ou « non » pour laisser ainsi.',
     emailNote: 'Changez le stock dans l’espace admin : ' + origin + '/admin/products/'
+  }),
+  // A message from the contact page: nothing to answer the agent, Rayda writes to the visitor herself.
+  contact: () => ({
+    agentNote: 'Ce message n’attend rien de l’agent : répondez à la personne directement, par téléphone ou par e-mail.',
+    emailNote: 'Répondez à la personne directement, par téléphone ou à son adresse e-mail : une réponse à cet e-mail ne lui parvient pas.'
+  }),
+  coaching: origin => ({
+    agentNote: 'Quand le paiement Wafa Cash est vérifié, confirmez la séance dans l’espace admin (Coaching, Réservations) : ' + origin + '/admin/coaching/',
+    emailNote: 'Quand le paiement Wafa Cash est vérifié, confirmez la séance dans l’espace admin (Coaching, Réservations) : ' + origin + '/admin/coaching/'
   })
 };
 // Pieces left at 2 or fewer after a confirmation made in the admin: Rayda is asked whether she has more.
@@ -110,29 +126,27 @@ function lowStockMessage(low) {
   return { kind: 'stock', refId: low.map(l => l.productId).join(','), subject: low.length === 1 ? 'Stock bas : ' + low[0].name : 'Stock bas : ' + low.length + ' pièces', body: lines.concat('En avez-vous d’autres ? À 0, le site affiche la pièce « Indisponible ».').join('\n') };
 }
 
-// Two keys compared in a time that doesn't depend on where they differ.
-function sameKey(a, b) {
-  a = String(a || ''); b = String(b || '');
-  if (!a || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
+// Coaching e-mails to the client (base44/server/coaching.js, clientMail), in the language they booked in. The Wafa Cash
+// details come from the shop's settings. A failed e-mail is logged and changes nothing else: Rayda has every request.
+async function emailClient(base44, db, booking, kind, links) {
+  const to = String(booking.client?.email || '').trim();
+  if (!to) return null;
+  const wafa = shop.wafaOf((await db.list('ShopSettings'))[0]);
+  const mail = coaching.clientMail(kind, booking, Object.assign({ wafa }, links));
+  try { return await channels(base44).email.send(to, mail.subject, mail.body, { rtl: booking.lang === 'ar' }); }
+  catch (error) { console.log('client e-mail failed', kind, error?.message); return null; }
 }
-// Konnect signs nothing it sends, so the webhook address given to it carries a key of ours, checked on every call
-// (Base44's advice for such providers). It is drawn from the Konnect API key, so it needs no secret of its own and
-// changes with it; without real Konnect keys there is no key, and the webhook refuses every call.
-async function konnectWebhookKey() {
-  const apiKey = secret('KONNECT_API_KEY');
-  if (!apiKey) return '';
-  const enc = new TextEncoder();
-  const hmac = await crypto.subtle.importKey('raw', enc.encode(apiKey), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', hmac, enc.encode('issolatej · webhook Konnect')));
-  return Array.from(mac, b => b.toString(16).padStart(2, '0')).join('').slice(0, 40);
-}
-
-// The payment provider: Konnect once its real keys replace « en-attente » in the secrets, else the site's demo step.
-function paymentProvider(origin) {
-  const apiKey = secret('KONNECT_API_KEY'), walletId = secret('KONNECT_WALLET_ID');
-  if (apiKey && walletId) return payments.konnect({ apiUrl: secret('KONNECT_API_URL') || 'https://api.konnect.network/api/v2', apiKey, walletId });
-  return payments.demoPayment(origin);
+// Rayda confirms a session (admin page, or the coaching function as her): the client is told by e-mail, with the link
+// to their session; the others who asked for that time are told it was taken, with the link to the agenda.
+async function confirmSession(base44, db, id, origin, nowMs) {
+  const r = await coaching.confirm(db, id, nowMs);
+  if (!r.ok) return r;
+  if (r.newlyConfirmed) {
+    const b = r.booking, root = origin + (b.lang === 'ar' ? '/ar' : '');
+    const page = root + '/coaching/paiement/?r=' + encodeURIComponent(b.id) + '#' + encodeURIComponent(b.clientKey || '');
+    await later(Promise.all([emailClient(base44, db, b, 'confirmed', { page })].concat(r.rivals.map(rival =>
+      emailClient(base44, db, rival, 'taken', { agenda: origin + (rival.lang === 'ar' ? '/ar' : '') + '/coaching/' })))));
+  }
+  const { clientKey: _key, ...booking } = r.booking;
+  return { ok: true, booking, cancelled: r.rivals.length };
 }

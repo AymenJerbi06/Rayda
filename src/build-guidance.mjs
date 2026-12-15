@@ -35,7 +35,7 @@ export async function buildGuidance(project, output, config) {
   }
   for (const file of ['guidance.css', 'commerce.css', 'polish.css', 'layers.css', 'emphasis.css', 'motion.css', 'header.css', 'leaf.css', 'coaching.css', 'phone.css', 'home.css']) await cp(path.join(project, file), path.join(output, file));
   await cp(path.join(project, 'src', 'admin.css'), path.join(output, 'admin.css'));
-  for (const file of ['guidance.js', 'social-menu.js', 'leaf.js', 'home.js', 'coaching.js', 'coaching-core.js', 'coaching-store.js', 'admin-coaching.js', 'ux.js', 'motion.js', 'header.js', 'contact-ar.js', 'commerce.js', 'commerce-core.js', 'site-config.js', 'catalog.js', 'admin.js', 'admin-api.js', 'backend.js']) {
+  for (const file of ['guidance.js', 'social-menu.js', 'leaf.js', 'home.js', 'coaching.js', 'coaching-core.js', 'coaching-store.js', 'admin-coaching.js', 'ux.js', 'motion.js', 'header.js', 'commerce.js', 'commerce-core.js', 'site-config.js', 'catalog.js', 'admin.js', 'admin-api.js', 'backend.js']) {
     await cp(path.join(project, 'src', file), path.join(output, 'src', file));
   }
   await mkdir(path.join(output, 'assets', 'products'), { recursive: true });
@@ -62,13 +62,12 @@ export async function buildGuidance(project, output, config) {
     await writeFile(path.join(dir, 'index.html'), frenchSpacing(renderGuidancePage(route, config, catalog)));
   }
   // Coaching (agenda, payment step, confirmation) and Formations, in both languages.
-  const whatsapp = 'https://wa.me/' + config.contact.phone.replace(/\D/g, '');
   const art = className => leafArt(leaf, className);
   const coachingRoutes = lang => [
-    { route: 'coaching', title: coachingTitles[lang].book, content: coachingBookPage(lang, whatsapp) },
+    { route: 'coaching', title: coachingTitles[lang].book, content: coachingBookPage(lang) },
     { route: 'coaching/paiement', title: coachingTitles[lang].pay, content: coachingPayPage(lang) },
     { route: 'coaching/confirmation', title: coachingTitles[lang].done, content: coachingDonePage(lang) },
-    { route: 'formations', title: coachingTitles[lang].formations, content: formationsPage(lang, whatsapp, art) }
+    { route: 'formations', title: coachingTitles[lang].formations, content: formationsPage(lang, art) }
   ];
   // The admin's Formations page starts from the same list as the public page.
   await writeFile(path.join(output, 'src', 'courses-data.js'), 'window.ISSOLATEJ_COURSES = ' + JSON.stringify(courses) + ';');

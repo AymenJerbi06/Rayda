@@ -250,7 +250,7 @@ async function settings() {
   const delivery = document.querySelector('[data-delivery-form]');
   const notify = document.querySelector('[data-notify-form]');
   const error = notify.querySelector('[data-notify-error]');
-  const kinds = { order: 'Commande', booking: 'Séance', refund: 'Remboursement', agenda: 'Disponibilités', report: 'Chiffres de la semaine', stock: 'Stock', test: 'Test' };
+  const kinds = { order: 'Commande', booking: 'Séance', coaching: 'Coaching', contact: 'Message du site', refund: 'Remboursement', agenda: 'Disponibilités', report: 'Chiffres de la semaine', stock: 'Stock', test: 'Test' };
   // A message « Chez l’agent » usually goes out within a minute: the list looks again every 10 seconds (two minutes
   // at most) until the agent has confirmed it, so nobody has to reload the page.
   let refreshTimer = 0, refreshes = 0;
@@ -273,6 +273,8 @@ async function settings() {
   if (!r.ok) { loadError(reasonText(r)); return; }
   const s = r.data.settings;
   delivery.elements.deliveryFee.value = s.deliveryFee;
+  delivery.elements.wafaName.value = s.wafaName || '';
+  delivery.elements.wafaCity.value = s.wafaCity || '';
   notify.elements.notifyAgent.checked = s.notifyAgent;
   notify.elements.backupEmail.value = s.backupEmail;
   const badge = document.querySelector('[data-agent-badge]');
@@ -280,7 +282,7 @@ async function settings() {
   badge.className = 'a-badge ' + (r.data.agentReady ? 'ok' : 'warn');
   delivery.addEventListener('submit', async event => {
     event.preventDefault();
-    const saved = await admin('saveSettings', { deliveryFee: delivery.elements.deliveryFee.value });
+    const saved = await admin('saveSettings', { deliveryFee: delivery.elements.deliveryFee.value, wafaName: delivery.elements.wafaName.value, wafaCity: delivery.elements.wafaCity.value });
     if (!saved.ok) { loadError(reasonText(saved)); return; }
     loadError('');
     flashSaved(delivery);

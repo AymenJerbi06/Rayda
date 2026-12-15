@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile, access } from "node:fs/promises";
+import { readFile, readdir, access } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
@@ -839,51 +839,52 @@ test("eight groups that show every piece, one photo of each group's pieces toget
   await access(path.join(root, 'dist/src/header.js'));
 });
 
-test("coaching: slots come from Rayda's hours, a slot is held during payment and booked only once paid (24 November 2026)", async () => {
+test("coaching: slots come from Rayda's hours; a request books nothing; the first payment Rayda confirms takes the time (15 December 2026)", async () => {
   const C = await import('../src/coaching-core.js');
   const now = Date.UTC(2026, 10, 30, 8, 0); // Monday 30 November 2026, 09:00 in Tunis
   const s = Object.assign({}, C.DEFAULT_COACHING, { exceptions: [{ date: '2026-12-02', closed: true }] });
   assert.deepEqual(C.tunisNow(now), { date: '2026-11-30', minutes: 540 });
-  // Tuesday: 10:00-12:30 and 15:00-18:00, one-hour sessions every 30 minutes; today is too close (24 hours' notice).
-  assert.deepEqual(C.daySlots(s, [], '2026-12-01', 60, now).map((x) => x.start), ['10:00', '10:30', '11:00', '11:30', '15:00', '15:30', '16:00', '16:30', '17:00']);
+  // Thursday: 10:00-12:30 and 15:00-18:00, one-hour sessions every 30 minutes; the next two days are too close (48 hours'
+  // notice by default, and never under 25: the Wafa Cash payment must reach Rayda 24 hours before).
+  assert.equal(C.PAY_BEFORE_HOURS, 24);
+  assert.deepEqual(C.daySlots(s, [], '2026-12-03', 60, now).map((x) => x.start), ['10:00', '10:30', '11:00', '11:30', '15:00', '15:30', '16:00', '16:30', '17:00']);
+  assert.deepEqual(C.daySlots(s, [], '2026-12-01', 60, now).map((x) => x.start), []);
   assert.equal(C.daysOverview(s, [], 30, now)[0].status, 'soon');
   assert.equal(C.daysOverview(s, [], 30, now).find((d) => d.date === '2026-12-02').status, 'closed');
   assert.equal(C.daysOverview(s, [], 30, now).find((d) => d.date === '2026-12-06').status, 'closed'); // Sunday
-  // Holding 10:30-11:30 blocks the 30-minute slots it covers, for everyone, until the hold lapses.
-  const held = C.createHold(s, [], { minutes: 60, date: '2026-12-01', start: '10:30', client: { name: 'A' } }, now, 'b1');
-  assert.ok(held.ok);
-  assert.equal(held.booking.status, 'pending');
-  assert.equal(held.booking.holdUntil, now + 15 * 60000);
-  const taken = (bookings, at) => C.daySlots(s, bookings, '2026-12-01', 30, at).filter((x) => x.status === 'taken').map((x) => x.start);
-  assert.deepEqual(taken(held.bookings, now), ['10:30', '11:00']);
-  assert.deepEqual(C.createHold(s, held.bookings, { minutes: 30, date: '2026-12-01', start: '11:00' }, now, 'b2'), { ok: false, reason: 'taken' });
-  assert.deepEqual(taken(held.bookings, now + 16 * 60000), [], 'an unpaid hold lapses on its own');
-  // Paid: booked for good, and a second payment report changes nothing.
-  const paid = C.confirmBooking(s, held.bookings, 'b1', { provider: 'demo' }, now + 5 * 60000);
+  // A request: nothing taken, a deadline 24 hours before, lapsing after it.
+  const asked = C.createRequest(s, [], { minutes: 60, date: '2026-12-03', start: '10:30', client: { name: 'A' } }, now, 'b1');
+  assert.ok(asked.ok);
+  assert.equal(asked.booking.status, 'requested');
+  assert.equal(asked.booking.payBy, asked.booking.startMs - 24 * 3600000);
+  const taken = (bookings, at) => C.daySlots(s, bookings, '2026-12-03', 30, at).filter((x) => x.status === 'taken').map((x) => x.start);
+  assert.deepEqual(taken(asked.bookings, now), [], 'a request takes no time');
+  assert.equal(C.bookingState(asked.booking, asked.booking.payBy + 1), 'expired');
+  const second = C.createRequest(s, asked.bookings, { minutes: 30, date: '2026-12-03', start: '11:00', client: { name: 'B' } }, now + 1000, 'b2');
+  assert.ok(second.ok, 'another person may ask for an overlapping time');
+  // B pays first: B's time is taken, and A's request (asked earlier, overlapping) is returned to be cancelled.
+  const paid = C.confirmRequest(s, second.bookings, 'b2', { method: 'wafacash' }, now + 5 * 60000);
   assert.ok(paid.ok);
   assert.equal(C.bookingState(paid.booking, now + 1e9), 'confirmed');
-  assert.deepEqual(taken(paid.bookings, now + 30 * 60000), ['10:30', '11:00'], 'still taken after the hold would have lapsed');
-  assert.ok(C.confirmBooking(s, paid.bookings, 'b1', {}, now).ok);
-  // A late payment books the slot only if nobody took it meanwhile.
-  const lapsed = C.createHold(s, [], { minutes: 30, date: '2026-12-01', start: '10:00' }, now, 'late');
-  const other = C.createHold(s, lapsed.bookings, { minutes: 30, date: '2026-12-01', start: '10:00' }, now + 20 * 60000, 'other');
-  assert.ok(other.ok);
-  assert.deepEqual(C.confirmBooking(s, other.bookings, 'late', {}, now + 21 * 60000), { ok: false, reason: 'conflict' });
-  // Rayda cancels: the slot is free again. A pause between sessions widens what a booking blocks.
-  assert.deepEqual(taken(C.cancelBooking(paid.bookings, 'b1', 'rayda', now).bookings, now), []);
+  assert.deepEqual(paid.rivals.map((b) => b.id), ['b1']);
+  assert.deepEqual(taken(paid.bookings, now + 30 * 60000), ['11:00']);
+  assert.deepEqual(C.confirmRequest(s, paid.bookings, 'b2', {}, now).rivals, [], 'confirming twice changes nothing');
+  assert.equal(C.confirmRequest(s, paid.bookings, 'b1', {}, now + 6 * 60000).reason, 'taken');
+  // Rayda cancels: the time is free again. A pause between sessions widens what a session blocks.
+  assert.deepEqual(taken(C.cancelBooking(paid.bookings, 'b2', 'rayda', now).bookings, now), []);
   const paused = Object.assign({}, s, { bufferMinutes: 30 });
-  assert.deepEqual(C.daySlots(paused, paid.bookings, '2026-12-01', 30, now).filter((x) => x.status === 'taken').map((x) => x.start), ['10:00', '10:30', '11:00', '11:30']);
-  // A session Rayda switched off cannot be held, nor can a slot outside her hours.
+  assert.deepEqual(C.daySlots(paused, paid.bookings, '2026-12-03', 30, now).filter((x) => x.status === 'taken').map((x) => x.start), ['10:30', '11:00', '11:30']);
+  // A session Rayda switched off cannot be asked for, nor can a time outside her hours.
   const offline = Object.assign({}, s, { sessions: [{ minutes: 30, price: 80, enabled: true }, { minutes: 60, price: 140, enabled: false }] });
-  assert.equal(C.createHold(offline, [], { minutes: 60, date: '2026-12-01', start: '10:00' }, now, 'x').reason, 'session');
-  assert.equal(C.createHold(s, [], { minutes: 30, date: '2026-12-01', start: '13:00' }, now, 'x').reason, 'closed');
-  assert.equal(C.createHold(offline, [], { minutes: 30, date: '2026-12-01', start: '10:00' }, now, 'x').booking.price, 80);
-  assert.match(C.icsFor(paid.booking, 'Séance', ''), /DTSTART:20261201T093000Z\r\nDTEND:20261201T103000Z/);
+  assert.equal(C.createRequest(offline, [], { minutes: 60, date: '2026-12-03', start: '10:00' }, now, 'x').reason, 'session');
+  assert.equal(C.createRequest(s, [], { minutes: 30, date: '2026-12-03', start: '13:00' }, now, 'x').reason, 'closed');
+  assert.equal(C.createRequest(offline, [], { minutes: 30, date: '2026-12-03', start: '10:00' }, now, 'x').booking.price, 80);
+  assert.match(C.icsFor(paid.booking, 'Séance', ''), /DTSTART:20261203T100000Z\r\nDTEND:20261203T103000Z/);
 });
 
 test("coaching and Formations pages in both languages, linked from every page, with the logic's words and no promises (24 November 2026)", async () => {
   if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
-  // The server says which payment is on (the demo step until Konnect's keys are saved): the site holds no mode.
+  // Sessions are paid by Wafa Cash and confirmed by Rayda (15 December 2026): the site holds no payment mode.
   assert.equal(configContext.window.STORE_CONFIG.checkoutMode, 'base44');
   const page = (file) => readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
   for (const [prefix, coaching, formations] of [['', 'Coaching', 'Formations'], ['ar/', 'الكوتشينغ', 'الدورات']]) {
@@ -910,12 +911,15 @@ test("coaching and Formations pages in both languages, linked from every page, w
     const courses = await page(prefix + 'formations');
     assert.equal((courses.match(/class="c-course"/g) || []).length, 4);
     assert.match(courses, /<button class="c-player-play" type="button" disabled/);
-    assert.match(courses, /https:\/\/wa\.me\/\d+\?text=/);
+    assert.doesNotMatch(courses, /wa\.me/); assert.match(courses, new RegExp('href="/' + prefix + 'contact/\\?formations=1"'));
     assert.match(await page(prefix.replace(/\/$/, '')), /<section class="c-offers h-chapter" id="coaching"/);
     assert.match(await page(prefix + 'accompagnement'), /<section class="c-banner">/);
   }
   const fr = await page('coaching');
-  assert.ok(fr.includes('Il n’est réservé qu’une fois le paiement confirmé.'));
+  assert.ok(fr.includes('Après votre demande, payez par Wafa Cash au moins 24 heures avant la séance.'));
+  assert.ok(fr.includes('le premier paiement confirmé par Rayda le réserve'));
+  assert.ok((await page('ar/coaching')).includes('ادفعوا عبر وفا كاش قبل الجلسة بـ24 ساعة على الأقل'));
+  for (const file of ['coaching', 'ar/coaching']) assert.doesNotMatch(await page(file), /Konnect|paiement en ligne|الدفع عبر الإنترنت/, file);
   assert.ok(fr.includes('ne garantit aucun résultat particulier'));
   assert.ok((await page('formations')).includes('elles ne garantissent aucun résultat, financier ou autre.'));
   assert.ok((await page('ar/formations')).includes('ولا تضمن أي نتيجة، مالية أو غيرها.'));
@@ -1271,12 +1275,52 @@ test("Rayda's messages of 14 December: the student for her book, « الكاش �
   assert.ok(contactAr.includes('placeholder="ركّز على الهدف الذي تريد الوصول إليه…"'));
   assert.doesNotMatch(contactAr, /رغبتكم الحالية|التعارف/);
   assert.match(contactFr, /<label>L’objectif que vous souhaitez atteindre<input name="subject"/);
+  // The goal travels with the message, which the site now sends itself (15 December 2026).
   const js = await readFile(path.join(root, 'src/commerce.js'), 'utf8');
-  assert.ok(js.includes("'\\nL’objectif que je souhaite atteindre : ' + goal"));
-  assert.ok((await readFile(path.join(root, 'src/contact-ar.js'), 'utf8')).includes('"\\nالهدف الذي أريد تحقيقه: " + goal'));
+  assert.ok(js.includes("goal: value('subject')"));
   // The sort menu says it in words: Rayda didn't understand « تصاعديًا / تنازليًا ».
   assert.ok((await page('ar/boutique')).includes('السعر: من الأقل إلى الأعلى'));
   assert.match(await page('collections/all'), /Prix[  ]: du moins cher au plus cher/);
+});
+
+test("WhatsApp leaves the site: no number anywhere, and the contact page sends the message to Rayda itself (15 December 2026)", async () => {
+  if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
+  assert.equal(configContext.window.STORE_CONFIG.contact.phone, undefined, 'no phone number in the site’s settings');
+  // Every public page and script: no WhatsApp link, no « WhatsApp » for visitors (only Rayda's admin speaks of her agent).
+  const files = [];
+  const walk = async (dir) => { for (const entry of await readdir(dir, { withFileTypes: true })) { const full = path.join(dir, entry.name); if (entry.isDirectory()) await walk(full); else if (/\.(html|js)$/.test(entry.name)) files.push(full); } };
+  await walk(path.join(root, 'dist'));
+  assert.ok(files.length > 100, 'the whole site was read');
+  for (const file of files) {
+    const text = await readFile(file, 'utf8');
+    assert.doesNotMatch(text, /wa\.me\//, file);
+    const rel = path.relative(path.join(root, 'dist'), file).split(path.sep).join('/');
+    if (!/^(admin\/|src\/admin)/.test(rel)) assert.doesNotMatch(text, /WhatsApp|واتساب/, file);
+  }
+  await assert.rejects(access(path.join(root, 'dist/src/contact-ar.js')), 'the Arabic WhatsApp script is gone');
+  const page = (file) => readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
+  for (const [file, send, done, note] of [
+    ['contact', 'Envoyer mon message', 'Votre message est envoyé à Rayda.', 'Laissez votre téléphone ou votre e-mail (ou les deux) pour que Rayda vous réponde.'],
+    ['ar/contact', 'إرسال رسالتي', 'أُرسلت رسالتك إلى رايدا.', 'اترك رقم هاتفك أو بريدك الإلكتروني (أو كليهما) لترد عليك رايدا.']
+  ]) {
+    const html = await page(file);
+    assert.equal((html.match(/<form class="g-contact-form" data-message-form>/g) || []).length, 1, file);
+    assert.doesNotMatch(html, /data-contact-form|g-contact-phone/, file);
+    assert.match(html, /name="name"[^>]*required/, file);
+    assert.match(html, /name="message"[^>]*required/, file);
+    assert.match(html, /name="phone" type="tel"/, file);
+    assert.match(html, /name="email" type="email"/, file);
+    for (const words of [send, done, note]) assert.ok(html.includes(words), file + ': ' + words);
+    assert.match(html, /<p class="s-order-error" data-message-error role="alert" hidden><\/p>/, file);
+  }
+  // The ordering chapter's question goes to the contact page, in each language.
+  assert.match(await page(''), /<a class="h-ask" href="\/contact\/">/);
+  assert.match(await page('ar'), /<a class="h-ask" href="\/ar\/contact\/">/);
+  // The script sends it to the shop function, and fills the first line for a piece or the courses.
+  const js = await readFile(path.join(root, 'src/commerce.js'), 'utf8');
+  assert.ok(js.includes("call('shop', { action: 'message',"));
+  assert.ok(js.includes("'Bonjour Rayda, merci de me prévenir quand vos formations en vidéo seront disponibles.'"));
+  assert.ok(js.includes("'Bonjour Rayda, je souhaite en savoir plus sur : ' + name + '.'"));
 });
 
 test("the stone keyring carries her BaZi accessories text, and the Arbre de Vie keyring has left the shop (14 December 2026)", async () => {

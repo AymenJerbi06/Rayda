@@ -1,7 +1,8 @@
 // ---- « admin »: Rayda only. Her Base44 login (role admin) travels with each request from the admin pages.
 // POST { action, ... }: me · orders · orderStatus · catalog · stock · addProduct · removeProduct · addBundle ·
 // removeBundle · promos · addPromo · promoActive · removePromo · settings · saveSettings · notifications · testNotify ·
-// coaching · saveCoaching · cancelBooking · confirmWeek · courses · saveCourse · removeCourse (base44/server/admin.js)
+// coaching · saveCoaching · confirmBooking · cancelBooking · confirmWeek · courses · saveCourse · removeCourse
+// (base44/server/admin.js)
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const base44 = createClientFromRequest(req);
@@ -19,7 +20,10 @@ Deno.serve(async (req) => {
       confirmRelayed: () => notify.confirmRelayed(db, channels(base44), Date.now()),
       products: shop.allProducts(CATALOG, await db.list('CustomProduct')),
       // Confirmed in the admin: her agent asks whether she has more of what runs low (after the answer).
-      lowStock: low => later(notifyRayda(base44, db, Object.assign(lowStockMessage(low), NOTES.stock(siteOrigin(req)))))
+      lowStock: low => later(notifyRayda(base44, db, Object.assign(lowStockMessage(low), NOTES.stock(siteOrigin(req))))),
+      // A coaching payment she has checked: the session is confirmed and the e-mails go out (the client, and the others
+      // who asked for that time).
+      confirmSession: id => confirmSession(base44, db, id, siteOrigin(req), Date.now())
     });
     return json(result, result.ok === false ? 409 : 200);
   } catch (error) {

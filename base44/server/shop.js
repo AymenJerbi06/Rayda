@@ -24,11 +24,16 @@ async function shopState(db) {
 
 // What every visitor's page may know: which pieces are « épuisé » (not how many are left), the delivery fee, and the
 // courses Rayda shows on the Formations page.
+// Wafa Cash (15 December 2026): where a client sends a payment inside Tunisia, for an order or a coaching session.
+// Rayda's name as she gives it on her own pages, and her city; both can be changed in the admin's settings.
+export const WAFA_DEFAULT = { name: 'Raida Ghrab', city: 'Sfax' };
+export const wafaOf = settings => ({ name: String(settings?.wafaName || '').trim() || WAFA_DEFAULT.name, city: String(settings?.wafaCity || '').trim() || WAFA_DEFAULT.city });
+
 export async function publicState(db) {
   const [stockRows, courses, settingsRows] = await Promise.all([db.list('StockItem'), db.list('Course'), db.list('ShopSettings')]);
   const soldOut = [...new Set(stockRows.filter(r => r.soldOut || (r.stock != null && r.stock - (r.reserved || 0) <= 0)).map(r => r.productId))];
   return {
-    ok: true, soldOut, deliveryFee: settingsRows[0]?.deliveryFee ?? DELIVERY_FEE,
+    ok: true, soldOut, deliveryFee: settingsRows[0]?.deliveryFee ?? DELIVERY_FEE, wafa: wafaOf(settingsRows[0]),
     courses: courses.filter(c => c.status !== 'hidden')
       .sort((a, b) => String(a.created_date || '').localeCompare(String(b.created_date || '')))
       .map(c => ({ id: c.courseId, status: c.status, fr: c.fr || {}, ar: c.ar || {}, price: c.price ?? null }))
@@ -130,6 +135,10 @@ export function orderNumber(nowMs, random = Math.random) {
   return 'IS-' + ymd + '-' + tail;
 }
 
+// How the client pays (15 December 2026): on delivery, or by Wafa Cash to Rayda before she sends the order. An order
+// with nothing to deliver (PDFs only) can only be paid by Wafa Cash.
+export const paymentOf = (input, q) => (input.payment === 'wafacash' || !q.lines.some(line => !line.digital) ? 'wafacash' : 'cash_on_delivery');
+
 // Places an order: quote from the server's own prices, check the client, claim stock and code, then save.
 // Two tries, in case another buyer took a piece or a code's last use between the quote and the claim.
 export async function createOrder(db, catalog, input, nowMs) {
@@ -160,7 +169,7 @@ export async function createOrder(db, catalog, input, nowMs) {
         })),
         promoCode: q.promo ? q.promo.code : undefined, discount: q.discount.min, discountMax: q.discount.max,
         deliveryFee: q.delivery, total: q.total.min, totalMax: q.total.max, priceToConfirm: q.total.unknown || q.total.min !== q.total.max,
-        payment: 'cash_on_delivery', lang: input.lang === 'ar' ? 'ar' : 'fr'
+        payment: paymentOf(input, q), lang: input.lang === 'ar' ? 'ar' : 'fr'
       });
       return { ok: true, order, quote: q };
     } catch (error) {
@@ -204,7 +213,7 @@ export function orderMessage(order) {
   if (order.promoCode) lines.push('Code promo ' + order.promoCode + ' : −' + range(order.discount, order.discountMax));
   if (order.deliveryFee) lines.push('Livraison : ' + tnd(order.deliveryFee));
   lines.push('Total : ' + range(order.total, order.totalMax) + (order.priceToConfirm ? ' (prix à confirmer avec la cliente)' : ''));
-  lines.push(order.payment === 'paid_online' ? 'Payé en ligne' : 'Paiement à la livraison');
+  lines.push(order.payment === 'wafacash' ? 'Paiement par Wafa Cash : demandez le reçu du transfert en confirmant la commande' : order.payment === 'paid_online' ? 'Payé en ligne' : 'Paiement à la livraison');
   lines.push('Cliente : ' + order.name + ' · ' + order.phone + (order.city ? ' · ' + order.city : ''));
   if (order.address) lines.push('Adresse : ' + order.address + (order.postalCode ? ', ' + order.postalCode : ''));
   if (order.birthDate) lines.push('Date de naissance : ' + order.birthDate + ' (pièce composée pour elle)');
@@ -213,4 +222,27 @@ export function orderMessage(order) {
   if (order.goals) lines.push('Objectifs : à lire dans l’espace admin');
   lines.push('Langue : ' + (order.lang === 'ar' ? 'arabe' : 'français'));
   return lines.join('\n');
+}
+
+// A message from the contact page (15 December 2026: Rayda's number is no longer on the site). It reaches her like an
+// order does (her agent on WhatsApp, or the backup e-mail), with what the visitor left to be answered on: a phone
+// number or an e-mail, at least one. Nothing is sent to the visitor: Rayda answers them herself.
+export function contactMessage(input) {
+  const line = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+  const name = line(input.name, 80);
+  const message = String(input.message ?? '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1500);
+  const phone = line(input.phone, 40), email = line(input.email, 200).toLowerCase();
+  if (!name || !message) return { ok: false, reason: 'fields' };
+  if (!phone && !email) return { ok: false, reason: 'reach' };
+  if (phone && digits(phone).length < 8) return { ok: false, reason: 'phone' };
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, reason: 'email' };
+  const goal = line(input.goal, 120), piece = line(input.piece, 120);
+  const about = input.topic === 'formations' ? 'les formations en vidéo (page Formations)' : piece ? 'la pièce « ' + piece + ' »' : '';
+  const lines = ['Message du site, de ' + name];
+  if (about) lines.push('Au sujet de : ' + about);
+  if (goal) lines.push('Son objectif : ' + goal);
+  if (phone) lines.push('Téléphone : ' + phone);
+  if (email) lines.push('E-mail : ' + email);
+  lines.push('Langue : ' + (input.lang === 'ar' ? 'arabe' : 'français'), '', message);
+  return { ok: true, message: { kind: 'contact', refId: '', subject: 'Message du site : ' + name, body: lines.join('\n') } };
 }

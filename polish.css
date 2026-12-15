@@ -204,3 +204,12 @@ body.has-floating-header{padding-top:var(--header-space,100px)}
 .g-capture .s-dialog-close:focus-visible{outline-offset:-6px}
 @media(max-width:700px){.g-capture-head{padding-inline-start:16px}.g-capture-frame{padding:0 12px}.g-capture-note{padding:12px 16px 16px}}
 @media(max-width:359px){.g-capture-link{gap:7px;padding:0 13px 0 11px;letter-spacing:.03em}[dir="rtl"] .g-capture-link{padding:0 11px 0 13px;letter-spacing:0}}
+
+/* ---------- The contact form sends the message itself (15 December 2026): no number on the page ---------- */
+.g-contact-how{max-width:34ch;margin:24px 0 0;padding-inline-start:16px;border-inline-start:3px solid var(--sage);font-size:15px;line-height:1.6}
+.g-contact-form .s-order-error{margin-top:-6px}
+.g-contact-form.is-sent>:not(.g-form-result){display:none}
+.g-contact-form .g-form-result p{margin:0 0 12px;line-height:1.6}
+.g-contact-form .g-form-result b{display:block;margin-bottom:4px;font-size:17px}
+[dir="rtl"] .g-contact-form input[type="tel"],[dir="rtl"] .g-contact-form input[type="email"]{direction:ltr;text-align:right}
+@media(max-width:700px){.g-contact-how{margin-top:16px;font-size:14px}}

@@ -453,19 +453,74 @@ if (selectionForm) {
   });
 }
 
-// A question from a product retains its context without sharing anything externally.
-const contact = document.querySelector('[data-contact-form]');
-const piece = new URLSearchParams(location.search).get('piece');
-if (contact && piece && products.some(p=>p.name===piece)) contact.elements.message.value='Bonjour Rayda, je souhaite en savoir plus sur : '+piece+'.';
-// The contact form asks for the goal the visitor wants to reach (Rayda, 14 December). guidance.js, the page's original
-// script, writes the WhatsApp message and is kept as it was; this runs after it and labels the goal line, or leaves the
-// line out when no goal was written.
-if (contact) contact.addEventListener('submit', () => {
-  const result = contact.querySelector('.g-form-result');
-  if (result.hidden) return;
-  const data = new FormData(contact);
-  const name = String(data.get('name') || '').trim(), message = String(data.get('message') || '').trim();
-  const goal = String(data.get('subject') || '').trim();
-  const text = 'Bonjour Rayda, je m’appelle ' + name + '.' + (goal ? '\nL’objectif que je souhaite atteindre : ' + goal : '') + '\n\n' + message;
-  result.querySelector('a').href = document.querySelector('.g-contact-phone').href + '?text=' + encodeURIComponent(text);
-});
+// The contact page (15 December 2026): Rayda's number is no longer on the site, so the message goes to her through the
+// site, like an order (the shop function's « message »), with a phone number or an e-mail to answer on. A question from
+// a product page or from the Formations page arrives with its first line already written.
+const messageForm = document.querySelector('[data-message-form]');
+if (messageForm) {
+  const M = isAr ? {
+    piece: name => 'السلام عليكم رايدا، أودّ أن أعرف المزيد عن «' + name + '».',
+    formations: 'السلام عليكم رايدا، أرجو إعلامي عندما تصبح دوراتك بالفيديو متاحة.',
+    required: 'يرجى تعبئة هذا الحقل.',
+    reach: 'اترك رقم هاتف أو بريدًا إلكترونيًا حتى تتمكن رايدا من الرد عليك.',
+    phone: 'يبدو هذا الرقم ناقصًا: 8 أرقام على الأقل.',
+    sending: 'جارٍ الإرسال…',
+    offline: 'لم تُرسل الرسالة. تحقّق من اتصالك ثم أعد المحاولة.',
+    busy: 'أُرسلت رسائل كثيرة من هنا اليوم. أعد المحاولة غدًا، أو راسل رايدا على إنستغرام أو فيسبوك.',
+    failed: 'لم تُرسل الرسالة. أعد المحاولة بعد قليل.'
+  } : {
+    piece: name => 'Bonjour Rayda, je souhaite en savoir plus sur : ' + name + '.',
+    formations: 'Bonjour Rayda, merci de me prévenir quand vos formations en vidéo seront disponibles.',
+    required: 'Merci de renseigner ce champ.',
+    reach: 'Laissez un téléphone ou un e-mail pour que Rayda puisse vous répondre.',
+    phone: 'Ce numéro semble incomplet : 8 chiffres au moins.',
+    sending: 'Envoi…',
+    offline: 'Le message n’est pas parti. Vérifiez votre connexion, puis réessayez.',
+    busy: 'Beaucoup de messages sont partis d’ici aujourd’hui. Réessayez demain, ou écrivez à Rayda sur Instagram ou Facebook.',
+    failed: 'Le message n’est pas parti. Réessayez dans un instant.'
+  };
+  const params = new URLSearchParams(location.search);
+  const names = isAr ? Object.values(window.STORE_PRODUCT_NAMES_AR || {}) : products.map(p => p.name);
+  const piece = names.includes(params.get('piece')) ? params.get('piece') : '';
+  const topic = params.get('formations') === '1' ? 'formations' : '';
+  const field = name => messageForm.elements.namedItem(name);
+  const value = name => String(field(name).value || '').trim();
+  if (!value('message') && (topic || piece)) field('message').value = topic ? M.formations : M.piece(piece);
+  const error = messageForm.querySelector('[data-message-error]');
+  const send = messageForm.querySelector('[data-message-send]');
+  const result = messageForm.querySelector('.g-form-result');
+  const sendLabel = send.innerHTML;
+  const showError = text => { error.textContent = text; error.hidden = !text; };
+  const refuse = (name, text) => { field(name).setCustomValidity(text); field(name).reportValidity(); };
+  messageForm.addEventListener('input', event => {
+    showError('');
+    if (typeof event.target.setCustomValidity === 'function') event.target.setCustomValidity('');
+    if (event.target.name === 'email') field('phone').setCustomValidity('');
+  });
+  messageForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (send.disabled || !messageForm.reportValidity()) return;
+    for (const name of ['name', 'message']) if (!value(name)) return refuse(name, M.required);
+    if (!value('phone') && !value('email')) return refuse('phone', M.reach);
+    if (value('phone') && value('phone').replace(/\D/g, '').length < 8) return refuse('phone', M.phone);
+    showError('');
+    send.disabled = true;
+    send.textContent = M.sending;
+    const r = await call('shop', { action: 'message', name: value('name'), phone: value('phone'), email: value('email'), goal: value('subject'), message: value('message'), lang: isAr ? 'ar' : 'fr', piece, topic }, { timeout: 20000 });
+    send.disabled = false;
+    send.innerHTML = sendLabel;
+    if (r.ok) {
+      // Sent: the form gives way to the thank-you, and the site's leaf blooms above it.
+      messageForm.classList.add('is-sent');
+      result.hidden = false;
+      window.IssolatejLeaf?.bloom(result);
+      result.focus({ preventScroll: true });
+      result.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'center' });
+      return;
+    }
+    const reason = r.data?.reason;
+    if (reason === 'reach' || reason === 'phone') return refuse('phone', M[reason]);
+    if (reason === 'fields') return refuse(value('name') ? 'message' : 'name', M.required);
+    showError(r.status === 0 ? M.offline : r.status === 429 ? M.busy : M.failed);
+  });
+}

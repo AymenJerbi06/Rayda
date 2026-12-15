@@ -17,6 +17,14 @@
       "type": "boolean",
       "default": true,
       "description": "Messages go to Rayda through her agent first"
+    },
+    "wafaName": {
+      "type": "string",
+      "description": "The name a client writes when sending a Wafa Cash payment (empty: Raida Ghrab)"
+    },
+    "wafaCity": {
+      "type": "string",
+      "description": "The city the Wafa Cash payment is sent to (empty: Sfax)"
     }
   },
   "rls": {

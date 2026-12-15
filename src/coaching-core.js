@@ -1,20 +1,25 @@
 // Coaching sessions with Rayda: the booking rules, as plain functions with no storage and no screen. The coaching
-// pages, the admin and the tests all use them, and a server can run the very same code later
-// (COACHING_LOGIC.md explains the whole flow).
+// pages, the admin, the server and the tests all use them (COACHING_LOGIC.md explains the whole flow).
 //
-// The rules, in short:
+// The rules, in short (Rayda's, 15 December 2026):
 // - Rayda sets her weekly hours, the days she is closed (or open at other hours), the two sessions (30 minutes and
 //   1 hour, each with its own price) and a few rules (notice, how far ahead, a pause between sessions).
-// - A slot is free when it fits inside her hours and touches no session that is paid or being paid.
-// - Booking is pay first: choosing a slot only holds it for the few minutes the payment takes (holdMinutes).
-//   It becomes a booking only once the payment is confirmed. An unpaid hold lapses on its own and the slot is free again.
-// - A paid slot is gone for everyone, and stays gone after a refresh, until Rayda cancels it in the admin.
+// - Sessions are for clients in Tunisia and paid by Wafa Cash. Choosing a time sends a request: it books nothing yet.
+//   The time is the client's once Rayda confirms the Wafa Cash payment, which must reach her at least 24 hours before
+//   the session (PAY_BEFORE_HOURS). A request not paid by then lapses.
+// - Several people may ask for the same time. The first payment Rayda confirms takes it, even if another request came
+//   earlier; the other requests for that time are cancelled, and their senders are told so by e-mail.
+// - A confirmed session is gone for everyone, and stays gone after a refresh, until Rayda cancels it in the admin.
 //
 // Times are Tunis wall-clock times ("2026-12-02", "10:30"). Tunisia has kept UTC+1 all year since 2009 (no summer
 // time), so a fixed offset is exact and every visitor sees Rayda's own hours, wherever they are.
 export const TUNIS_OFFSET_MINUTES = 60;
 const MINUTE = 60000;
 const DAY = 1440 * MINUTE;
+// The Wafa Cash payment must reach Rayda this long before the session; a request can't be made closer than an hour
+// before that, whatever the notice she set.
+export const PAY_BEFORE_HOURS = 24;
+const noticeHours = s => Math.max(Number(s.minNoticeHours) || 0, PAY_BEFORE_HOURS + 1);
 
 export const DEFAULT_COACHING = {
   sessions: [
@@ -35,9 +40,8 @@ export const DEFAULT_COACHING = {
   exceptions: [],          // { date: '2026-12-25', closed: true, note } or { date, ranges: [['14:00', '17:00']], note }
   stepMinutes: 30,         // sessions start on the hour and the half hour
   bufferMinutes: 0,        // a pause Rayda keeps between two sessions
-  minNoticeHours: 24,      // no session is booked less than a day ahead
+  minNoticeHours: 48,      // a request at least two days ahead, so there is a day to pay (never under 25 hours)
   horizonDays: 42,         // and none more than six weeks ahead
-  holdMinutes: 15,         // how long a slot is kept for someone who is paying
   // Weekly confirmation: when on, a week (Monday to Sunday) opens for booking only once Rayda has confirmed it. The
   // reminder asks her each Sunday; her usual hours are filled in, so confirming takes one tap or one message.
   confirmWeeks: false,
@@ -81,16 +85,18 @@ export function sessionFor(settings, minutes) {
   return settingsWithDefaults(settings).sessions.find(session => session.minutes === Number(minutes)) || null;
 }
 
-// Where a booking stands now. A hold that was not paid in time lapses on its own.
+// Where a booking stands now. A request not paid by its deadline lapses on its own. (`pending`: the short holds of the
+// online payment the site had before 15 December; older records may still carry it.)
 export function bookingState(booking, nowMs) {
   if (booking.status === 'confirmed') return 'confirmed';
-  if (booking.status === 'cancelled') return 'cancelled';
+  if (booking.status === 'requested') return booking.payBy > nowMs ? 'requested' : 'expired';
   if (booking.status === 'pending') return booking.holdUntil > nowMs ? 'pending' : 'expired';
   return 'cancelled';
 }
+// Only a confirmed session (or an old hold still running) takes its time: requests don't, since the first payment wins.
 const takesTime = (booking, nowMs) => { const state = bookingState(booking, nowMs); return state === 'confirmed' || state === 'pending'; };
 
-// The time each paid or being-paid session keeps out of the agenda, pause included. The page's copy of the agenda has
+// The time each confirmed session keeps out of the agenda, pause included. The page's copy of the agenda has
 // no ids (who booked stays private), so only a booking being checked against the others is left out, by its id.
 function busyTimes(bookings, nowMs, bufferMinutes, exceptId) {
   return (bookings || []).filter(b => (exceptId === undefined || b.id !== exceptId) && takesTime(b, nowMs))
@@ -101,7 +107,7 @@ function busyTimes(bookings, nowMs, bufferMinutes, exceptId) {
 export function daySlots(settings, bookings, date, minutes, nowMs) {
   const s = settingsWithDefaults(settings);
   const length = Number(minutes);
-  const earliest = nowMs + s.minNoticeHours * 60 * MINUTE;
+  const earliest = nowMs + noticeHours(s) * 60 * MINUTE;
   const busy = busyTimes(bookings, nowMs, s.bufferMinutes);
   const slots = [];
   for (const [from, to] of rangesFor(s, date)) {
@@ -133,7 +139,7 @@ export function daysOverview(settings, bookings, minutes, nowMs) {
   return days;
 }
 
-// Can this exact slot be taken now? The answer a server gives right before it holds the slot.
+// Can this exact time be asked for now? Free means no confirmed session there; others may have asked for it too.
 export function checkSlot(settings, bookings, request, nowMs) {
   const s = settingsWithDefaults(settings);
   const session = sessionFor(s, request.minutes);
@@ -146,33 +152,37 @@ export function checkSlot(settings, bookings, request, nowMs) {
   return { ok: true, slot, session };
 }
 
-// Choosing a slot and going to pay: the slot is held for holdMinutes, for this person only.
-export function createHold(settings, bookings, request, nowMs, id) {
+// Asking for a time: a request that waits for its Wafa Cash payment, due PAY_BEFORE_HOURS before the session. It
+// books nothing: the time stays open to others until Rayda confirms a payment for it.
+export function createRequest(settings, bookings, request, nowMs, id) {
   const s = settingsWithDefaults(settings);
   const check = checkSlot(s, bookings, request, nowMs);
   if (!check.ok) return check;
   const booking = {
     id, minutes: check.session.minutes, date: request.date, start: check.slot.start, end: check.slot.end,
     startMs: check.slot.startMs, endMs: check.slot.endMs, price: check.session.price,
-    status: 'pending', createdAt: nowMs, holdUntil: nowMs + s.holdMinutes * MINUTE,
+    status: 'requested', createdAt: nowMs, payBy: check.slot.startMs - PAY_BEFORE_HOURS * 60 * MINUTE,
     client: request.client || {}, lang: request.lang || 'fr'
   };
   return { ok: true, booking, bookings: (bookings || []).concat(booking) };
 }
 
-// The payment went through: the hold becomes a booking. Payment providers can report twice, so a second report
-// changes nothing. A payment that arrives after the hold lapsed still books the slot if nobody took it meanwhile;
-// otherwise it must be refunded (reason "conflict").
-export function confirmBooking(settings, bookings, id, payment, nowMs) {
+// Rayda has the Wafa Cash payment: the request becomes the session, as long as nobody's payment took that time first
+// and the session hasn't started (she may confirm a payment that reached her in time after its deadline). Every other
+// request for an overlapping time is returned as `rivals`, to be cancelled and told. Confirming twice changes nothing.
+export function confirmRequest(settings, bookings, id, payment, nowMs) {
   const s = settingsWithDefaults(settings);
   const booking = (bookings || []).find(b => b.id === id);
   if (!booking) return { ok: false, reason: 'missing' };
-  if (booking.status === 'confirmed') return { ok: true, booking, bookings };
-  if (booking.status === 'cancelled') return { ok: false, reason: 'cancelled' };
+  if (booking.status === 'confirmed') return { ok: true, booking, bookings, rivals: [] };
+  if (!['requested', 'pending'].includes(booking.status)) return { ok: false, reason: 'cancelled' };
+  if (booking.startMs <= nowMs) return { ok: false, reason: 'past' };
   const clash = busyTimes(bookings, nowMs, s.bufferMinutes, id).some(([a, b]) => booking.startMs < b && booking.endMs > a);
-  if (clash) return { ok: false, reason: 'conflict' };
-  const confirmed = Object.assign({}, booking, { status: 'confirmed', paidAt: nowMs, payment: payment || {} });
-  return { ok: true, booking: confirmed, bookings: bookings.map(b => (b.id === id ? confirmed : b)) };
+  if (clash) return { ok: false, reason: 'taken' };
+  const confirmed = Object.assign({}, booking, { status: 'confirmed', paidAt: nowMs, payment: Object.assign({}, booking.payment || {}, payment || {}) });
+  const pause = s.bufferMinutes * MINUTE;
+  const rivals = bookings.filter(b => b.id !== id && ['requested', 'pending'].includes(b.status) && b.startMs < confirmed.endMs + pause && b.endMs > confirmed.startMs - pause);
+  return { ok: true, booking: confirmed, bookings: bookings.map(b => (b.id === id ? confirmed : b)), rivals };
 }
 
 // Rayda cancels a session, or a client gives up on the payment: the slot is free again.

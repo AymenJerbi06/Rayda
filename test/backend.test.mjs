@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import * as shop from '../base44/server/shop.js';
 import * as coaching from '../base44/server/coaching.js';
-import { webhookRef, webhookParam } from '../base44/server/payments.js';
 import { agentText } from '../base44/server/notify.js';
 import * as stats from '../base44/server/stats.js';
 import { DEFAULT_COACHING, weekOf, addDays, tunisNow, instant, daySlots } from '../src/coaching-core.js';
@@ -207,85 +206,107 @@ let ids = 0; const newId = () => 'hold-' + (++ids);
 async function agenda(extra = {}) { const db = memoryDb(); await db.create('CoachingSettings', Object.assign({}, settings, extra)); return db; }
 const slot = (r, start) => r.slots.find(s => s.start === start);
 
-await check('her hours show as free slots; a held or paid one is taken for everyone', async () => {
+// Since 15 December 2026: a choice is a request; Rayda confirms the Wafa Cash payment; the first payment confirmed wins.
+const later = (db, b, ms) => coaching.status(db, b.id, ms).then(r => r.state);
+await check('her hours show as free times; a request leaves the time open, a confirmed session takes it for everyone', async () => {
   const db = await agenda();
   assert.equal(slot(await coaching.availability(db, { minutes: 60, date: monday }, NOW), '10:00').status, 'free');
-  const h = await coaching.hold(db, req('10:00'), NOW, newId);
-  assert.ok(h.ok);
+  const r = await coaching.request(db, req('10:00'), NOW, newId);
+  assert.ok(r.ok, r.reason); assert.equal(r.booking.status, 'requested');
+  assert.equal(slot(await coaching.availability(db, { minutes: 60, date: monday }, NOW), '10:00').status, 'free', 'a request books nothing');
+  assert.ok((await coaching.confirm(db, r.booking.id, NOW)).ok);
   assert.equal(slot(await coaching.availability(db, { minutes: 60, date: monday }, NOW), '10:00').status, 'taken');
   assert.equal(slot(await coaching.availability(db, { minutes: 60, date: monday }, NOW), '10:30').status, 'taken'); // overlaps
   assert.equal(slot(await coaching.availability(db, { minutes: 60, date: monday }, NOW), '11:00').status, 'free');
 });
-await check('two people press « Payer et réserver » on the same slot at once: one keeps it', async () => {
+await check('several people ask for the same time: the first payment Rayda confirms takes it, the others are cancelled', async () => {
   const db = await agenda();
-  const [a, b] = await Promise.all([coaching.hold(db, req('15:00', 'A'), NOW, newId), coaching.hold(db, req('15:00', 'B'), NOW, newId)]);
-  assert.equal([a, b].filter(r => r.ok).length, 1);
-  assert.equal([a, b].find(r => !r.ok).reason, 'taken');
-  const live = db.tables.CoachingBooking.filter(x => x.status === 'pending');
-  assert.equal(live.length, 1);
+  const [a, b, c, d] = [await coaching.request(db, req('10:00', 'A'), NOW, newId), await coaching.request(db, req('10:00', 'B'), NOW + 1000, newId),
+    await coaching.request(db, req('10:30', 'C'), NOW + 2000, newId), await coaching.request(db, req('11:30', 'D'), NOW + 3000, newId)];
+  assert.ok([a, b, c, d].every(r => r.ok));
+  const won = await coaching.confirm(db, b.booking.id, NOW + 5000);
+  assert.ok(won.ok); assert.equal(won.booking.status, 'confirmed'); assert.ok(won.newlyConfirmed);
+  assert.deepEqual(won.rivals.map(x => x.client.name).sort(), ['A', 'C'], 'the earlier request A loses to B, paid first');
+  const row = id => db.tables.CoachingBooking.find(x => x.id === id);
+  assert.deepEqual([row(a.booking.id).status, row(a.booking.id).cancelledBy, row(c.booking.id).status, row(d.booking.id).status], ['cancelled', 'taken', 'cancelled', 'requested']);
+  assert.equal((await coaching.confirm(db, a.booking.id, NOW + 6000)).reason, 'cancelled');
+  const again = await coaching.confirm(db, b.booking.id, NOW + 7000);
+  assert.ok(again.ok); assert.deepEqual(again.rivals, []); assert.equal(again.newlyConfirmed, undefined);
 });
-await check('overlapping slots pressed at once (15:00 and 15:30): one keeps its time', async () => {
-  const db = await agenda();
-  const rs = await Promise.all([coaching.hold(db, req('15:00'), NOW, newId), coaching.hold(db, req('15:30'), NOW, newId)]);
-  assert.equal(rs.filter(r => r.ok).length, 1);
+await check('a request must be paid 24 hours ahead and lapses after; none closer than 25 hours; Rayda may still confirm a late one', async () => {
+  const db = await agenda({ minNoticeHours: 0 });
+  const friday = '2026-12-11'; // the day after NOW (Thursday 10:00)
+  const times = (await coaching.availability(db, { minutes: 60, date: friday }, NOW)).slots.map(x => x.start);
+  assert.ok(!times.includes('10:00') && !times.includes('10:30'), 'under 25 hours: no time'); assert.ok(times.includes('11:00') && times.includes('15:00'));
+  const r = await coaching.request(db, req('10:00'), NOW, newId);
+  assert.equal(r.booking.payBy, r.booking.startMs - 24 * 3600000);
+  assert.equal(await later(db, r.booking, r.booking.payBy - 1), 'requested');
+  assert.equal(await later(db, r.booking, r.booking.payBy + 1), 'expired');
+  assert.ok((await coaching.confirm(db, r.booking.id, r.booking.payBy + 3600000)).ok, 'a payment that came in time, confirmed after the deadline');
+  const late = await coaching.request(db, req('11:30'), NOW, newId);
+  assert.equal((await coaching.confirm(db, late.booking.id, late.booking.startMs + 1)).reason, 'past');
 });
-await check('an unpaid hold lapses after 15 minutes; a payment then still books it if the slot is free', async () => {
+await check('only the person who asked can send the reference or let the request go: its key, not its id', async () => {
   const db = await agenda();
-  const h = await coaching.hold(db, req('11:00'), NOW, newId);
-  const later = NOW + 16 * 60000;
-  assert.equal(slot(await coaching.availability(db, { minutes: 60, date: monday }, later), '11:00').status, 'free');
-  const c = await coaching.confirm(db, h.booking.id, { provider: 'konnect', ref: 'p1', amount: 90 }, later);
-  assert.ok(c.ok);
-  assert.equal((await coaching.confirm(db, h.booking.id, { provider: 'konnect', ref: 'p1', amount: 90 }, later)).newlyConfirmed, undefined); // twice: nothing new
+  const r = await coaching.request(db, req('11:00'), NOW, newId);
+  const key = r.booking.clientKey;
+  assert.ok(key); assert.notEqual(key, r.booking.id);
+  assert.equal((await coaching.sendReference(db, r.booking.id, 'someone-else', { code: '1234567890', sender: 'Sirine B.' }, NOW)).reason, 'key');
+  assert.equal((await coaching.sendReference(db, r.booking.id, key, { code: '12', sender: 'Sirine B.' }, NOW)).reason, 'code');
+  assert.equal((await coaching.sendReference(db, r.booking.id, key, { code: '1234567890', sender: ' ' }, NOW)).reason, 'sender');
+  const sent = await coaching.sendReference(db, r.booking.id, key, { code: ' 1234 5678 90 ', sender: 'Sirine B.' }, NOW);
+  assert.ok(sent.ok); assert.deepEqual([sent.booking.payment.method, sent.booking.payment.code, sent.booking.payment.sender], ['wafacash', '1234 5678 90', 'Sirine B.']);
+  const shown = await coaching.status(db, r.booking.id, NOW);
+  assert.equal(shown.booking.referenceSent, true);
+  assert.equal(JSON.stringify(shown).includes(key), false); assert.equal(JSON.stringify(shown).includes('1234'), false, 'the page never shows the key or the code');
+  assert.equal((await coaching.cancel(db, r.booking.id, 'client', NOW)).reason, 'key');
+  assert.equal((await coaching.cancel(db, r.booking.id, 'client', NOW, key)).ok, true);
+  assert.equal((await coaching.sendReference(db, r.booking.id, key, { code: '1234567890', sender: 'Sirine B.' }, NOW)).reason, 'closed');
 });
-await check('a late payment for a slot someone else took is flagged for a refund', async () => {
+await check('a client can let go only a request; Rayda can cancel a confirmed session and its time comes back', async () => {
   const db = await agenda();
-  const first = await coaching.hold(db, req('16:00', 'A'), NOW, newId);
-  const later = NOW + 16 * 60000;
-  const second = await coaching.hold(db, req('16:00', 'B'), later, newId);
-  assert.ok(second.ok);
-  await coaching.confirm(db, second.booking.id, { ref: 'p2' }, later);
-  const late = await coaching.confirm(db, first.booking.id, { ref: 'p1' }, later + 60000);
-  assert.equal(late.reason, 'conflict');
-  assert.equal(db.tables.CoachingBooking.find(x => x.id === first.booking.id).status, 'conflict');
-});
-await check('only the browser that held a time can let it go: the hold\'s key, not its id (15 December)', async () => {
-  const db = await agenda();
-  const h = await coaching.hold(db, req('10:00'), NOW, newId);
-  assert.ok(h.ok, h.reason); assert.ok(h.booking.holdKey); assert.notEqual(h.booking.holdKey, h.booking.id);
-  assert.equal((await coaching.cancel(db, h.booking.id, 'client', NOW)).reason, 'key');
-  assert.equal((await coaching.cancel(db, h.booking.id, 'client', NOW, 'someone-else')).reason, 'key');
-  assert.equal(db.tables.CoachingBooking.find(x => x.id === h.booking.id).status, 'pending');
-  assert.ok((await coaching.cancel(db, h.booking.id, 'client', NOW, h.booking.holdKey)).ok);
-  assert.equal((await coaching.status(db, h.booking.id, NOW)).booking.holdKey, undefined, 'the payment page never sees the key');
-  const a = await coaching.agenda(db, NOW);
-  assert.equal(JSON.stringify(a).includes(h.booking.holdKey), false);
-});
-await check('a client can drop only a hold; Rayda can cancel a paid session and its slot comes back', async () => {
-  const db = await agenda();
-  const h = await coaching.hold(db, req('17:00'), NOW, newId);
-  await coaching.confirm(db, h.booking.id, { ref: 'p3' }, NOW);
-  assert.equal((await coaching.cancel(db, h.booking.id, 'client', NOW, h.booking.holdKey)).reason, 'not_allowed');
-  assert.ok((await coaching.cancel(db, h.booking.id, 'rayda', NOW)).ok);
+  const r = await coaching.request(db, req('17:00'), NOW, newId);
+  await coaching.confirm(db, r.booking.id, NOW);
+  assert.equal((await coaching.cancel(db, r.booking.id, 'client', NOW, r.booking.clientKey)).reason, 'not_allowed');
+  assert.ok((await coaching.cancel(db, r.booking.id, 'rayda', NOW)).ok);
   assert.equal(slot(await coaching.availability(db, { minutes: 60, date: monday }, NOW), '17:00').status, 'free');
 });
-await check('the confirmation page learns the state and time, never the client', async () => {
+await check('the request page learns the state, the time and the deadline, never the client', async () => {
   const db = await agenda();
-  const h = await coaching.hold(db, req('10:00'), NOW, newId);
-  const s = await coaching.status(db, h.booking.id, NOW);
-  assert.equal(s.state, 'pending'); assert.equal(s.booking.start, '10:00'); assert.equal(s.booking.client, undefined);
+  const r = await coaching.request(db, req('10:00'), NOW, newId);
+  const s = await coaching.status(db, r.booking.id, NOW);
+  assert.equal(s.state, 'requested'); assert.equal(s.booking.start, '10:00'); assert.equal(s.booking.payBy, r.booking.payBy); assert.equal(s.booking.client, undefined);
   assert.equal(JSON.stringify(s).includes('a@b.tn'), false); assert.equal(JSON.stringify(s).includes('20123456'), false);
 });
-await check('the public agenda holds the times taken, not who took them, nor Rayda\'s notes', async () => {
+await check('the public agenda holds the confirmed times only, not who has them, nor Rayda\'s notes', async () => {
   const db = await agenda();
-  await coaching.hold(db, req('10:00'), NOW, newId);
+  await coaching.request(db, req('10:00'), NOW, newId);
+  const paid = await coaching.request(db, req('11:30'), NOW, newId);
+  await coaching.confirm(db, paid.booking.id, NOW);
   db.tables.CoachingSettings[0].exceptions = [{ date: '2026-12-25', closed: true, note: 'Congé' }];
   const a = await coaching.agenda(db, NOW);
   assert.equal(a.busy.length, 1); assert.equal(a.busy[0].client, undefined); assert.equal(a.busy[0].id, undefined);
-  // The page draws the times from that copy: the held time shows as taken there too (15 December: it showed free).
-  assert.equal(daySlots(settings, a.busy, monday, 60, NOW).find(x => x.start === '10:00').status, 'taken');
-  assert.equal(daySlots(settings, a.busy, monday, 60, NOW).find(x => x.start === '11:00').status, 'free');
+  // The page draws the times from that copy: the confirmed time shows as taken there too; a request doesn't.
+  assert.equal(daySlots(settings, a.busy, monday, 60, NOW).find(x => x.start === '11:30').status, 'taken');
+  assert.equal(daySlots(settings, a.busy, monday, 60, NOW).find(x => x.start === '10:00').status, 'free');
   assert.deepEqual(a.settings.exceptions, [{ date: '2026-12-25', closed: true }]);
+});
+await check('the messages: Rayda\'s in French, the client\'s e-mails in their language, with how to pay by Wafa Cash', async () => {
+  const db = await agenda();
+  const r = await coaching.request(db, req('10:00', 'Sirine'), NOW, newId);
+  const msg = coaching.requestMessage(r.booking);
+  assert.equal(msg.subject, 'Demande de séance : 14/12 à 10:00');
+  assert.match(msg.body, /^Séance de 1 h le 14\/12 à 10:00 \(heure de Tunis\), 90 TND\nPaiement Wafa Cash attendu avant le 13\/12 à 10:00/);
+  const wafa = { name: 'Raida Ghrab', city: 'Sfax' };
+  const fr = coaching.clientMail('requested', r.booking, { wafa, page: 'P' });
+  assert.equal(fr.subject, 'Votre demande de séance du lundi 14 décembre à 10:00');
+  assert.ok(fr.body.includes('1. Envoyez 90 TND par Wafa Cash à Raida Ghrab, ville de destination : Sfax (Tunisie).'));
+  assert.ok(fr.body.includes('Le paiement doit parvenir à Rayda avant le dimanche 13 décembre à 10:00, soit 24 heures avant la séance.'));
+  const ar = coaching.clientMail('requested', Object.assign({}, r.booking, { lang: 'ar' }), { wafa, page: 'P' });
+  assert.ok(ar.body.includes('مدينة الوصول: صفاقس (Sfax)، تونس.')); assert.equal(ar.subject, 'طلب جلستكم يوم الاثنين 14 ديسمبر على الساعة 10:00');
+  const taken = coaching.clientMail('taken', Object.assign({}, r.booking, { payment: { code: 'WC-778' } }), { agenda: 'A' });
+  assert.ok(taken.body.includes('Indiquez la même référence de transfert (WC-778) dans votre nouvelle demande'));
+  assert.ok(coaching.clientMail('confirmed', r.booking, { page: 'P' }).body.includes('Vous n’avez plus rien à faire.'));
 });
 await check('weekly confirmation: a week opens only once Rayda confirms it; a day she changes wins', async () => {
   const db = await agenda({ confirmWeeks: true, confirmedWeeks: [] });
@@ -303,15 +324,6 @@ await check('the weekly question lists next week with her usual hours', async ()
   assert.equal(lines.length, 7);
   assert.equal(lines[0], 'lundi 14/12 : 10:00–12:30, 15:00–18:00');
   assert.equal(lines[6], 'dimanche 20/12 : fermé');
-});
-await check('the payment reference is read from the webhook address', async () => {
-  assert.equal(webhookRef('https://x.base44.app/functions/konnectWebhook?payment_ref=abc'), 'abc');
-  // Our address already carries its key; the provider's part may follow after « & » or a second « ? » (15 December).
-  for (const url of ['https://x.base44.app/functions/konnectWebhook?k=f00d&payment_ref=abc', 'https://x.base44.app/functions/konnectWebhook?k=f00d?payment_ref=abc']) {
-    assert.equal(webhookRef(url), 'abc'); assert.equal(webhookParam(url, 'k'), 'f00d');
-  }
-  assert.equal(webhookParam('https://x.base44.app/functions/konnectWebhook?payment_ref=abc', 'k'), '');
-  assert.equal(webhookParam('https://x.base44.app/functions/konnectWebhook?k=&payment_ref=abc', 'k'), '');
 });
 await check('the text Rayda reads on WhatsApp starts with the subject, never twice', async () => {
   assert.equal(agentText({ subject: 'Nouvelle commande IS-1', body: 'Nouvelle commande IS-1\n• Collier' }), 'Nouvelle commande IS-1\n• Collier');

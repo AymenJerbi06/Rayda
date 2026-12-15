@@ -46,7 +46,7 @@ export const H = {
         ['Vous recevez votre pièce', `Livraison en Tunisie pour ${deliveryLabel}, paiement à la livraison.`]
       ],
       shop: 'Voir la boutique', shopHref: '/collections/all/',
-      question: 'Une question avant de commander ?', whatsapp: 'Échanger sur WhatsApp'
+      question: 'Une question avant de commander ?', ask: 'Écrire à Rayda', askHref: '/contact/'
     }
   },
   ar: {
@@ -83,7 +83,7 @@ export const H = {
         ['تستلمون قطعتكم', `التوصيل في تونس بـ${deliveryLabelAr}، والدفع عند الاستلام.`]
       ],
       shop: 'تصفّحوا المتجر', shopHref: '/ar/boutique/',
-      question: 'سؤال قبل الطلب؟', whatsapp: 'تواصلوا عبر واتساب'
+      question: 'سؤال قبل الطلب؟', ask: 'راسلوا رايدا', askHref: '/ar/contact/'
     }
   }
 };
@@ -91,7 +91,7 @@ export const H = {
 // The first screen's set of four (15 December 2026, evening): the shop and the three other parts of the site, one set
 // of the same kind, each a leaf drawing in a round, its name and one line saying what it is. The shop comes first and
 // is the strongest of the four (home.css): it takes the place of the shop button, with its arrow. WhatsApp is no longer
-// here: it stays in the ordering section and the footer. The drawings are the leaf ones made on 9 December (the bag
+// here, nor anywhere on the site since 15 December 2026. The drawings are the leaf ones made on 9 December (the bag
 // with a sprout for the shop, the bag's leaves for coaching, the leaf with a play triangle for the courses, the leaf
 // bubble for the clients' words). The bag with a sprout, the leaf speech bubble with a heart and the sprig on Rayda's
 // photo were drawn on Higgsfield (GPT Image 2.6, as SVG).
@@ -122,7 +122,7 @@ const shortcuts = {
     ['words', 'الآراء', 'رسائل الزبائن.', '/ar/vos-mots/']
   ] }
 };
-// A speech bubble drawn with the same line as the site's icons, for WhatsApp in the ordering section.
+// A speech bubble drawn with the same line as the site's icons, for the question link in the ordering section.
 const chatBubble = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20.8 11.4a8.3 8.3 0 0 1-12.3 7.3L3.7 20.3l1.5-4.6A8.3 8.3 0 1 1 20.8 11.4Z"/><path d="M8.3 9.3h7.4M8.3 12.9h4.9"/></svg>';
 export function heroShortcuts(lang) {
   const s = shortcuts[lang];
@@ -215,8 +215,9 @@ export function reviewsChapter(lang, cards) {
 <p class="g-reviews-note h-reviews-note">${r.note}</p><a class="g-button" href="${r.allHref}">${r.all} ${arrow}</a></section>`;
 }
 
-// 5. How ordering works: three real steps, then the shop or a question on WhatsApp.
-export function orderChapter(lang, whatsapp) {
+// 5. How ordering works: three real steps, then the shop or a question for Rayda (her contact page: her number left
+// the site on 15 December 2026).
+export function orderChapter(lang) {
   const o = H[lang].order;
-  return `<section class="h-chapter h-order" id="commander" aria-labelledby="h-order-title"><div class="h-order-head" data-reveal="up"><p class="g-eyebrow">${o.eyebrow}</p><h2 class="g-display" id="h-order-title">${o.title}</h2><p class="h-lede">${o.intro}</p></div><ol class="h-order-steps">${o.steps.map(([title, text], i) => `<li data-reveal="up" style="--delay:${i * 120}ms"><span class="h-step-number" aria-hidden="true">${i + 1}</span><h3>${esc(title)}</h3><p>${esc(text)}</p></li>`).join('')}</ol><div class="h-order-actions" data-reveal="up"><a class="g-button" href="${o.shopHref}">${o.shop} ${arrow}</a><p>${o.question} <a class="h-wa" href="${whatsapp}" target="_blank" rel="noopener noreferrer">${chatBubble}<span>${o.whatsapp}</span>${arrow}</a></p></div></section>`;
+  return `<section class="h-chapter h-order" id="commander" aria-labelledby="h-order-title"><div class="h-order-head" data-reveal="up"><p class="g-eyebrow">${o.eyebrow}</p><h2 class="g-display" id="h-order-title">${o.title}</h2><p class="h-lede">${o.intro}</p></div><ol class="h-order-steps">${o.steps.map(([title, text], i) => `<li data-reveal="up" style="--delay:${i * 120}ms"><span class="h-step-number" aria-hidden="true">${i + 1}</span><h3>${esc(title)}</h3><p>${esc(text)}</p></li>`).join('')}</ol><div class="h-order-actions" data-reveal="up"><a class="g-button" href="${o.shopHref}">${o.shop} ${arrow}</a><p>${o.question} <a class="h-ask" href="${o.askHref}">${chatBubble}<span>${o.ask}</span>${arrow}</a></p></div></section>`;
 }

@@ -340,3 +340,16 @@ button.g-text-link{background:none}
   .c-banner>div{padding:22px 20px}
 }
 @media(prefers-reduced-motion:reduce){.c-soon::before,.c-player-bar span{animation:none}}
+
+/* ---------- A request waiting for its Wafa Cash payment (15 December 2026) ---------- */
+.c-wafa{margin:0 0 22px;padding:22px 22px 20px;border-radius:18px;background:var(--forest);color:var(--paper)}
+.c-wafa h3{margin:0 0 12px;font:400 26px/1.2 var(--serif);color:var(--cream)}
+.c-wafa ol{display:grid;gap:10px;margin:0 0 16px;padding-inline-start:22px;font-size:15px;line-height:1.6}
+.c-wafa li::marker{color:var(--sage);font-weight:700}
+.c-wafa b{color:var(--sage);font-weight:700}
+.c-deadline{margin:0 0 10px;padding:11px 14px;border-radius:12px;background:#ffffff17;font-size:14px;font-weight:700;line-height:1.5}
+.c-wafa .s-small{margin:0;color:var(--paper);opacity:.8}
+.c-ref-done{font-size:14px;font-weight:600;line-height:1.5}
+.c-ref-form{max-width:none;margin:4px 0 14px}
+.c-ref-form .g-button{width:100%;justify-content:center}
+@media(max-width:700px){.c-wafa{padding:18px 16px}.c-wafa h3{font-size:23px}.c-wafa ol{font-size:14px}}
