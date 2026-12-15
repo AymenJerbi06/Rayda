@@ -686,3 +686,28 @@ html:not([dir="rtl"]) .h-welcome.is-open .h-welcome-middle{animation:h-unfold 28
   .h-reviews-head .g-display,.h-order-head .g-display{font-size:clamp(32px,9.4vw,38px)}
   .g-about-photo{height:400px}
 }
+/* ---------- Aymen's notes on the first screen (15 December 2026, night) ---------- */
+/* Cream only behind the set of four (his screenshot). Rayda's welcome goes back to the forest of the title, so the
+   first section ends in forest and the cream shop chapter under it reads as the next part of the page. The cream band
+   keeps its rounded corner at the top and takes the same at the bottom, both on the side away from the photo. On phones
+   her photo comes back into the first section, at the top and the width of the screen, above the title. */
+.g-hero-text>.h-hero-voice{margin-inline:0;padding-inline:0;background:none;color:var(--cream)}
+.g-hero-text>.h-hero-voice::before{display:none}
+.g-hero-text>.h-offers{padding-bottom:26px;border-end-start-radius:clamp(44px,5vw,80px)}
+.h-hero-voice>span{color:var(--sage)}
+.h-hero-voice>p,.h-hero-voice .h-welcome-middle{color:color-mix(in srgb,var(--cream) 80%,transparent)}
+.h-hero-voice .h-welcome-greeting{color:var(--cream)}
+.h-hero-voice .h-welcome-closing{color:var(--sage)}
+.h-hero-voice .h-more{color:var(--cream);text-decoration-color:color-mix(in srgb,var(--cream) 40%,transparent)}
+@media(hover:hover) and (pointer:fine){.h-hero-voice .h-more:hover{color:var(--sage);text-decoration-color:currentColor}}
+.h-hero-voice .h-more:active{color:var(--sage)}
+.h-hero-voice :is(.h-more,.h-welcome):focus-visible{outline-color:var(--cream)}
+@media(max-width:700px){
+  .g-hero{--photo-h:calc(var(--photo-w) * .62);--photo-r:calc(var(--photo-w) * .36);display:flex;flex-direction:column;background:var(--forest)}
+  .g-hero>.g-hero-photo{order:-1;margin-top:14px}
+  .g-hero>.g-hero-photo::after{display:none}
+  .g-hero-photo img{object-position:50% 34%}
+  .g-hero>.h-sprig{top:calc(14px - var(--sprig-w) * .07);bottom:auto}
+  .g-hero-text{padding-top:18px}
+  .g-hero-text>.h-offers{padding-bottom:20px;border-end-start-radius:34px}
+}

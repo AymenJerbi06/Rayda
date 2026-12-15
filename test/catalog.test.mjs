@@ -104,21 +104,22 @@ test("guidance pages use Issolatej, local assets, and valid internal destination
 });
 
 
-test("the opening hero and its animation hooks are preserved; only the welcome paragraph is Rayda's own text", async () => {
+test("the first section puts the shop first (15 December 2026); Rayda's welcome stays word for word; the leaf, guidance.css and guidance.js stay locked", async () => {
   const previous = await readFile(path.join(root,'backups/issolatej-before-products-2026-10-08/guidance-pages.mjs'),'utf8');
   const current = await readFile(path.join(root,'src/guidance-pages.mjs'),'utf8');
-  const hero = text => text.match(/const home = `(<section class="g-hero">[\s\S]*?<\/section>)/)[1];
-  // Rayda sent her welcome text on 15 November: the paragraph under the title is hers, everything else is unchanged.
-  const welcome = /(<p data-reveal style="--delay:600ms">)[^<]*(?:<br \/>[^<]*)*(<\/p>)/;
-  // Since 8 December 2026 one row is added under the two buttons: what the site offers (src/home-chapters.mjs), and
-  // since 9 December the sprig on her photo's frame, right after the photo. Every original element and hook stays
-  // exactly as it was, her photo included.
-  assert.ok(hero(current).includes("</a></div>${heroOffers('fr')}</div><div class=\"g-hero-photo\">"));
-  assert.ok(hero(current).endsWith(' fetchpriority="high" /></div>${heroSprig}</section>'));
-  assert.equal(hero(current).replace("${heroOffers('fr')}", '').replace('${heroSprig}', '').replace(welcome, '$1$2'), hero(previous).replace(welcome, '$1$2'));
-  assert.ok(hero(current).includes('<p data-reveal style="--delay:600ms">Bienvenue dans l’espace dédié à votre évolution.<br />'));
   const currentAr = await readFile(path.join(root,'src/guidance-pages-ar.mjs'),'utf8');
-  assert.ok(currentAr.includes('<p data-reveal style="--delay:600ms">هذا الفضاء هو رفيقك في رحلة التطور و التغيير'));
+  const hero = text => text.match(/const home = `(<section class="g-hero">[\s\S]*?<\/section>)/)[1];
+  // 15 December 2026 (Aymen, with Base44's AI): a shop title on the forest, the set of four (the shop strongest, then
+  // Coaching, Formations and Avis), Rayda's welcome, then her photo and the sprig. Her welcome keeps every word she sent
+  // on 15 November.
+  assert.ok(hero(current).includes('<h1 data-reveal><span>Des créations</span><span class="g-hero-accent">pour votre énergie.</span></h1>'));
+  assert.ok(hero(currentAr).includes('<h1 data-reveal><span>إبداعات</span><span class="g-hero-accent">من أجل طاقتكم.</span></h1>'));
+  for (const [text, lang] of [[current, 'fr'], [currentAr, 'ar']]) {
+    assert.ok(hero(text).includes("${heroShortcuts('" + lang + "')}<div class=\"h-hero-voice\""), lang + ': the set of four, then her welcome');
+    assert.ok(hero(text).endsWith(' fetchpriority="high" /></div>${heroSprig}</section>'), lang + ': her photo, then the sprig');
+  }
+  assert.ok(hero(current).includes('<p data-welcome>Bienvenue dans l’espace dédié à votre évolution.<br />Plus qu’une simple boutique, cet univers est le compagnon de votre changement… Découvrez une collection unique de produits que j’ai personnellement conçus pour répondre à vos aspirations profondes… éveiller votre potentiel… et élever vos vibrations au quotidien.<br />Osez le changement… Renouvelez votre énergie.<br />Votre voyage vers la meilleure version de vous-même commence ici.</p>'));
+  assert.ok(hero(currentAr).includes('<p data-welcome>هذا الفضاء هو رفيقك في رحلة التطور و التغيير و ذلك عبر منتجات متنوعة صممتُها لتلامس احتياجاتك الحقيقية وتفتح لك آفاقاً جديدة لرفع ذبذباتك و مساعدتك على ان تكون في نسخة أفضل… خُذ بالأسباب… جدّد طاقتك… ودع رحلة التحول الإيجابي تبدأ من هنا.</p>'));
   assert.equal(current.match(/const leaf = ([^;]+);/)[1], previous.match(/const leaf = ([^;]+);/)[1]);
   // CSS may grow with new sections, but every original rule must stay byte-identical and only be appended to, never edited in place.
   const previousCss = await readFile(path.join(root,'backups/issolatej-before-products-2026-10-08/guidance.css'),'utf8');
@@ -1069,7 +1070,9 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
   // The first screen (home.css, homepage only): a size smaller, and on phones Rayda's photo beside the title, so the
   // text and her photo are seen together on every screen. The hero's own markup is the locked one (test above).
   const home = await readFile(path.join(root, 'home.css'), 'utf8');
-  const first = home.slice(home.indexOf("/* ---------- The first screen: Rayda's words and her photo together"));
+  // Each block of home.css on its own, up to the next block (later blocks, from 15 December 2026, override some of it).
+  const block = (title) => { const i = home.indexOf(title); assert.ok(i >= 0, title); const j = home.indexOf('/* ---------- ', i + 14); return home.slice(i, j < 0 ? undefined : j); };
+  const first = block("/* ---------- The first screen: Rayda's words and her photo together");
   assert.ok(first.length > 1000, 'the first-screen block is there');
   assert.ok(first.includes('.g-hero h1{font-size:clamp(50px,min(4.8vw,8vh),72px)}'));
   assert.ok(first.includes('.g-hero-text>p{max-width:560px;margin-top:20px;font-size:15.5px;line-height:1.62}'));
@@ -1080,7 +1083,7 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
   // A calmer first screen (9 December 2026): her welcome set in its three parts (every word kept; the middle one tap
   // away), the hero's two buttons not shown, and the bar of chapters only once it has gone. The three parts were set by
   // src/home.js; since that night a small script right after the first screen does it (src/home-chapters.mjs).
-  const calm = home.slice(home.indexOf('/* ---------- A calmer first screen (9 December 2026)'));
+  const calm = block('/* ---------- A calmer first screen (9 December 2026)');
   assert.ok(calm.length > 500, 'the calmer first-screen block is there');
   assert.ok(calm.includes('.g-hero-text .g-actions{display:none}'));
   assert.ok(calm.includes('.h-welcome-greeting{margin-bottom:12px;color:var(--paper);font-weight:500}'));
@@ -1093,20 +1096,29 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
   const { heroWelcomeScript } = await import('../src/home-chapters.mjs');
   assert.ok(heroWelcomeScript.includes("more.textContent = rtl ? 'اقرؤوا كلمة رايدا كاملة' : 'Lire tout le mot de Rayda';"));
   assert.ok(homeJs.includes("guide.classList.add('is-ready');"));
-  // What the site offers, under her words: four links, each drawn as a leaf in the site's leaf style (9 December 2026),
-  // in both languages; and the sprig on her photo's frame. Filled drawings, the parts that move marked lv-leaf/lv-body.
-  const { heroOffers, heroSprig } = await import('../src/home-chapters.mjs');
-  const links = (html) => [...html.matchAll(/<a class="h-offer h-offer-[a-z]+" href="([^"]+)" style="--i:\d">[\s\S]*?<span class="h-offer-name">([^<]+)<\/span>/g)].map((m) => m[1] + ' ' + m[2]);
-  assert.deepEqual(links(heroOffers('fr')), ['/collections/all/ Boutique', '/coaching/ Coaching', '/formations/ Formations', '/vos-mots/ Avis']);
-  assert.deepEqual(links(heroOffers('ar')), ['/ar/boutique/ المتجر', '/ar/coaching/ الكوتشينغ', '/ar/formations/ الدورات', '/ar/vos-mots/ الآراء']);
-  assert.equal((heroOffers('fr').match(/<svg viewBox="[\d ]+" fill="currentColor" aria-hidden="true">/g) || []).length, 4);
-  assert.ok(heroOffers('fr').includes('<span class="h-offer-soon">Bientôt</span>') && heroOffers('ar').includes('<span class="h-offer-soon">قريبًا</span>'), 'the courses say they are coming soon');
-  assert.equal((heroOffers('fr').match(/class="lv-(leaf|body)/g) || []).length, 6);
+  // The set of four in the first section (15 December 2026): the shop first, then Coaching, Formations and Avis, each
+  // drawn as a leaf in the site's leaf style, in both languages. WhatsApp is no longer there (it stays in the ordering
+  // chapter and the footer). And the sprig on her photo's frame.
+  const { heroShortcuts, heroSprig } = await import('../src/home-chapters.mjs');
+  const links = (html) => [...html.matchAll(/<a class="h-offer h-offer-[a-z]+" href="([^"]+)" style="--i:\d">[\s\S]*?<b class="h-offer-name">([^<]+)<\/b>/g)].map((m) => m[1] + ' ' + m[2]);
+  assert.deepEqual(links(heroShortcuts('fr')), ['/collections/all/ Boutique', '/coaching/ Coaching', '/formations/ Formations', '/vos-mots/ Avis']);
+  assert.deepEqual(links(heroShortcuts('ar')), ['/ar/boutique/ المتجر', '/ar/coaching/ الكوتشينغ', '/ar/formations/ الدورات', '/ar/vos-mots/ الآراء']);
+  assert.ok(heroShortcuts('fr').startsWith('<nav class="h-offers" ') && heroShortcuts('fr').includes('<a class="h-offer h-offer-shop" href="/collections/all/" style="--i:0">'), 'the shop comes first');
+  assert.equal((heroShortcuts('fr').match(/<svg viewBox="[\d ]+" fill="currentColor" aria-hidden="true">/g) || []).length, 4);
+  assert.ok(heroShortcuts('fr').includes('Bientôt : des cours en vidéo.') && heroShortcuts('ar').includes('قريبًا: دورات بالفيديو.'), 'the courses say they are coming soon');
+  assert.doesNotMatch(heroShortcuts('fr') + heroShortcuts('ar'), /wa\.me|WhatsApp|واتساب/, 'no WhatsApp in the first section');
+  assert.equal((heroShortcuts('fr').match(/class="lv-(leaf|body)/g) || []).length, 6);
+  // Aymen's notes that night: cream only behind the set of four; her welcome back on the forest, so the first section
+  // ends in forest before the cream shop chapter; on phones her photo at the top of the first section.
+  const notes = block("/* ---------- Aymen's notes on the first screen (15 December 2026, night)");
+  assert.ok(notes.includes('.g-hero-text>.h-hero-voice{margin-inline:0;padding-inline:0;background:none;color:var(--cream)}'));
+  assert.ok(notes.includes('.g-hero>.g-hero-photo{order:-1;margin-top:14px}'));
+  assert.doesNotMatch(notes.replace(/\/\*[\s\S]*?\*\//g, ''), /font-family|font\s*:|#[0-9a-f]{3,8}\b/i, 'the same typefaces, and only the brand’s colour variables');
   assert.ok(heroSprig.startsWith('<div class="h-sprig" aria-hidden="true"><svg ') && (heroSprig.match(/class="lv-leaf/g) || []).length === 5);
   // One wind: the living leaf tells the first screen of each gust, the sprig and the icons rustle (reduced motion: still).
   assert.match(js, /hero\.dispatchEvent\(new CustomEvent\('lf:gust'/);
   assert.ok(homeJs.includes("heroSection.addEventListener('lf:gust'"));
-  const leaves = home.slice(home.indexOf("/* ---------- The first screen's leaves (9 December 2026)"));
+  const leaves = block("/* ---------- The first screen's leaves (9 December 2026)");
   for (const rule of ['.h-welcome .h-welcome-middle{display:none}', '.h-sprig.is-rustling .lv-leaf{', '.h-offers.is-rustling .h-offer:not(:hover)', '[dir="rtl"] .h-sprig svg{transform:scaleX(-1)}', '[dir="rtl"] .g-hero-accent{margin-left:0;margin-right:4px;padding-left:0;padding-right:20px;border-left:0;border-right:1px solid var(--sage)}', '@media(prefers-reduced-motion:reduce){\n  .h-sprig .lv-leaf,'])
     assert.ok(leaves.includes(rule), rule);
   // The header in the same style, on every page: round controls and the site's leaf under the page you are on.
@@ -1118,7 +1130,7 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
     const html = await readFile(path.join(root, file), 'utf8');
     assert.ok(html.includes('<div class="g-botanical" aria-hidden="true"><svg viewBox="0 0 420 610" fill="none" aria-hidden="true">'), file + ': the still drawing is in the page; the script brings it to life');
     assert.ok(html.includes("d.classList.add('lf-intro')"), file);
-    assert.match(html, /<\/a><\/div><nav class="h-offers" [^>]*>[\s\S]*?<\/nav><\/div><div class="g-hero-photo">/, file + ': the offers row is in the hero, under the buttons');
+    assert.match(html, /<p class="h-hero-lead"[^>]*>[^<]*<\/p><nav class="h-offers" [^>]*>[\s\S]*?<\/nav><div class="h-hero-voice"[\s\S]*?<\/div><\/div><div class="g-hero-photo">/, file + ': the set of four under the title, then her welcome');
   }
 });
 
