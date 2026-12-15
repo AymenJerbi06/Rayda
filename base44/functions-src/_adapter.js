@@ -24,6 +24,18 @@ async function readBody(req) { try { return await req.json(); } catch { return {
 // Who is calling: Rayda's Base44 login travels with the admin's requests (Authorization: Bearer …).
 async function currentUser(base44) { try { return await base44.auth.me(); } catch { return null; } }
 async function isAdmin(base44) { return (await currentUser(base44))?.role === 'admin'; }
+// A secret's value. Base44 wants every secret the code reads registered in the app, even one that comes later (the
+// Konnect keys): until the real value exists, the secret holds the placeholder « en-attente », which counts as not set.
+const PLACEHOLDER = /^(en[-\s]?attente|pending)?$/i;
+function secret(name) { const value = String(secrets.get(name) ?? '').trim(); return PLACEHOLDER.test(value) ? '' : value; }
+// A turn taken on a settings record (this week's message, the watchdog's run): `field` moves from the value read to
+// `next` only if no one changed it in between, so of two calls at the same moment only one goes on. A record without
+// the field gets its empty value first, so the condition always has a value to compare.
+async function takeTurn(db, table, row, field, empty, next) {
+  let seen = row[field];
+  if (seen === undefined || seen === null) { await db.update(table, row.id, { [field]: empty }); seen = empty; }
+  return (await db.updateWhere(table, { id: row.id, [field]: seen }, { [field]: next })) > 0;
+}
 
 // Work that goes on after the answer is sent (telling Rayda), so the client never waits for it.
 async function later(promise) {
@@ -40,7 +52,7 @@ async function later(promise) {
 //   agent share). (The agent can't start a WhatsApp message from a chat, only from a workflow: hence the relay.)
 // - the backup e-mail: Base44's own e-mail, to ShopSettings.backupEmail, only when the agent fails.
 function relayChannel() {
-  const url = secrets.get('RELAIS_URL'), token = secrets.get('RELAIS_TOKEN');
+  const url = secret('RELAIS_URL'), token = secret('RELAIS_TOKEN');
   if (!url || !token) return null;
   async function call(payload) {
     const res = await fetch(url, {
@@ -73,7 +85,7 @@ function channels(base44) {
 // Tells Rayda (agent first, backup e-mail only if the agent fails) and returns the message's log.
 function notifyRayda(base44, db, payload) { return notify.notify(db, channels(base44), payload, Date.now()); }
 // The site's own address, for links in messages and Konnect's return pages (SITE_URL once a domain is chosen).
-const siteOrigin = req => (secrets.get('SITE_URL') || new URL(req.url).origin).replace(/\/$/, '');
+const siteOrigin = req => (secret('SITE_URL') || new URL(req.url).origin).replace(/\/$/, '');
 // What Rayda reads under each kind of message, by channel: on WhatsApp how to answer her agent, by e-mail where to
 // do it in the admin.
 const NOTES = {
@@ -94,9 +106,9 @@ function lowStockMessage(low) {
   return { kind: 'stock', refId: low.map(l => l.productId).join(','), subject: low.length === 1 ? 'Stock bas : ' + low[0].name : 'Stock bas : ' + low.length + ' pièces', body: lines.concat('En avez-vous d’autres ? À 0, le site affiche la pièce « Indisponible ».').join('\n') };
 }
 
-// The payment provider: Konnect once its keys are saved as secrets, else the site's demo step.
+// The payment provider: Konnect once its real keys replace « en-attente » in the secrets, else the site's demo step.
 function paymentProvider(origin) {
-  const apiKey = secrets.get('KONNECT_API_KEY'), walletId = secrets.get('KONNECT_WALLET_ID');
-  if (apiKey && walletId) return payments.konnect({ apiUrl: secrets.get('KONNECT_API_URL') || 'https://api.konnect.network/api/v2', apiKey, walletId });
+  const apiKey = secret('KONNECT_API_KEY'), walletId = secret('KONNECT_WALLET_ID');
+  if (apiKey && walletId) return payments.konnect({ apiUrl: secret('KONNECT_API_URL') || 'https://api.konnect.network/api/v2', apiKey, walletId });
   return payments.demoPayment(origin);
 }

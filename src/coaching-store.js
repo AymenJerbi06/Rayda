@@ -22,20 +22,21 @@ export const coachingStore = {
     const r = await call('coaching', { action: 'status', id });
     return r.ok && r.data.ok ? r.data.booking : null;
   },
-  // Hold a time for the payment. Fails with { reason: 'taken' } if someone else holds or paid it a moment ago.
+  // Hold a time for the payment. Fails with { reason: 'taken' } if someone else holds or paid it a moment ago. The
+  // hold comes with its key: only this browser has it, and letting the time go or the demo step need it.
   async hold(request) {
     const r = await call('coaching', Object.assign({ action: 'hold' }, request));
-    if (r.ok && r.data.ok) return { ok: true, booking: r.data.booking, payUrl: r.data.payUrl, provider: r.data.provider };
+    if (r.ok && r.data.ok) return { ok: true, booking: r.data.booking, payUrl: r.data.payUrl, provider: r.data.provider, key: r.data.key || '' };
     return { ok: false, reason: r.data?.reason || (r.status === 0 ? 'offline' : 'closed') };
   },
   // The demo step's "payment" (refused by the server once Konnect is connected).
-  async confirm(id) {
-    const r = await call('coaching', { action: 'confirmDemo', id });
+  async confirm(id, key) {
+    const r = await call('coaching', { action: 'confirmDemo', id, key });
     return r.data?.ok ? { ok: true } : { ok: false, reason: r.data?.reason || 'expired' };
   },
   // The client lets the time go (only while it is still being paid).
-  async cancel(id) {
-    const r = await call('coaching', { action: 'cancel', id });
+  async cancel(id, key) {
+    const r = await call('coaching', { action: 'cancel', id, key });
     return { ok: !!r.data?.ok };
   },
   // Other people's bookings reach the page by its own refresh, every 30 seconds.

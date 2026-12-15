@@ -316,9 +316,10 @@ function bookingState(booking, nowMs) {
 }
 const takesTime = (booking, nowMs) => { const state = bookingState(booking, nowMs); return state === 'confirmed' || state === 'pending'; };
 
-// The time each paid or being-paid session keeps out of the agenda, pause included.
+// The time each paid or being-paid session keeps out of the agenda, pause included. The page's copy of the agenda has
+// no ids (who booked stays private), so only a booking being checked against the others is left out, by its id.
 function busyTimes(bookings, nowMs, bufferMinutes, exceptId) {
-  return (bookings || []).filter(b => b.id !== exceptId && takesTime(b, nowMs))
+  return (bookings || []).filter(b => (exceptId === undefined || b.id !== exceptId) && takesTime(b, nowMs))
     .map(b => [b.startMs - bufferMinutes * MINUTE, b.endMs + bufferMinutes * MINUTE]);
 }
 
@@ -671,13 +672,15 @@ async function availability(db, { minutes, date }, nowMs) {
 // Holding a slot while the client pays. The hold is saved first, then checked against everyone else's: if another
 // hold or booking overlapping it was made first, ours is cancelled at once and the client is told the time was
 // just taken. Two people pressing at the same moment can't both keep the slot.
+// The hold gets its own random key (`holdKey`), given only to the browser that made it: letting the time go, or the
+// demo step's « payment », needs it, so no one else can free or book someone's slot by its id.
 async function hold(db, request, nowMs, newId) {
   const settings = await settingsOf(db);
   const existing = await bookingsOn(db, [request.date]);
   const result = createHold(settings, existing, request, nowMs, newId());
   if (!result.ok) return result;
   const { id: _draftId, ...draft } = result.booking;
-  const saved = await db.create('CoachingBooking', draft);
+  const saved = await db.create('CoachingBooking', Object.assign(draft, { holdKey: newId() }));
   const mine = Object.assign({}, result.booking, saved, { id: saved.id });
   const rivals = (await bookingsOn(db, [request.date])).filter(b => b.id !== mine.id && active(b, nowMs) && overlaps(b, mine));
   if (rivals.some(b => b.status === 'confirmed' || before(b, mine) < 0)) {
@@ -702,10 +705,14 @@ async function confirm(db, bookingId, payment, nowMs) {
   return { ok: true, booking: saved, newlyConfirmed: true };
 }
 
-// The client gives up on paying (only a hold), or Rayda cancels from the admin (any booking).
-async function cancel(db, bookingId, by, nowMs) {
+// The key a hold was given, as the browser that made it sends it back.
+const holdKeyMatches = (booking, key) => !!booking?.holdKey && typeof key === 'string' && key === booking.holdKey;
+
+// The client gives up on paying (only a hold, with its key), or Rayda cancels from the admin (any booking).
+async function cancel(db, bookingId, by, nowMs, key) {
   const booking = await db.get('CoachingBooking', bookingId);
   if (!booking) return { ok: false, reason: 'missing' };
+  if (by !== 'rayda' && !holdKeyMatches(booking, key)) return { ok: false, reason: 'key' };
   if (by !== 'rayda' && booking.status !== 'pending') return { ok: false, reason: 'not_allowed' };
   const result = cancelBooking([booking], bookingId, by, nowMs);
   await db.update('CoachingBooking', bookingId, { status: 'cancelled', cancelledAt: nowMs, cancelledBy: by });
@@ -779,7 +786,7 @@ function weekSummary(settings, monday) {
   return lines;
 }
 
-return { availability, hold, confirm, cancel, status, publicSettings, agenda, confirmWeek, weekSummary };
+return { availability, hold, confirm, holdKeyMatches, cancel, status, publicSettings, agenda, confirmWeek, weekSummary };
 })();
 
 __mods["base44/server/payments.js"] = (() => {
@@ -1155,6 +1162,10 @@ function sourceOf(referrer, ownHost) {
   return 'autre';
 }
 
+// The most visits counted in one day: far above the shop's real days, it bounds what calls made outside the site could
+// add. Past it, nothing more is counted that day, and the day is marked so the report says its number isn't reliable.
+const MAX_VISITS_A_DAY = 5000;
+
 // One more visit today (Tunis time). Each write holds only if the count read is still there, so two visits at the same
 // moment are both counted; two first visits of a day can make two rows, which the report adds up.
 async function recordVisit(db, { first, referrer, host }, nowMs) {
@@ -1163,6 +1174,10 @@ async function recordVisit(db, { first, referrer, host }, nowMs) {
   for (let tries = 0; tries < 4; tries++) {
     const row = (await db.list('DailyStat', { date }))[0];
     if (!row) { await db.create('DailyStat', { date, visits: 1, newVisitors: first ? 1 : 0, sources: { [source]: 1 } }); return { ok: true }; }
+    if ((row.visits || 0) >= MAX_VISITS_A_DAY) {
+      if (!row.capped) await db.update('DailyStat', row.id, { capped: true });
+      return { ok: false, capped: true };
+    }
     const sources = Object.assign({}, row.sources || {});
     sources[source] = (sources[source] || 0) + 1;
     const next = { visits: (row.visits || 0) + 1, newVisitors: (row.newVisitors || 0) + (first ? 1 : 0), sources };
@@ -1189,6 +1204,7 @@ async function numbers(db, from, to) {
   const visits = days.reduce((n, d) => n + (d.visits || 0), 0);
   return {
     from, to, visits, newVisitors: days.reduce((n, d) => n + (d.newVisitors || 0), 0), sources,
+    capped: [...new Set(days.filter(d => d.capped).map(d => d.date))].sort(),
     orders: placed.length,
     confirmed: placed.filter(o => o.status === 'Confirmée' || o.status === 'Livrée').length,
     cancelled: placed.length - kept.length,
@@ -1209,6 +1225,10 @@ function reportLines(n) {
   lines.push('• Visites : ' + n.visits + (n.newVisitors ? ' (dont ' + n.newVisitors + ' première' + (n.newVisitors > 1 ? 's' : '') + ' visite' + (n.newVisitors > 1 ? 's' : '') + ')' : ''));
   const from = Object.entries(n.sources).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
   if (from.length && n.visits) lines.push('• Elles viennent de : ' + from.map(([k, v]) => k + ' ' + Math.round(v / n.visits * 100) + ' %').join(', '));
+  // A day whose count reached the ceiling: calls from outside the site may have inflated it.
+  const capped = (n.capped || []).map(ddmm);
+  if (capped.length) lines.push('• ' + (capped.length > 1 ? 'Les ' + capped.slice(0, -1).join(', ') + ' et ' + capped.at(-1) : 'Le ' + capped[0])
+    + ', le compteur des visites a atteint son plafond : le nombre de ' + (capped.length > 1 ? 'ces jours' : 'ce jour') + ' n’est pas fiable.');
   lines.push('• Commandes : ' + n.orders + (n.orders ? ' (' + [n.confirmed + ' confirmée' + (n.confirmed > 1 ? 's' : ''), n.cancelled ? n.cancelled + ' annulée' + (n.cancelled > 1 ? 's' : '') : '', n.orders - n.confirmed - n.cancelled ? (n.orders - n.confirmed - n.cancelled) + ' en attente' : ''].filter(Boolean).join(', ') + ')' : ''));
   if (n.conversion != null && n.orders) lines.push('• ' + String(n.conversion).replace('.', ',') + ' % des visites ont commandé');
   lines.push('• Montant des commandes confirmées : ' + n.revenue + ' TND');
@@ -1225,7 +1245,7 @@ function lastWeek(nowMs) {
   return { from: addDays(today, -7), to: addDays(today, -1) };
 }
 
-return { sourceOf, recordVisit, numbers, reportLines, lastWeek };
+return { sourceOf, MAX_VISITS_A_DAY, recordVisit, numbers, reportLines, lastWeek };
 })();
 
 __mods["base44/server/assistant.js"] = (() => {
@@ -1511,6 +1531,18 @@ async function readBody(req) { try { return await req.json(); } catch { return {
 // Who is calling: Rayda's Base44 login travels with the admin's requests (Authorization: Bearer …).
 async function currentUser(base44) { try { return await base44.auth.me(); } catch { return null; } }
 async function isAdmin(base44) { return (await currentUser(base44))?.role === 'admin'; }
+// A secret's value. Base44 wants every secret the code reads registered in the app, even one that comes later (the
+// Konnect keys): until the real value exists, the secret holds the placeholder « en-attente », which counts as not set.
+const PLACEHOLDER = /^(en[-\s]?attente|pending)?$/i;
+function secret(name) { const value = String(secrets.get(name) ?? '').trim(); return PLACEHOLDER.test(value) ? '' : value; }
+// A turn taken on a settings record (this week's message, the watchdog's run): `field` moves from the value read to
+// `next` only if no one changed it in between, so of two calls at the same moment only one goes on. A record without
+// the field gets its empty value first, so the condition always has a value to compare.
+async function takeTurn(db, table, row, field, empty, next) {
+  let seen = row[field];
+  if (seen === undefined || seen === null) { await db.update(table, row.id, { [field]: empty }); seen = empty; }
+  return (await db.updateWhere(table, { id: row.id, [field]: seen }, { [field]: next })) > 0;
+}
 
 // Work that goes on after the answer is sent (telling Rayda), so the client never waits for it.
 async function later(promise) {
@@ -1527,7 +1559,7 @@ async function later(promise) {
 //   agent share). (The agent can't start a WhatsApp message from a chat, only from a workflow: hence the relay.)
 // - the backup e-mail: Base44's own e-mail, to ShopSettings.backupEmail, only when the agent fails.
 function relayChannel() {
-  const url = secrets.get('RELAIS_URL'), token = secrets.get('RELAIS_TOKEN');
+  const url = secret('RELAIS_URL'), token = secret('RELAIS_TOKEN');
   if (!url || !token) return null;
   async function call(payload) {
     const res = await fetch(url, {
@@ -1560,7 +1592,7 @@ function channels(base44) {
 // Tells Rayda (agent first, backup e-mail only if the agent fails) and returns the message's log.
 function notifyRayda(base44, db, payload) { return notify.notify(db, channels(base44), payload, Date.now()); }
 // The site's own address, for links in messages and Konnect's return pages (SITE_URL once a domain is chosen).
-const siteOrigin = req => (secrets.get('SITE_URL') || new URL(req.url).origin).replace(/\/$/, '');
+const siteOrigin = req => (secret('SITE_URL') || new URL(req.url).origin).replace(/\/$/, '');
 // What Rayda reads under each kind of message, by channel: on WhatsApp how to answer her agent, by e-mail where to
 // do it in the admin.
 const NOTES = {
@@ -1581,15 +1613,29 @@ function lowStockMessage(low) {
   return { kind: 'stock', refId: low.map(l => l.productId).join(','), subject: low.length === 1 ? 'Stock bas : ' + low[0].name : 'Stock bas : ' + low.length + ' pièces', body: lines.concat('En avez-vous d’autres ? À 0, le site affiche la pièce « Indisponible ».').join('\n') };
 }
 
-// The payment provider: Konnect once its keys are saved as secrets, else the site's demo step.
+// The payment provider: Konnect once its real keys replace « en-attente » in the secrets, else the site's demo step.
 function paymentProvider(origin) {
-  const apiKey = secrets.get('KONNECT_API_KEY'), walletId = secrets.get('KONNECT_WALLET_ID');
-  if (apiKey && walletId) return payments.konnect({ apiUrl: secrets.get('KONNECT_API_URL') || 'https://api.konnect.network/api/v2', apiKey, walletId });
+  const apiKey = secret('KONNECT_API_KEY'), walletId = secret('KONNECT_WALLET_ID');
+  if (apiKey && walletId) return payments.konnect({ apiUrl: secret('KONNECT_API_URL') || 'https://api.konnect.network/api/v2', apiKey, walletId });
   return payments.demoPayment(origin);
 }
 
 // ---- « shop »: public. POST { action: 'state' } · { action: 'quote' | 'order', items, promoCode, client, lang } ·
 // { action: 'visit', first, referrer } (once per browser session, from every page)
+
+// A visit counts only when the call comes from one of the site's own pages: the browser names the page's address
+// (Origin), and a page elsewhere can't change it. Calls made outside a browser could still pretend: the daily ceiling
+// (stats.js) bounds those, and once a day reaches it, this copy of the function stops asking for the rest of that day.
+const SITE_HOSTS = ['issolatej.com', 'www.issolatej.com', 'issolatej-a4401c64.base44.app'];
+function fromSite(req) {
+  let host = '';
+  try { host = new URL(req.headers.get('origin') || req.headers.get('referer') || '').hostname.toLowerCase(); } catch { return false; }
+  const own = SITE_HOSTS.concat(new URL(req.url).hostname.toLowerCase());
+  try { own.push(new URL(secret('SITE_URL')).hostname.toLowerCase()); } catch { /* no SITE_URL yet */ }
+  return own.includes(host);
+}
+let fullDay = '';
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const base44 = createClientFromRequest(req);
@@ -1600,7 +1646,13 @@ Deno.serve(async (req) => {
     if (input.action === 'state') return json(await shop.publicState(db));
     // A visit, for Rayda's weekly numbers: no name, no address, only the day and where it came from.
     if (input.action === 'visit') {
-      await later(stats.recordVisit(db, { first: input.first === true, referrer: String(input.referrer || '').slice(0, 300), host: new URL(req.url).hostname }, Date.now()));
+      const now = Date.now(), today = __mods['src/coaching-core.js'].tunisNow(now).date;
+      if (fromSite(req) && fullDay !== today) {
+        await later((async () => {
+          const r = await stats.recordVisit(db, { first: input.first === true, referrer: String(input.referrer || '').slice(0, 300), host: new URL(req.url).hostname }, now);
+          if (r.capped) fullDay = today;
+        })());
+      }
       return json({ ok: true });
     }
     if (input.action === 'quote') {

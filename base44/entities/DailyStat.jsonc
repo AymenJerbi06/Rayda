@@ -10,7 +10,8 @@
     "date": { "type": "string", "format": "date" },
     "visits": { "type": "integer", "minimum": 0, "default": 0 },
     "newVisitors": { "type": "integer", "minimum": 0, "default": 0 },
-    "sources": { "type": "object", "description": "Visits by source: Instagram, Facebook, TikTok, Google, WhatsApp, direct, autre" }
+    "sources": { "type": "object", "description": "Visits by source: Instagram, Facebook, TikTok, Google, WhatsApp, direct, autre" },
+    "capped": { "type": "boolean", "description": "The day reached the most visits counted in a day: its number may be inflated" }
   },
   "required": ["date"],
   "rls": {

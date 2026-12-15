@@ -9,7 +9,12 @@ const root = document.querySelector('[data-coaching]');
 const ar = root?.dataset.lang === 'ar';
 // Konnect or the demo step: the server says which, with the agenda and with each booking.
 let live = false;
+// The time this browser holds while paying: its booking's id and the key the server gave with the hold (letting the
+// time go, or the demo step, needs the key). Kept for this tab only.
 const HOLD_KEY = 'coaching-hold';
+function heldHold() {
+  try { const held = JSON.parse(sessionStorage.getItem(HOLD_KEY) || 'null'); return held && held.id ? held : null; } catch { return null; }
+}
 
 const T = ar ? {
   months: ['جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان', 'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
@@ -371,23 +376,25 @@ async function bookPage() {
       showError(T.errors[result.reason] || T.errors.closed);
       return;
     }
-    try { sessionStorage.setItem(HOLD_KEY, result.booking.id); } catch { /* the hold still stands */ }
-    const payAt = result.payUrl || paymentUrl(result.booking, lang);
+    try { sessionStorage.setItem(HOLD_KEY, JSON.stringify({ id: result.booking.id, key: result.key })); } catch { /* the hold still stands */ }
+    // The site's own payment step gets the key after « # », which never leaves the browser.
+    const own = result.payUrl || paymentUrl(result.booking, lang);
+    const payAt = own.startsWith('/') && result.key ? own + '#' + encodeURIComponent(result.key) : own;
     window.IssolatejLeaf ? window.IssolatejLeaf.go(payAt, payButton) : (location.href = payAt);
   });
 
   // A slot this visitor is already holding (they came back from the payment page): continue or let it go.
   async function heldSlot() {
-    let id = null;
-    try { id = sessionStorage.getItem(HOLD_KEY); } catch { /* nothing held */ }
-    if (!id || params.get('annule')) return false;
+    const held = heldHold();
+    if (!held || params.get('annule')) return false;
+    const { id, key } = held;
     const booking = await store.booking(id);
     if (!booking || bookingState(booking, Date.now()) !== 'pending') return false;
     const actions = document.createElement('div');
     actions.className = 'c-notice-actions';
     actions.innerHTML = `<a class="g-button" href="${paymentUrl(booking, lang)}">${T.resume} ${arrow}</a><button type="button" class="g-text-link">${T.release}</button>`;
     actions.querySelector('button').addEventListener('click', async () => {
-      await store.cancel(id, 'client');
+      await store.cancel(id, key);
       try { sessionStorage.removeItem(HOLD_KEY); } catch { /* gone anyway */ }
       root.querySelector('.c-notice')?.remove();
       await load(); render();
@@ -433,6 +440,11 @@ async function bookPage() {
 async function payPage() {
   const body = root.querySelector('[data-pay-body]');
   const id = new URLSearchParams(location.search).get('r');
+  // The hold's key: after « # » in the address, or kept by this tab when it held the time.
+  const held = heldHold();
+  let key = '';
+  try { key = decodeURIComponent(location.hash.slice(1)); } catch { /* a broken address: the tab's copy below */ }
+  if (!key && held && held.id === id) key = held.key || '';
   let timer = null;
   const backLink = `<a class="g-button" href="${bookHref}">${T.back} ${arrow}</a>`;
   const message = text => { clearInterval(timer); body.innerHTML = `<p class="c-message">${esc(text)}</p>${backLink}`; };
@@ -462,14 +474,14 @@ async function payPage() {
       clearInterval(timer);
       body.querySelector('.c-demo-pay').replaceChildren(loader(T.confirming));
       await new Promise(resolve => setTimeout(resolve, 1100)); // the time a payment page takes to answer
-      const result = await store.confirm(booking.id);
-      if (!result.ok) return message(result.reason === 'conflict' ? T.conflict : result.reason === 'cancelled' ? T.cancelled : T.expired);
+      const result = await store.confirm(booking.id, key);
+      if (!result.ok) return message(result.reason === 'conflict' ? T.conflict : result.reason === 'cancelled' ? T.cancelled : result.reason === 'key' ? T.missing : T.expired);
       try { sessionStorage.removeItem(HOLD_KEY); } catch { /* nothing to clear */ }
       go(confirmationUrl(booking, lang), from);
     });
     body.querySelector('[data-pay-cancel]').addEventListener('click', async event => {
       clearInterval(timer);
-      await store.cancel(booking.id, 'client');
+      await store.cancel(booking.id, key);
       try { sessionStorage.removeItem(HOLD_KEY); } catch { /* nothing to clear */ }
       go(bookHref + '?annule=1', event.currentTarget);
     });

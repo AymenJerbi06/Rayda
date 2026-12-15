@@ -88,7 +88,14 @@ function relayOn(mode = { send: 'ok', status: 'ok' }) {
     return answer(200, { ok: true, id });
   };
 }
-const watchdog = async () => (await handlers.notifyWatchdog(new Request(site + '/functions/notifyWatchdog', { method: 'POST' }))).json();
+// The watchdog as Rayda runs it (at will); anyone else runs it once a minute at most (checked below).
+const watchdog = async () => (await handlers.notifyWatchdog(new Request(site + '/functions/notifyWatchdog', { method: 'POST', headers: asRayda }))).json();
+// The clock set to a day and an hour in Tunis (UTC+1), for the scheduled functions, then put back.
+const realNow = Date.now;
+const tunisAt = (date, hour) => Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10), hour - 1);
+async function onClock(ms, fn) { Date.now = () => ms; try { return await fn(); } finally { Date.now = realNow; } }
+const THIS_MONDAY = weekOf(tunisNow(Date.now()).date), SATURDAY = addDays(THIS_MONDAY, 5), SUNDAY = addDays(THIS_MONDAY, 6);
+const scheduled = (name, headers = {}) => handlers[name](new Request(site + '/functions/' + name, { method: 'POST', headers })).then(r => r.json());
 const bracelet = { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1 }], client };
 const minutesAgo = m => Date.now() - m * 60000;
 
@@ -229,6 +236,17 @@ await check('watchdog: a message cut short is sent again later; a fresh one is l
   tables.Notification.splice(tables.Notification.findIndex(x => x.id === fresh.id), 1);
 });
 
+await check('watchdog: anyone but Rayda runs it once a minute at most; Rayda at will (15 December)', async () => {
+  delete tables.ShopSettings[0].watchdogAt;
+  const first = await scheduled('notifyWatchdog');
+  assert.equal(first.ok, true); assert.equal(first.skipped, undefined);
+  assert.equal((await scheduled('notifyWatchdog')).skipped, 'recent');
+  assert.equal((await watchdog()).skipped, undefined);
+  tables.ShopSettings[0].watchdogAt = Date.now() - 61000;
+  assert.equal((await scheduled('notifyWatchdog')).skipped, undefined);
+  assert.equal((await scheduled('notifyWatchdog', { 'x-test-user': '1' })).skipped, 'recent');
+});
+
 /* ---------------------------------------------------------------- the admin: Rayda only */
 await check('admin: signed out 401, another user 403, Rayda in', async () => {
   assert.equal((await admin({ action: 'orders' }, {})).status, 401);
@@ -304,6 +322,7 @@ await check('coaching: a hold, then the agenda shows the time taken, anonymously
   const res = await post('coaching', { action: 'hold', minutes: 60, date: MONDAY, start, client: { name: 'A B', phone: '20123456', email: 'a@b.tn' } });
   held = await res.json();
   assert.equal(res.status, 200, JSON.stringify(held)); assert.equal(held.payUrl, '/coaching/paiement/?r=' + held.booking.id); assert.equal(held.provider, 'demo');
+  assert.equal(typeof held.key, 'string'); assert.ok(held.key.length >= 32); assert.notEqual(held.key, held.booking.id);
   const busy = (await (await post('coaching', { action: 'agenda' })).json()).busy;
   assert.equal(busy.length, 1); assert.deepEqual(Object.keys(busy[0]).sort(), ['date', 'endMs', 'holdUntil', 'startMs', 'status']);
   assert.equal((await post('coaching', { action: 'hold', minutes: 60, date: MONDAY, start, client: { name: 'C D', phone: '20123457' } })).status, 409);
@@ -311,19 +330,34 @@ await check('coaching: a hold, then the agenda shows the time taken, anonymously
 await check('coaching: the payment page reads its booking, without the client', async () => {
   const r = await (await post('coaching', { action: 'status', id: held.booking.id })).json();
   assert.equal(r.state, 'pending'); assert.equal(r.booking.price, 90); assert.equal(r.booking.payUrl, held.payUrl); assert.equal(r.booking.client, undefined);
+  assert.equal(JSON.stringify(r).includes(held.key), false, 'never the hold\'s key');
+});
+await check('coaching: without the hold\'s key, no one else can let the time go or book it (15 December)', async () => {
+  const before = mails.length;
+  assert.equal((await post('coaching', { action: 'confirmDemo', id: held.booking.id })).status, 403);
+  assert.equal((await post('coaching', { action: 'confirmDemo', id: held.booking.id, key: 'not-the-key' })).status, 403);
+  assert.equal((await post('coaching', { action: 'cancel', id: held.booking.id })).status, 403);
+  assert.equal((await post('coaching', { action: 'cancel', id: held.booking.id, key: 'not-the-key' })).status, 403);
+  await settle();
+  assert.equal(tables.CoachingBooking.find(b => b.id === held.booking.id).status, 'pending'); assert.equal(mails.length, before);
 });
 await check('coaching: the demo step books the session and Rayda is told it was not paid', async () => {
   const before = mails.length;
-  const res = await post('coaching', { action: 'confirmDemo', id: held.booking.id });
+  const res = await post('coaching', { action: 'confirmDemo', id: held.booking.id, key: held.key });
   assert.equal(res.status, 200); await settle();
   assert.equal(tables.CoachingBooking.find(b => b.id === held.booking.id).status, 'confirmed');
   assert.equal(mails.length, before + 1); assert.match(mails.at(-1).subject, /aperçu, non payée/);
-  await post('coaching', { action: 'confirmDemo', id: held.booking.id }); await settle();
+  await post('coaching', { action: 'confirmDemo', id: held.booking.id, key: held.key }); await settle();
   assert.equal(mails.length, before + 1);
+});
+await check('coaching: Konnect\'s secrets holding « en-attente » keep the demo step (15 December)', async () => {
+  secretValues = { KONNECT_API_KEY: 'en-attente', KONNECT_WALLET_ID: 'en-attente', KONNECT_API_URL: 'en-attente' };
+  try { assert.equal((await (await post('coaching', { action: 'agenda' })).json()).payment, 'demo'); }
+  finally { secretValues = {}; }
 });
 await check('coaching: with Konnect\'s keys, the demo step is refused', async () => {
   secretValues = { KONNECT_API_KEY: 'test', KONNECT_WALLET_ID: 'w1' };
-  try { assert.equal((await post('coaching', { action: 'confirmDemo', id: held.booking.id })).status, 403); }
+  try { assert.equal((await post('coaching', { action: 'confirmDemo', id: held.booking.id, key: held.key })).status, 403); }
   finally { secretValues = {}; }
 });
 await check('admin: the coaching page reads every booking with its client, saves hours, cancels', async () => {
@@ -353,15 +387,22 @@ await check('konnectWebhook: with Konnect keys, a verified payment confirms the 
     assert.equal(mails.length, before + 1); assert.match(mails.at(-1).subject, /Coaching réservé/);
   } finally { globalThis.fetch = realFetch; secretValues = {}; }
 });
+// A week ten weeks ahead, so next week stays unconfirmed for the reminder below, whatever today is.
+const LATER = addDays(MONDAY, 70);
 await check('coaching: confirming a week is Rayda\'s only', async () => {
-  assert.equal((await post('coaching', { action: 'confirmWeek', week: '2026-12-21', days: [] })).status, 403);
-  assert.equal((await admin({ action: 'confirmWeek', week: '2026-12-21', days: [] })).status, 200);
-  assert.deepEqual(tables.CoachingSettings[0].confirmedWeeks, ['2026-12-21']);
+  assert.equal((await post('coaching', { action: 'confirmWeek', week: LATER, days: [] })).status, 403);
+  assert.equal((await admin({ action: 'confirmWeek', week: LATER, days: [] })).status, 200);
+  assert.deepEqual(tables.CoachingSettings[0].confirmedWeeks, [LATER]);
 });
-await check('agendaReminder: on Sunday, once, only while next week isn\'t online', async () => {
+await check('agendaReminder: on Sunday from 11:00, once, only while next week isn\'t online; another time, only Rayda runs it', async () => {
   const before = mails.length;
-  await handlers.agendaReminder(new Request(site + '/functions/agendaReminder', { method: 'POST' }));
-  await handlers.agendaReminder(new Request(site + '/functions/agendaReminder', { method: 'POST' }));
+  assert.equal((await onClock(tunisAt(SATURDAY, 12), () => scheduled('agendaReminder'))).skipped, 'not_now');
+  assert.equal((await onClock(tunisAt(SUNDAY, 10), () => scheduled('agendaReminder'))).skipped, 'not_now');
+  assert.equal((await onClock(tunisAt(SUNDAY, 10), () => scheduled('agendaReminder', { 'x-test-user': '1' }))).skipped, 'not_now');
+  assert.equal(mails.length, before);
+  await onClock(tunisAt(SUNDAY, 12), () => scheduled('agendaReminder'));
+  assert.equal((await onClock(tunisAt(SUNDAY, 12) + 60000, () => scheduled('agendaReminder'))).already, true);
+  assert.equal((await scheduled('agendaReminder', asRayda)).already, true, 'Rayda too: once a week');
   const sent = mails.slice(before);
   assert.equal(sent.length, 1); assert.match(sent[0].subject, /Vos horaires de la semaine du \d\d\/\d\d/);
   assert.match(sent[0].body, /ne sont pas encore en ligne/); assert.match(sent[0].body, /lundi \d\d\/\d\d : /);
@@ -370,13 +411,14 @@ await check('agendaReminder: on Sunday, once, only while next week isn\'t online
 /* ---------------------------------------------------------------- her agent at work: « assistant » */
 const ask = async (body, headers = asRayda) => { const res = await post('assistant', body, headers); return { status: res.status, body: await res.json() }; };
 const nextMonday = () => { const d = new Date(Date.now() + 3600000); const day = d.getUTCDay(); const monday = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((day + 6) % 7) + 7)); return monday.toISOString().slice(0, 10); };
-await check('assistant: only Rayda; the key works only once it is a secret', async () => {
+await check('assistant: only Rayda, by her login; no key opens it, even one saved as a secret (15 December)', async () => {
   assert.equal((await ask({ action: 'help' }, {})).status, 401);
   assert.equal((await ask({ action: 'help' }, { 'x-test-user': '1' })).status, 403);
-  assert.equal((await ask({ action: 'help', key: 'k-123' }, {})).status, 401);
   secretValues = { ASSISTANT_KEY: 'k-123' };
-  try { assert.equal((await ask({ action: 'help', key: 'k-123' }, {})).status, 200); assert.equal((await ask({ action: 'help', key: 'nope' }, {})).status, 401); }
-  finally { secretValues = {}; }
+  try {
+    assert.equal((await ask({ action: 'help', key: 'k-123' }, {})).status, 401);
+    assert.equal((await ask({ action: 'help' }, { 'x-assistant-key': 'k-123' })).status, 401);
+  } finally { secretValues = {}; }
   const wrapped = (await ask({ payload: { action: 'pending' } })).body;
   assert.equal(wrapped.ok, true); assert.match(wrapped.say, /attend|Aucune commande/);
   const viaGet = await handlers.assistant(new Request(site + '/functions/assistant?action=pending', { method: 'GET', headers: asRayda }));
@@ -443,12 +485,15 @@ await check('assistant: her hours in her own words go online for next week; the 
   assert.deepEqual(agenda.exceptions.find(e => e.date === monday).ranges, [['10:00', '13:00'], ['15:00', '18:00']]);
   assert.match((await ask({ action: 'week' })).body.say, /\(en ligne\)/);
   // Online already: the Sunday reminder stays quiet.
-  assert.equal((await (await handlers.agendaReminder(new Request(site + '/functions/agendaReminder', { method: 'POST' }))).json()).online, true);
+  assert.equal((await scheduled('agendaReminder', asRayda)).online, true);
 });
-await check('visits: once per session, from the page that sent it; the week\'s numbers add them up', async () => {
-  await post('shop', { action: 'visit', first: true, referrer: 'https://l.instagram.com/?u=x' });
-  await post('shop', { action: 'visit', first: false, referrer: '' });
-  await post('shop', { action: 'visit', first: true, referrer: 'https://www.facebook.com/' });
+await check('visits: once per session, from the site\'s own pages only; the week\'s numbers add them up', async () => {
+  await post('shop', { action: 'visit', first: true, referrer: 'https://l.instagram.com/?u=x' }, { origin: site });
+  await post('shop', { action: 'visit', first: false, referrer: '' }, { origin: 'https://issolatej.com' });
+  await post('shop', { action: 'visit', first: true, referrer: 'https://www.facebook.com/' }, { referer: site + '/boutique/' });
+  // Not from one of the site's pages: another site's page, or no page at all (a script). Not counted (15 December).
+  await post('shop', { action: 'visit', first: true, referrer: '' }, { origin: 'https://elsewhere.example' });
+  await post('shop', { action: 'visit', first: true, referrer: '' });
   await settle();
   const day = tables.DailyStat.at(-1);
   assert.deepEqual([day.visits, day.newVisitors, day.sources], [3, 2, { Instagram: 1, direct: 1, Facebook: 1 }]);
@@ -456,10 +501,14 @@ await check('visits: once per session, from the page that sent it; the week\'s n
   const r = (await ask({ action: 'report', from: today, to: today })).body;
   assert.match(r.say, /• Visites : 3 \(dont 2 premières visites\)/); assert.match(r.say, /• Commandes : \d+/); assert.match(r.say, /Les plus commandés : Bracelet Énergie Amour/);
 });
-await check('weeklyReport: on Saturday, the week\'s numbers and the question about her hours, once', async () => {
+await check('weeklyReport: on Saturday from 09:00, the week\'s numbers and the question about her hours, once; another time, only Rayda runs it', async () => {
   const before = mails.length;
-  await handlers.weeklyReport(new Request(site + '/functions/weeklyReport', { method: 'POST' }));
-  await handlers.weeklyReport(new Request(site + '/functions/weeklyReport', { method: 'POST' }));
+  assert.equal((await onClock(tunisAt(SATURDAY, 8), () => scheduled('weeklyReport'))).skipped, 'not_now');
+  assert.equal((await onClock(tunisAt(SUNDAY, 10), () => scheduled('weeklyReport'))).skipped, 'not_now');
+  assert.equal(mails.length, before);
+  await onClock(tunisAt(SATURDAY, 10), () => scheduled('weeklyReport'));
+  assert.equal((await onClock(tunisAt(SATURDAY, 10) + 60000, () => scheduled('weeklyReport'))).already, true);
+  assert.equal((await scheduled('weeklyReport', asRayda)).already, true, 'Rayda too: once a week');
   const sent = mails.slice(before);
   assert.equal(sent.length, 1); assert.match(sent[0].subject, /^Votre semaine sur Issolatej, et vos horaires du \d\d\/\d\d$/);
   assert.match(sent[0].body, /• Visites : /); assert.match(sent[0].body, /• Montant des commandes confirmées : \d+ TND/);
@@ -468,6 +517,17 @@ await check('weeklyReport: on Saturday, the week\'s numbers and the question abo
   assert.match(sent[0].body, /lundi \d\d\/\d\d : 10:00–13:00, 15:00–18:00/);
   assert.match(sent[0].body, /Pour les changer : https:\/\/issolatej\.base44\.app\/admin\/coaching\/\?semaine=/); assert.doesNotMatch(sent[0].body, /Répondez-moi/);
   assert.equal(tables.Notification.at(-1).kind, 'report');
+});
+await check('weeklyReport: when every channel failed, the week is given back and the next run sends it (15 December)', async () => {
+  const nextSaturday = addDays(SATURDAY, 7);
+  const before = mails.length;
+  secretValues = { EMAIL_DOWN: '1' };
+  try { assert.equal((await onClock(tunisAt(nextSaturday, 10), () => scheduled('weeklyReport'))).status, 'failed'); }
+  finally { secretValues = {}; }
+  assert.equal(tables.CoachingSettings[0].reportSentFor, addDays(THIS_MONDAY, 7));
+  assert.equal((await onClock(tunisAt(nextSaturday, 11), () => scheduled('weeklyReport'))).status, 'sent');
+  assert.equal(mails.length, before + 1);
+  assert.equal(tables.CoachingSettings[0].reportSentFor, addDays(THIS_MONDAY, 14));
 });
 await check('every message failed: the backup e-mail down too, the log says so and nothing breaks', async () => {
   secretValues = { EMAIL_DOWN: '1' };

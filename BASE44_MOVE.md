@@ -190,7 +190,9 @@ The rules live in plain files that the site, the admin, the tests and the server
     and `GET /payments/:id`.
   - The webhook asks Konnect again before confirming, and two reports change nothing.
   - Until the keys exist (`KONNECT_API_KEY`, `KONNECT_WALLET_ID`, `KONNECT_API_URL` as Base44 secrets), the site's
-    demo payment step stays.
+    demo payment step stays. Base44's security check wants the three names registered anyway: they hold the
+    placeholder `en-attente` until then (typed by the user, see « Base44's security check » below), which the code
+    reads as « not set ». Rayda's real keys replace it.
   - Another provider (Flouci, Paymee, ClicToPay) would be one more adapter with the same two methods.
 - **Checks:**
   - `node test/backend.test.mjs`: 27 checks, with interleaved requests.
@@ -274,13 +276,15 @@ coaching and admin pages now talk to the functions instead of the browser's `loc
 - **Seeing it on your own computer:** `npm run build`, then `node scripts/preview-server.mjs --port 4180`, then
   http://127.0.0.1:4180. It runs the real functions against data kept in memory, with two pieces counted (« Bracelet
   Énergie Amour » 2 left, « Décor Fleur de Vie dorée » sold out) and the code BIENVENUE10. Admin sign-in for this preview only:
-  `rayda@preview.test`, password `preview`. Messages it would send are listed at `/__preview/mails`. Only this
+  `rayda@preview.test`, with the password the server prints when it starts (new each run; `PREVIEW_PASSWORD=…`
+  sets your own). Messages it would send are listed at `/__preview/mails`. Only this
   computer can open it. To try the relay, start it with `PREVIEW_SECRETS='{"RELAIS_URL":"…","RELAIS_TOKEN":"…"}'`
   pointing at a stand-in (not port 4190: `fetch` refuses it).
 - **Still to set up on Base44 after the push and Publish:**
   - Rayda's account invited to the app as admin, and the backup address saved in the admin.
   - Three workflows: `weeklyReport` on Saturdays at 10:00 (Tunis, 09:00 UTC), `agendaReminder` on Sundays at 12:00
-    (11:00 UTC), `notifyWatchdog` every 15 minutes.
+    (11:00 UTC), `notifyWatchdog` every 15 minutes. Since 15 December the first two act only on their day (Saturday
+    from 09:00, Sunday from 11:00, Tunis time), and the watchdog once a minute at most, unless Rayda runs them.
   - The Konnect keys when Rayda has them. (The agent, its relay and the relay's secrets: done on 11 December, see
     « Rayda's agent » below.)
 
@@ -375,6 +379,40 @@ Tu es la ligne de Rayda avec sa boutique en ligne Issolatej (l’app Issolatej).
 **Still to see with a real order:** whether the agent sees which message she replies to (if not, « OK » confirms
 the only order waiting, and with several it asks which one by the last four characters of its number), and what she
 gets after 24 hours without writing to the agent.
+
+## Base44's security check (15 December 2026)
+
+Before publishing, the user ran Dashboard › Security › « Run Security Scan ». Six findings, and what was done:
+
+- **Secrets the code reads but the app doesn't list** (critical, two findings):
+  - `ASSISTANT_KEY`: the assistant no longer takes a key at all. Only Rayda's Base44 login (role admin) opens it,
+    which is what her agent uses.
+  - `KONNECT_API_KEY`, `KONNECT_WALLET_ID`, `KONNECT_API_URL`: nothing secret was in the code, only the names of
+    keys Rayda doesn't have yet. The user registers the three names in Dashboard › Secrets with the value
+    `en-attente`. The code reads `en-attente` (or `pending`, or nothing) as « not set », so the demo payment step
+    stays until her real keys replace it. Every secret is read through `secret()` in `_adapter.js`.
+- **The local preview's fixed admin token and password** (critical, though it only ever ran on 127.0.0.1): the
+  token and the password are now random for each run; the password is printed when the preview starts.
+- **Functions anyone can call** (low): every function has a public address, so each checks its caller itself.
+  - `admin`, `assistant`: Rayda's login only. `shop`, `konnectWebhook`: public by design (the webhook asks Konnect
+    again before believing it).
+  - `coaching`: a hold now gets its own random key (`holdKey`), answered only to the browser that held the time and
+    kept by that tab (and after « # » in the payment step's address, which never leaves the browser). Letting the
+    time go and the demo step's « payment » need it; the booking's id alone no longer does anything.
+  - `weeklyReport`, `agendaReminder`: only on their day and hour, or run by Rayda, and once a week at most: the week
+    is claimed (`reportSentFor`, `reminderSentFor`) before the message goes, and given back only if every channel
+    failed. Before, a message handed to the agent wasn't « sent » yet, so each call could send it again.
+  - `notifyWatchdog`: once a minute at most for anyone but Rayda (`ShopSettings.watchdogAt`). However often it runs,
+    a message is never sent twice and is tried three times at most.
+- **Visits** (low): counted only when the call names one of the site's pages (Origin or Referer: issolatej.com,
+  its www, the free base44.app address, SITE_URL). A day stops counting at 5,000 (`MAX_VISITS_A_DAY`), is marked
+  `capped`, and the Saturday message says that day's number isn't reliable.
+- **Found while checking it locally:** the coaching page drew every held or booked time as free (the agenda it
+  gets has no ids, and the rule left out the bookings whose id matched « none »); the server still refused them.
+  Fixed in `coaching-core.js`, with a check.
+- **Checks:** the site's 47, the backend's 30, the functions' 44 (the Sunday reminder's check no longer depends on
+  the date), and the preview end to end: a held time booked and let go with its key, refused without it, visits
+  from elsewhere not counted, the old preview password refused.
 
 ## Deploying (from a copy of this repository, logged in with `base44 login`)
 

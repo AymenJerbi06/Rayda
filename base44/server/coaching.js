@@ -28,13 +28,15 @@ export async function availability(db, { minutes, date }, nowMs) {
 // Holding a slot while the client pays. The hold is saved first, then checked against everyone else's: if another
 // hold or booking overlapping it was made first, ours is cancelled at once and the client is told the time was
 // just taken. Two people pressing at the same moment can't both keep the slot.
+// The hold gets its own random key (`holdKey`), given only to the browser that made it: letting the time go, or the
+// demo step's « payment », needs it, so no one else can free or book someone's slot by its id.
 export async function hold(db, request, nowMs, newId) {
   const settings = await settingsOf(db);
   const existing = await bookingsOn(db, [request.date]);
   const result = createHold(settings, existing, request, nowMs, newId());
   if (!result.ok) return result;
   const { id: _draftId, ...draft } = result.booking;
-  const saved = await db.create('CoachingBooking', draft);
+  const saved = await db.create('CoachingBooking', Object.assign(draft, { holdKey: newId() }));
   const mine = Object.assign({}, result.booking, saved, { id: saved.id });
   const rivals = (await bookingsOn(db, [request.date])).filter(b => b.id !== mine.id && active(b, nowMs) && overlaps(b, mine));
   if (rivals.some(b => b.status === 'confirmed' || before(b, mine) < 0)) {
@@ -59,10 +61,14 @@ export async function confirm(db, bookingId, payment, nowMs) {
   return { ok: true, booking: saved, newlyConfirmed: true };
 }
 
-// The client gives up on paying (only a hold), or Rayda cancels from the admin (any booking).
-export async function cancel(db, bookingId, by, nowMs) {
+// The key a hold was given, as the browser that made it sends it back.
+export const holdKeyMatches = (booking, key) => !!booking?.holdKey && typeof key === 'string' && key === booking.holdKey;
+
+// The client gives up on paying (only a hold, with its key), or Rayda cancels from the admin (any booking).
+export async function cancel(db, bookingId, by, nowMs, key) {
   const booking = await db.get('CoachingBooking', bookingId);
   if (!booking) return { ok: false, reason: 'missing' };
+  if (by !== 'rayda' && !holdKeyMatches(booking, key)) return { ok: false, reason: 'key' };
   if (by !== 'rayda' && booking.status !== 'pending') return { ok: false, reason: 'not_allowed' };
   const result = cancelBooking([booking], bookingId, by, nowMs);
   await db.update('CoachingBooking', bookingId, { status: 'cancelled', cancelledAt: nowMs, cancelledBy: by });

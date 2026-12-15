@@ -1,5 +1,19 @@
 // ---- « shop »: public. POST { action: 'state' } · { action: 'quote' | 'order', items, promoCode, client, lang } ·
 // { action: 'visit', first, referrer } (once per browser session, from every page)
+
+// A visit counts only when the call comes from one of the site's own pages: the browser names the page's address
+// (Origin), and a page elsewhere can't change it. Calls made outside a browser could still pretend: the daily ceiling
+// (stats.js) bounds those, and once a day reaches it, this copy of the function stops asking for the rest of that day.
+const SITE_HOSTS = ['issolatej.com', 'www.issolatej.com', 'issolatej-a4401c64.base44.app'];
+function fromSite(req) {
+  let host = '';
+  try { host = new URL(req.headers.get('origin') || req.headers.get('referer') || '').hostname.toLowerCase(); } catch { return false; }
+  const own = SITE_HOSTS.concat(new URL(req.url).hostname.toLowerCase());
+  try { own.push(new URL(secret('SITE_URL')).hostname.toLowerCase()); } catch { /* no SITE_URL yet */ }
+  return own.includes(host);
+}
+let fullDay = '';
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const base44 = createClientFromRequest(req);
@@ -10,7 +24,13 @@ Deno.serve(async (req) => {
     if (input.action === 'state') return json(await shop.publicState(db));
     // A visit, for Rayda's weekly numbers: no name, no address, only the day and where it came from.
     if (input.action === 'visit') {
-      await later(stats.recordVisit(db, { first: input.first === true, referrer: String(input.referrer || '').slice(0, 300), host: new URL(req.url).hostname }, Date.now()));
+      const now = Date.now(), today = __mods['src/coaching-core.js'].tunisNow(now).date;
+      if (fromSite(req) && fullDay !== today) {
+        await later((async () => {
+          const r = await stats.recordVisit(db, { first: input.first === true, referrer: String(input.referrer || '').slice(0, 300), host: new URL(req.url).hostname }, now);
+          if (r.capped) fullDay = today;
+        })());
+      }
       return json({ ok: true });
     }
     if (input.action === 'quote') {

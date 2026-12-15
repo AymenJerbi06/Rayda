@@ -7,7 +7,8 @@ import * as shop from '../base44/server/shop.js';
 import * as coaching from '../base44/server/coaching.js';
 import { webhookRef } from '../base44/server/payments.js';
 import { agentText } from '../base44/server/notify.js';
-import { DEFAULT_COACHING, weekOf, addDays, tunisNow, instant } from '../src/coaching-core.js';
+import * as stats from '../base44/server/stats.js';
+import { DEFAULT_COACHING, weekOf, addDays, tunisNow, instant, daySlots } from '../src/coaching-core.js';
 
 const sandbox = { window: {} };
 vm.runInNewContext(readFileSync(new URL('../src/catalog.js', import.meta.url), 'utf8'), sandbox);
@@ -248,11 +249,23 @@ await check('a late payment for a slot someone else took is flagged for a refund
   assert.equal(late.reason, 'conflict');
   assert.equal(db.tables.CoachingBooking.find(x => x.id === first.booking.id).status, 'conflict');
 });
+await check('only the browser that held a time can let it go: the hold\'s key, not its id (15 December)', async () => {
+  const db = await agenda();
+  const h = await coaching.hold(db, req('10:00'), NOW, newId);
+  assert.ok(h.ok, h.reason); assert.ok(h.booking.holdKey); assert.notEqual(h.booking.holdKey, h.booking.id);
+  assert.equal((await coaching.cancel(db, h.booking.id, 'client', NOW)).reason, 'key');
+  assert.equal((await coaching.cancel(db, h.booking.id, 'client', NOW, 'someone-else')).reason, 'key');
+  assert.equal(db.tables.CoachingBooking.find(x => x.id === h.booking.id).status, 'pending');
+  assert.ok((await coaching.cancel(db, h.booking.id, 'client', NOW, h.booking.holdKey)).ok);
+  assert.equal((await coaching.status(db, h.booking.id, NOW)).booking.holdKey, undefined, 'the payment page never sees the key');
+  const a = await coaching.agenda(db, NOW);
+  assert.equal(JSON.stringify(a).includes(h.booking.holdKey), false);
+});
 await check('a client can drop only a hold; Rayda can cancel a paid session and its slot comes back', async () => {
   const db = await agenda();
   const h = await coaching.hold(db, req('17:00'), NOW, newId);
   await coaching.confirm(db, h.booking.id, { ref: 'p3' }, NOW);
-  assert.equal((await coaching.cancel(db, h.booking.id, 'client', NOW)).reason, 'not_allowed');
+  assert.equal((await coaching.cancel(db, h.booking.id, 'client', NOW, h.booking.holdKey)).reason, 'not_allowed');
   assert.ok((await coaching.cancel(db, h.booking.id, 'rayda', NOW)).ok);
   assert.equal(slot(await coaching.availability(db, { minutes: 60, date: monday }, NOW), '17:00').status, 'free');
 });
@@ -269,6 +282,9 @@ await check('the public agenda holds the times taken, not who took them, nor Ray
   db.tables.CoachingSettings[0].exceptions = [{ date: '2026-12-25', closed: true, note: 'Congé' }];
   const a = await coaching.agenda(db, NOW);
   assert.equal(a.busy.length, 1); assert.equal(a.busy[0].client, undefined); assert.equal(a.busy[0].id, undefined);
+  // The page draws the times from that copy: the held time shows as taken there too (15 December: it showed free).
+  assert.equal(daySlots(settings, a.busy, monday, 60, NOW).find(x => x.start === '10:00').status, 'taken');
+  assert.equal(daySlots(settings, a.busy, monday, 60, NOW).find(x => x.start === '11:00').status, 'free');
   assert.deepEqual(a.settings.exceptions, [{ date: '2026-12-25', closed: true }]);
 });
 await check('weekly confirmation: a week opens only once Rayda confirms it; a day she changes wins', async () => {
@@ -294,6 +310,25 @@ await check('the payment reference is read from the webhook address', async () =
 await check('the text Rayda reads on WhatsApp starts with the subject, never twice', async () => {
   assert.equal(agentText({ subject: 'Nouvelle commande IS-1', body: 'Nouvelle commande IS-1\n• Collier' }), 'Nouvelle commande IS-1\n• Collier');
   assert.equal(agentText({ subject: 'Message de test', body: 'Bonjour' }), 'Message de test\n\nBonjour');
+});
+
+// ---------------------------------------------------------------- visits
+await check('visits: a day stops counting at its ceiling, and the report says that day isn\'t reliable (15 December)', async () => {
+  const db = memoryDb();
+  const today = tunisNow(NOW).date;
+  await stats.recordVisit(db, { first: true, referrer: 'https://www.instagram.com/', host: 'issolatej.com' }, NOW);
+  assert.deepEqual([db.tables.DailyStat[0].visits, db.tables.DailyStat[0].sources], [1, { Instagram: 1 }]);
+  db.tables.DailyStat[0].visits = stats.MAX_VISITS_A_DAY;
+  const r = await stats.recordVisit(db, { first: true, referrer: '', host: 'issolatej.com' }, NOW);
+  assert.deepEqual(r, { ok: false, capped: true });
+  assert.deepEqual([db.tables.DailyStat[0].visits, db.tables.DailyStat[0].newVisitors, db.tables.DailyStat[0].capped], [stats.MAX_VISITS_A_DAY, 1, true]);
+  const n = await stats.numbers(db, today, today);
+  assert.deepEqual(n.capped, [today]);
+  const day = today.slice(8) + '/' + today.slice(5, 7);
+  assert.ok(stats.reportLines(n).includes('• Le ' + day + ', le compteur des visites a atteint son plafond : le nombre de ce jour n’est pas fiable.'));
+  assert.ok(stats.reportLines(Object.assign({}, n, { capped: ['2026-12-08', '2026-12-09', '2026-12-10'] }))
+    .includes('• Les 08/12, 09/12 et 10/12, le compteur des visites a atteint son plafond : le nombre de ces jours n’est pas fiable.'));
+  assert.equal(stats.reportLines(Object.assign({}, n, { capped: [] })).some(l => l.includes('plafond')), false);
 });
 
 console.log(`backend checks: ${pass} passed, ${fail} failed`);

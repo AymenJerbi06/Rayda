@@ -20,6 +20,10 @@ export function sourceOf(referrer, ownHost) {
   return 'autre';
 }
 
+// The most visits counted in one day: far above the shop's real days, it bounds what calls made outside the site could
+// add. Past it, nothing more is counted that day, and the day is marked so the report says its number isn't reliable.
+export const MAX_VISITS_A_DAY = 5000;
+
 // One more visit today (Tunis time). Each write holds only if the count read is still there, so two visits at the same
 // moment are both counted; two first visits of a day can make two rows, which the report adds up.
 export async function recordVisit(db, { first, referrer, host }, nowMs) {
@@ -28,6 +32,10 @@ export async function recordVisit(db, { first, referrer, host }, nowMs) {
   for (let tries = 0; tries < 4; tries++) {
     const row = (await db.list('DailyStat', { date }))[0];
     if (!row) { await db.create('DailyStat', { date, visits: 1, newVisitors: first ? 1 : 0, sources: { [source]: 1 } }); return { ok: true }; }
+    if ((row.visits || 0) >= MAX_VISITS_A_DAY) {
+      if (!row.capped) await db.update('DailyStat', row.id, { capped: true });
+      return { ok: false, capped: true };
+    }
     const sources = Object.assign({}, row.sources || {});
     sources[source] = (sources[source] || 0) + 1;
     const next = { visits: (row.visits || 0) + 1, newVisitors: (row.newVisitors || 0) + (first ? 1 : 0), sources };
@@ -54,6 +62,7 @@ export async function numbers(db, from, to) {
   const visits = days.reduce((n, d) => n + (d.visits || 0), 0);
   return {
     from, to, visits, newVisitors: days.reduce((n, d) => n + (d.newVisitors || 0), 0), sources,
+    capped: [...new Set(days.filter(d => d.capped).map(d => d.date))].sort(),
     orders: placed.length,
     confirmed: placed.filter(o => o.status === 'Confirmée' || o.status === 'Livrée').length,
     cancelled: placed.length - kept.length,
@@ -74,6 +83,10 @@ export function reportLines(n) {
   lines.push('• Visites : ' + n.visits + (n.newVisitors ? ' (dont ' + n.newVisitors + ' première' + (n.newVisitors > 1 ? 's' : '') + ' visite' + (n.newVisitors > 1 ? 's' : '') + ')' : ''));
   const from = Object.entries(n.sources).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
   if (from.length && n.visits) lines.push('• Elles viennent de : ' + from.map(([k, v]) => k + ' ' + Math.round(v / n.visits * 100) + ' %').join(', '));
+  // A day whose count reached the ceiling: calls from outside the site may have inflated it.
+  const capped = (n.capped || []).map(ddmm);
+  if (capped.length) lines.push('• ' + (capped.length > 1 ? 'Les ' + capped.slice(0, -1).join(', ') + ' et ' + capped.at(-1) : 'Le ' + capped[0])
+    + ', le compteur des visites a atteint son plafond : le nombre de ' + (capped.length > 1 ? 'ces jours' : 'ce jour') + ' n’est pas fiable.');
   lines.push('• Commandes : ' + n.orders + (n.orders ? ' (' + [n.confirmed + ' confirmée' + (n.confirmed > 1 ? 's' : ''), n.cancelled ? n.cancelled + ' annulée' + (n.cancelled > 1 ? 's' : '') : '', n.orders - n.confirmed - n.cancelled ? (n.orders - n.confirmed - n.cancelled) + ' en attente' : ''].filter(Boolean).join(', ') + ')' : ''));
   if (n.conversion != null && n.orders) lines.push('• ' + String(n.conversion).replace('.', ',') + ' % des visites ont commandé');
   lines.push('• Montant des commandes confirmées : ' + n.revenue + ' TND');

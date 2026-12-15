@@ -81,6 +81,10 @@
         }
       }
     },
+    "holdKey": {
+      "type": "string",
+      "description": "The hold's own random key, given only to the browser that made it: letting the time go or the demo step needs it"
+    },
     "lang": {
       "type": "string",
       "enum": [

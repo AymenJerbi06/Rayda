@@ -3,9 +3,12 @@
 // - The pages are served from dist/ the way Base44 serves them (each address from its own folder, /x → /x/, 404).
 // - /functions/<name> runs the real generated functions (base44/functions/*/entry.ts) against an in-memory stand-in
 //   for Base44: its entities, its e-mail (kept in a list at /__preview/mails), its secrets and its sign-in.
-// - Sign-in: e-mail rayda@preview.test, password « preview » (an admin); « Continuer avec Google » signs in as her too.
+// - Sign-in: e-mail rayda@preview.test and the password printed when it starts, new each run (PREVIEW_PASSWORD sets
+//   your own); « Continuer avec Google » signs in as her too. Its admin token is new each run as well: nothing here is
+//   a fixed password, and none of it works anywhere but this preview.
 // Nothing here reaches Base44, Konnect or anyone's inbox.
 import { createServer } from 'node:http';
+import { randomBytes } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +18,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
 const port = Number(process.argv[process.argv.indexOf('--port') + 1]) || 4180;
-const ADMIN_TOKEN = 'preview-admin', ADMIN = { role: 'admin', full_name: 'Rayda (aperçu)', email: 'rayda@preview.test' };
+const ADMIN_TOKEN = 'preview-' + randomBytes(24).toString('base64url'), ADMIN = { role: 'admin', full_name: 'Rayda (aperçu)', email: 'rayda@preview.test' };
+const ADMIN_PASSWORD = process.env.PREVIEW_PASSWORD || randomBytes(9).toString('base64url');
 
 /* ---------------------------------------------------------------- the stand-in for Base44 */
 const tables = {}; let n = 0; const mails = [];
@@ -91,7 +95,7 @@ const server = createServer(async (req, res) => {
     if (/^\/api\/apps\/[^/]+\/auth\/login$/.test(url.pathname) && req.method === 'POST') {
       const chunks = []; for await (const c of req) chunks.push(c);
       const { email, password } = JSON.parse(Buffer.concat(chunks).toString() || '{}');
-      const ok = String(email).toLowerCase() === ADMIN.email && password === 'preview';
+      const ok = String(email).toLowerCase() === ADMIN.email && password === ADMIN_PASSWORD;
       res.writeHead(ok ? 200 : 401, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(ok ? { access_token: ADMIN_TOKEN, user: ADMIN } : { detail: 'Invalid credentials' }));
       return;
@@ -111,4 +115,4 @@ const server = createServer(async (req, res) => {
   }
 });
 // Only this computer can open it (127.0.0.1), not the rest of the network.
-server.listen(port, '127.0.0.1', () => console.log('Issolatej preview: http://127.0.0.1:' + port + '/  ·  admin: rayda@preview.test / preview'));
+server.listen(port, '127.0.0.1', () => console.log('Issolatej preview: http://127.0.0.1:' + port + '/  ·  admin: rayda@preview.test / ' + ADMIN_PASSWORD));

@@ -17,6 +17,10 @@
       "type": "boolean",
       "default": true,
       "description": "Messages go to Rayda through her agent first"
+    },
+    "watchdogAt": {
+      "type": "number",
+      "description": "When the message watchdog last ran (it runs once a minute at most, unless Rayda runs it)"
     }
   },
   "rls": {

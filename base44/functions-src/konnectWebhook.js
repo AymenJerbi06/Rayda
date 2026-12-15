@@ -6,7 +6,7 @@ Deno.serve(async (req) => {
   const ref = payments.webhookRef(req.url);
   if (!ref) return json({ error: 'no payment reference' }, 400);
   try {
-    const provider = paymentProvider((secrets.get('SITE_URL') || new URL(req.url).origin).replace(/\/$/, ''));
+    const provider = paymentProvider(siteOrigin(req));
     const check = await provider.verify(ref);
     if (!check.paid || !check.orderId) return json({ ok: true, paid: false });
     const r = await coaching.confirm(db, check.orderId, { provider: provider.name, ref, amount: check.amount }, Date.now());

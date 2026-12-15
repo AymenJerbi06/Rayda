@@ -90,9 +90,10 @@ export function bookingState(booking, nowMs) {
 }
 const takesTime = (booking, nowMs) => { const state = bookingState(booking, nowMs); return state === 'confirmed' || state === 'pending'; };
 
-// The time each paid or being-paid session keeps out of the agenda, pause included.
+// The time each paid or being-paid session keeps out of the agenda, pause included. The page's copy of the agenda has
+// no ids (who booked stays private), so only a booking being checked against the others is left out, by its id.
 function busyTimes(bookings, nowMs, bufferMinutes, exceptId) {
-  return (bookings || []).filter(b => b.id !== exceptId && takesTime(b, nowMs))
+  return (bookings || []).filter(b => (exceptId === undefined || b.id !== exceptId) && takesTime(b, nowMs))
     .map(b => [b.startMs - bufferMinutes * MINUTE, b.endMs + bufferMinutes * MINUTE]);
 }
 
