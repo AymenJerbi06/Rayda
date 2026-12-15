@@ -22,9 +22,9 @@
 .g-control-word{font:inherit;letter-spacing:inherit}
 
 /* Boutique: the filled one. */
-.g-header-actions>.g-shop-toggle{background:var(--gold);border-color:var(--gold);color:var(--forest);padding-inline:16px 12px}
+.g-header-actions>.g-shop-toggle{background:var(--sage);border-color:var(--sage);color:var(--forest);padding-inline:16px 12px}
 .g-header-actions>.g-shop-toggle svg{color:var(--forest)}
-.g-header-actions>.g-shop-toggle:hover,.g-header-actions>.g-shop-toggle[aria-expanded="true"]{background:var(--gold-soft);border-color:var(--gold-soft);color:var(--forest)}
+.g-header-actions>.g-shop-toggle:hover,.g-header-actions>.g-shop-toggle[aria-expanded="true"]{background:var(--paper);border-color:var(--paper);color:var(--forest)}
 .g-header-actions .g-chevron{width:16px;height:16px;stroke-width:2;transition:transform .2s ease}
 .g-shop-toggle[aria-expanded="true"] .g-chevron{transform:rotate(180deg)}
 

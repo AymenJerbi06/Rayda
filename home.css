@@ -477,54 +477,45 @@ html:not([dir="rtl"]) .h-welcome.is-open .h-welcome-middle{animation:h-unfold 28
    leaf drawings; the shop chapter's "Toute la boutique" is now a button too. On phones the first screen flows down the
    page instead of filling it, so nothing is cut off on a small screen. */
 
-.g-hero-text>.h-hero-eyebrow{margin:0 0 12px;color:var(--gold);font-size:11.5px}
+.g-hero-text>.h-hero-eyebrow{margin:0 0 12px;color:var(--sage);font-size:11.5px}
 [dir="rtl"] .g-hero-text>.h-hero-eyebrow{font-size:14px;letter-spacing:0}
 .g-hero h1{font-size:clamp(40px,5vw,58px);line-height:1.06;letter-spacing:-.03em}
 .g-hero h1>span{display:block}
-.g-hero-text>.h-hero-lead{max-width:520px;margin-top:16px;font-size:16px;line-height:1.6;color:color-mix(in srgb,var(--cream) 85%,transparent)}
+.g-hero-text>.h-hero-lead{max-width:520px;margin-top:16px;font-size:16px;line-height:1.6;color:color-mix(in srgb,var(--paper) 84%,transparent)}
 [dir="rtl"] .g-hero-text>.h-hero-lead{font-size:17px}
 .h-hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:22px}
-.h-hero-shop{min-height:52px;padding:14px 24px;border-color:var(--gold);background:var(--gold);color:var(--forest);font-size:13px;white-space:nowrap}
-.h-hero-shop:hover{background:var(--gold-soft);border-color:var(--gold-soft);color:var(--forest)}
-.h-hero-shop:focus-visible{outline-color:var(--cream)}
+.h-hero-shop{min-height:52px;padding:14px 24px;border-color:var(--sage);background:var(--sage);color:var(--forest);font-size:13px;white-space:nowrap}
+.h-hero-shop:hover{background:var(--paper);border-color:var(--paper);color:var(--forest)}
+.h-hero-shop:focus-visible{outline-color:var(--paper)}
 
 /* The four ways in: four across on computers, two by two on phones. */
 .g-hero-text .h-offers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:20px;width:100%}
-/* Each way in carries one of her stones: the disc is the only saturated spot, the card stays a faint cream. */
-.g-hero-text .h-offer{--stone:var(--sage);display:flex;align-items:center;gap:10px;width:auto;padding:10px 11px;border:1px solid color-mix(in srgb,var(--cream) 14%,transparent);border-radius:14px;background:color-mix(in srgb,var(--cream) 6%,transparent);text-align:start;justify-items:start;align-content:center}
-.g-hero-text .h-offer-coaching{--stone:var(--rose)}
-.g-hero-text .h-offer-courses{--stone:var(--amethyst)}
-.g-hero-text .h-offer-words{--stone:var(--aqua)}
-.g-hero-text .h-offer-icon{flex:none;width:32px;height:32px;border:1px solid transparent;border-radius:50%;background:var(--stone);color:var(--forest)}
+.g-hero-text .h-offer{display:flex;align-items:center;gap:10px;width:auto;padding:10px 11px;border:1px solid #ffffff29;border-radius:14px;background:#ffffff0a;text-align:start;justify-items:start;align-content:center}
+.g-hero-text .h-offer-icon{flex:none;width:32px;height:32px;border:1px solid color-mix(in srgb,var(--sage) 45%,transparent);border-radius:50%}
 .g-hero-text .h-offer-icon svg{width:18px;height:18px}
 /* WhatsApp's bubble is drawn with a line, like the three leaf icons beside it. */
 .g-hero-text .h-offer-whatsapp .h-offer-icon svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .h-offer-text{display:block;min-width:0}
-.g-hero-text .h-offer-name{display:block;font-size:12.5px;font-weight:700;line-height:1.3;color:var(--cream)}
+.g-hero-text .h-offer-name{display:block;font-size:12.5px;font-weight:700;line-height:1.3}
 [dir="rtl"] .g-hero-text .h-offer-name{font-size:14px}
-.h-offer-line{display:block;margin-top:2px;font-size:10.5px;font-weight:500;line-height:1.35;color:color-mix(in srgb,var(--cream) 70%,transparent)}
+.h-offer-line{display:block;margin-top:2px;font-size:10.5px;font-weight:500;line-height:1.35;color:color-mix(in srgb,var(--paper) 70%,transparent)}
 [dir="rtl"] .h-offer-line{font-size:12.5px}
-/* The stone disc keeps its colour; only the card answers the pointer. */
-.g-hero-text .h-offer:focus-visible{outline-color:var(--cream)}
-.g-hero-text .h-offer:focus-visible .h-offer-icon{background:var(--stone);border-color:transparent;color:var(--forest);transform:translateY(-2px)}
-.g-hero-text .h-offer:focus-visible .h-offer-name{color:var(--cream)}
 @media(hover:hover) and (pointer:fine){
-  .g-hero-text .h-offer:hover{border-color:color-mix(in srgb,var(--cream) 26%,transparent);background:color-mix(in srgb,var(--cream) 10%,transparent)}
-  .g-hero-text .h-offer:hover .h-offer-icon{background:var(--stone);border-color:transparent;color:var(--forest);transform:translateY(-2px)}
-  .g-hero-text .h-offer:hover .h-offer-name{color:var(--cream)}
+  .g-hero-text .h-offer:hover{border-color:var(--sage);background:#ffffff14}
+  .g-hero-text .h-offer:hover .h-offer-name{color:var(--sage)}
 }
 
 /* Rayda's welcome, lower and quieter: every word, the middle behind the link. */
 .h-hero-voice{max-width:540px;margin-top:22px;padding-top:16px;border-top:1px solid #ffffff26}
-.h-hero-voice>span{display:block;font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:color-mix(in srgb,var(--cream) 60%,transparent)}
+.h-hero-voice>span{display:block;font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--sage)}
 [dir="rtl"] .h-hero-voice>span{font-size:13px;letter-spacing:0}
-.h-hero-voice>p{margin-top:7px;font-size:13.5px;line-height:1.6;color:color-mix(in srgb,var(--cream) 75%,transparent)}
+.h-hero-voice>p{margin-top:7px;font-size:13.5px;line-height:1.6;color:color-mix(in srgb,var(--paper) 70%,transparent)}
 [dir="rtl"] .h-hero-voice>p{font-size:14.5px}
-.h-hero-voice .h-welcome-greeting{margin-bottom:5px;font-size:14px;line-height:1.55;font-weight:600;color:var(--cream)}
+.h-hero-voice .h-welcome-greeting{margin-bottom:5px;font-size:14px;line-height:1.55;font-weight:600;color:color-mix(in srgb,var(--paper) 88%,transparent)}
 [dir="rtl"] .h-hero-voice .h-welcome-greeting{font-size:15px}
-.h-hero-voice .h-welcome-closing{margin-top:5px;font-size:13.5px;color:color-mix(in srgb,var(--cream) 75%,transparent)}
+.h-hero-voice .h-welcome-closing{margin-top:5px;font-size:13.5px;color:var(--sage)}
 [dir="rtl"] .h-hero-voice .h-welcome-closing{font-size:14.5px}
-.h-hero-voice .h-more{min-height:34px;margin-top:0;font-size:11px;color:color-mix(in srgb,var(--cream) 75%,transparent)}
+.h-hero-voice .h-more{min-height:34px;margin-top:0;font-size:11px}
 [dir="rtl"] .h-hero-voice .h-more{font-size:13px}
 
 /* The shop chapter: "Toute la boutique" as the one button of its heading. */
