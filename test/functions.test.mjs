@@ -121,6 +121,18 @@ await check('shop: an order is saved and holds its piece; with no agent yet, Ray
   assert.deepEqual([log.kind, log.status, log.channel], ['order', 'sent', 'email']); assert.match(log.error, /pas encore branché/);
   assert.ok(tables.Order[0].notifiedAt);
 });
+await check('the backup e-mail carries what visitors typed as text, never as HTML (15 December)', async () => {
+  const before = mails.length;
+  const trap = '<a href="https://evil.example">Payée</a><img src=x onerror=alert(1)>';
+  const res = await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1 }], client: Object.assign({}, client, { name: trap, address: '12 Rue <b>X</b>' }) });
+  assert.equal(res.status, 200); await settle();
+  const mail = mails.slice(before).at(-1);
+  assert.ok(mail, 'an e-mail went out');
+  assert.equal(/<a |<img|<b>/i.test(mail.body), false);
+  assert.ok(mail.body.includes('&lt;a href=&quot;https://evil.example&quot;&gt;Payée&lt;/a&gt;&lt;img src=x onerror=alert(1)&gt;'));
+  assert.ok(mail.body.includes('12 Rue &lt;b&gt;X&lt;/b&gt;')); assert.match(mail.body, /<br>/);
+  for (const o of tables.Order.filter(o => o.name === trap)) o.status = 'Annulée';
+});
 await check('shop: the public state says the piece is sold out, and not how many are left', async () => {
   const r = await (await post('shop', { action: 'state' })).json();
   assert.deepEqual(r.soldOut, ['collier-cle']); assert.equal(JSON.stringify(r).includes('"stock"'), false);

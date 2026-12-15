@@ -417,13 +417,18 @@ Before publishing, the user ran Dashboard › Security › « Run Security Scan 
   are anonymous), so the rescan still notes that a script can pretend to be a page: that note is acknowledged. The
   only way past it would be to drop this counter for Base44's own Analytics, and the visits line in Rayda's
   Saturday message with it.
+- **E-mails to Rayda** (medium, found by the second rescan): Base44's e-mail reads its body as HTML, and a message
+  carries what visitors typed (name, address, notes), so an order could put a link or a fake line in her backup
+  e-mail. The e-mail channel in `_adapter.js` now writes every HTML character out as text (`&lt;`, `&quot;`…) and
+  each line ends with `<br>`; the subject loses any line break. WhatsApp, through the relay, is plain text already.
 - **Found while checking it locally:** the coaching page drew every held or booked time as free (the agenda it
   gets has no ids, and the rule left out the bookings whose id matched « none »); the server still refused them.
   Fixed in `coaching-core.js`, with a check.
 - **Checks:** the site's 47, the backend's 30, the functions' 44 (the Sunday reminder's check no longer depends on
   the date), and the preview end to end: a held time booked and let go with its key, refused without it, visits
   from elsewhere not counted, the old preview password refused, the three scheduled functions refused without
-  Rayda's login (401) and run with it, the webhook refused without its key.
+  Rayda's login (401) and run with it, the webhook refused without its key, and an order with HTML in its name and
+  address e-mailed as plain text.
 - **After the rescan:** one finding stays by design, « backend functions can be called by anyone »: on an app
   without a visitor login, every function's address is public, so Base44 lists them all for review. Each is
   acknowledged once read: `admin`, `assistant` and the three scheduled ones check the admin login; `coaching` the

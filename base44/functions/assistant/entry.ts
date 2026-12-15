@@ -1591,10 +1591,14 @@ function relayChannel() {
     }
   };
 }
+// Base44's e-mail reads its body as HTML, and a message carries what visitors typed (names, addresses, notes): every
+// character that means something in HTML is written out as text, and each line ends with a line break. Nothing a
+// visitor types can become a link, an image or a fake line in Rayda's e-mail.
+const asHtml = text => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])).replace(/\r?\n/g, '<br>\n');
 function channels(base44) {
   return {
     relay: relayChannel(),
-    email: { async send(to, subject, body) { await base44.asServiceRole.integrations.Core.SendEmail({ to, subject, body }); return { ok: true }; } }
+    email: { async send(to, subject, body) { await base44.asServiceRole.integrations.Core.SendEmail({ to, subject: String(subject ?? '').replace(/[\r\n]+/g, ' '), body: asHtml(body) }); return { ok: true }; } }
   };
 }
 // Tells Rayda (agent first, backup e-mail only if the agent fails) and returns the message's log.
