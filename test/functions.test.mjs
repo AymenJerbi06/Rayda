@@ -355,9 +355,9 @@ await check('coaching: a request books nothing, needs an e-mail, answers its key
   assert.equal(asked.booking.payBy, asked.booking.startMs - 24 * 3600000);
   await settle();
   const sent = mails.slice(before);
-  const toRayda = sent.find(m => m.to === 'backup@example.tn'), toClient = sent.find(m => m.to === 'a.b@example.tn');
-  assert.match(toRayda.subject, /^Demande de séance : \d\d\/\d\d à \d\d:\d\d$/); assert.match(toRayda.body, /Paiement Wafa Cash attendu avant le/);
-  assert.match(toRayda.body, /confirmez la séance dans l’espace admin \(Coaching, Réservations\) : https:\/\/issolatej\.base44\.app\/admin\/coaching\//);
+  const toClient = sent.find(m => m.to === 'a.b@example.tn');
+  // Rayda hears of it once the address is confirmed (or its reference arrives): not yet.
+  assert.equal(sent.filter(m => m.to === 'backup@example.tn').length, 0, 'not to Rayda before the address is confirmed');
   // The client's address isn't confirmed yet: it gets only the shop's own words and the link that confirms it, never
   // the name typed, the payment details or the request's key (Base44's security check, 15 December).
   assert.equal(sent.filter(m => m.to === 'a.b@example.tn').length, 1);
@@ -370,12 +370,16 @@ await check('coaching: a request books nothing, needs an e-mail, answers its key
   const verified = mails.length;
   assert.equal((await post('coaching', { action: 'verify', id: asked.booking.id, token: booking.emailToken })).status, 200); await settle();
   assert.equal((await post('coaching', { action: 'verify', id: asked.booking.id, token: booking.emailToken })).status, 200); await settle();
-  const details = mails.slice(verified);
+  const details = mails.slice(verified).filter(m => m.to === 'a.b@example.tn');
   assert.equal(details.length, 1, 'the details once');
   assert.match(details[0].subject, /^Votre demande de séance du /);
   assert.ok(details[0].body.includes('Envoyez 90 TND par Wafa Cash à Raida Ghrab, ville de destination : Sfax (Tunisie).'));
   assert.ok(details[0].body.includes('/coaching/paiement/?r=' + encodeURIComponent(asked.booking.id) + '#' + asked.key), 'the e-mail carries the page with its key');
   assert.match(details[0].body, /<br>/);
+  const toRayda = mails.slice(verified).filter(m => m.to === 'backup@example.tn');
+  assert.equal(toRayda.length, 1, 'Rayda is told once');
+  assert.match(toRayda[0].subject, /^Demande de séance : \d\d\/\d\d à \d\d:\d\d$/); assert.match(toRayda[0].body, /Paiement Wafa Cash attendu avant le/);
+  assert.match(toRayda[0].body, /confirmez la séance dans l’espace admin \(Coaching, Réservations\) : https:\/\/issolatej\.base44\.app\/admin\/coaching\//);
   assert.equal((await (await post('coaching', { action: 'status', id: asked.booking.id })).json()).booking.emailVerified, true);
   // The time stays open: someone else may ask for it too.
   const busy = (await (await post('coaching', { action: 'agenda' })).json()).busy;
@@ -710,6 +714,8 @@ await check('Base44\'s security check (15 December): orders rationed per phone a
   for (let i = 0; i < 4; i++) refs.push((await post('coaching', { action: 'reference', id: z.booking.id, key: z.key, code: 'WC 0000 000' + i, sender: 'Z' })).status);
   assert.deepEqual(refs, [200, 200, 200, 429]);
   await settle();
+  // Z never confirmed their address: Rayda first hears of the request with its reference, told to call.
+  assert.ok(mails.filter(m => m.to === 'backup@example.tn').at(-1).body.includes('Son e-mail n’est pas encore confirmé : le site ne lui écrit pas, prévenez cette personne par téléphone.'));
   await post('coaching', { action: 'cancel', id: z.booking.id, key: z.key });
   await post('coaching', { action: 'cancel', id: x.booking.id, key: x.key });
   // Three confirming e-mails a day to one address at most, even when each request is let go before the next.

@@ -440,7 +440,9 @@ Before publishing, the user ran Dashboard › Security › « Run Security Scan 
 - **The rescan after the meeting** found one medium issue: a coaching request e-mailed whatever address it was given,
   with the name typed and the payment details, so a script could make the shop e-mail strangers. Fixed with a double
   opt-in: the first e-mail to an address is only a link that confirms it (`emailToken`, action `verify`), and
-  `emailClient` sends nothing else to an address until it is confirmed (`emailVerifiedAt`). Its notes on the
+  `emailClient` sends nothing else to an address until it is confirmed (`emailVerifiedAt`). The next rescan's note
+  (requests could still fill Rayda's WhatsApp) moved her message to the moment the address is confirmed, or the
+  reference arrives. Its notes on the
   functions also asked for limits that hold across the function's copies, so the new `Throttle` table counts, per
   day, per hashed caller (never the address itself) and for the whole site: orders (8 per address, 60 in all),
   contact messages (5 per address, 30 in all), coaching requests (6 per address) and confirming e-mails (3 per e-mail
@@ -465,11 +467,12 @@ Online payment in Tunisia didn't work out, so the site takes no payment itself. 
   message and the admin's orders list say which. Every page that named the payment says « à la livraison ou par Wafa
   Cash » / « عند الاستلام أو عبر وفا كاش ».
 - **Coaching:** for people in Tunisia, paid by Wafa Cash. A request books nothing:
-  - The client picks a time (at least 25 hours ahead) and gives a name, a phone and an e-mail. The request
-    (`CoachingBooking`, status `requested`, `payBy` = 24 hours before the session) reaches Rayda (agent or backup
-    e-mail). The client's address first gets only a link that confirms it (no name, no payment details); once it is
-    opened, the address gets how to pay and the link to the request's page, and later the confirmation or the news
-    that the time was taken. An address nobody confirmed gets nothing else; the admin says « E-mail pas encore
+  - The client picks a time (at least 25 hours ahead) and gives a name, a phone and an e-mail. The request is saved
+    (`CoachingBooking`, status `requested`, `payBy` = 24 hours before the session), and the client's address gets
+    only a link that confirms it (no name, no payment details). Once it is opened, the request reaches Rayda (agent or
+    backup e-mail) and the address gets how to pay and the link to the request's page, and later the confirmation or
+    the news that the time was taken. A client who never opens it can still pay and send the reference: that reaches
+    Rayda, saying the e-mail isn't confirmed so she calls. The admin lists every request, marking « E-mail pas encore
     confirmé : prévenez par téléphone ».
   - That page (`/coaching/paiement/?r=<id>#<key>`) shows how to pay, the deadline, and takes the transfer's reference
     and the sender's name, which reach Rayda. The key (`clientKey`) is only in the client's browser and e-mail.
@@ -481,9 +484,8 @@ Online payment in Tunisia didn't work out, so the site takes no payment itself. 
     request go with the key; Rayda can cancel anything.
   - Rationed: 2 requests waiting per phone or e-mail, 40 a day, 6 a day per visitor's address.
   - Formations stay « Bientôt » / « قريبًا ».
-  - **E-mails to clients need one setting:** Base44 e-mails only the app's users unless the app sends its e-mails
-    from its own domain (Dashboard › Emails, issolatej.com). Until then the clients' e-mails fail quietly (logged),
-    Rayda still gets every request, and the request's page still shows everything.
+  - **E-mails to clients:** Base44 sends to people who aren't the app's users (Dashboard › Emails: 200 e-mails an
+    hour and 200 new recipients a day, 30 a day per person); a failed e-mail is logged and changes nothing else.
 - **WhatsApp left the public site** (« not accessible for everyone »): no number in the header's networks, the
   footer, the contact page or `site-config.js`, and the ordering chapter's question goes to the contact page.
   - The contact form sends the message itself: the shop function's `message` (name, phone or e-mail, at least one,

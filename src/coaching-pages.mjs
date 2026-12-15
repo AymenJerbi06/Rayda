@@ -36,7 +36,7 @@ const W = {
       stepsLabel: 'Les étapes de la réservation', progress: n => `Étape ${n} sur 5`,
       labels: ['Durée', 'Jour', 'Heure', 'Coordonnées', 'Demande'],
       questions: ['Combien de temps ?', 'Quel jour ?', 'À quelle heure ?', 'Vos coordonnées', 'Vérifiez et envoyez'],
-      hints: ['Choisissez la durée de votre séance.', 'Les jours où il reste un créneau libre sont marqués d’un point.', '', 'Nous vous envoyons un e-mail pour confirmer votre adresse ; vous y recevez ensuite comment payer, puis la confirmation de votre séance.', 'Rien n’est réservé avant votre paiement par Wafa Cash.'],
+      hints: ['Choisissez la durée de votre séance.', 'Les jours où il reste un créneau libre sont marqués d’un point.', '', 'Nous vous envoyons un e-mail pour confirmer votre adresse : votre demande part alors chez Rayda, et vous y recevez comment payer, puis la confirmation de votre séance.', 'Rien n’est réservé avant votre paiement par Wafa Cash.'],
       next: ['Choisir le jour', 'Voir les heures libres', 'Continuer', 'Vérifier ma demande'],
       back: 'Retour', sumRows: [['name', 'Prénom'], ['phone', 'Téléphone'], ['email', 'E-mail']]
     },
@@ -97,7 +97,7 @@ const W = {
       stepsLabel: 'مراحل الحجز', progress: n => `المرحلة ${n} من 5`,
       labels: ['المدة', 'اليوم', 'الساعة', 'معلوماتكم', 'الطلب'],
       questions: ['كم من الوقت؟', 'أي يوم؟', 'في أي ساعة؟', 'معلوماتكم', 'راجعوا وأرسلوا'],
-      hints: ['اختاروا مدة جلستكم.', 'الأيام التي بقي فيها وقت متاح عليها نقطة.', '', 'نرسل إليكم رسالة لتأكيد بريدكم الإلكتروني، ثم تصلكم عليه طريقة الدفع وتأكيد جلستكم.', 'لا يُحجز شيء قبل دفعكم عبر وفا كاش.'],
+      hints: ['اختاروا مدة جلستكم.', 'الأيام التي بقي فيها وقت متاح عليها نقطة.', '', 'نرسل إليكم رسالة لتأكيد بريدكم الإلكتروني: يصل طلبكم عندها إلى رايدا، وتصلكم عليه طريقة الدفع ثم تأكيد جلستكم.', 'لا يُحجز شيء قبل دفعكم عبر وفا كاش.'],
       next: ['اختيار اليوم', 'عرض الأوقات المتاحة', 'متابعة', 'مراجعة الطلب'],
       back: 'رجوع', sumRows: [['name', 'الاسم'], ['phone', 'الهاتف'], ['email', 'البريد الإلكتروني']]
     },

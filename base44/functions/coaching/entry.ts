@@ -898,7 +898,8 @@ function requestMessage(b) {
 function referenceMessage(b) {
   return {
     kind: 'coaching', refId: b.id, subject: 'Paiement Wafa Cash annoncé : séance du ' + ddmm(b.date) + ' à ' + b.start,
-    body: ['Référence du transfert : ' + (b.payment?.code || ''), 'Envoyé par : ' + (b.payment?.sender || ''), sessionLine(b), clientLine(b)].join('\n')
+    body: ['Référence du transfert : ' + (b.payment?.code || ''), 'Envoyé par : ' + (b.payment?.sender || ''), sessionLine(b), clientLine(b),
+      b.emailVerifiedAt ? '' : 'Son e-mail n’est pas encore confirmé : le site ne lui écrit pas, prévenez cette personne par téléphone.'].filter(Boolean).join('\n')
   };
 }
 
@@ -1827,11 +1828,13 @@ async function confirmSession(base44, db, id, origin, nowMs) {
 //           `key` is the one the request answered with: only the browser (and the e-mail) of the person who asked has it.
 //   Rayda only: confirmBooking { id } (the payment is there) · cancelBooking { id } · confirmWeek { week, days }
 
-// A request reaches Rayda (WhatsApp, or the backup e-mail) and e-mails the address it gives a link to confirm it, so
-// it is rationed: two requests waiting per phone number or e-mail, 40 new requests a day for the whole site, 6 a day
-// from one visitor's address, and 3 confirming e-mails a day to one e-mail address. The last two are counted in the
-// Throttle table (hashed), so they hold across the function's copies and restarts. Until the client opens that link,
-// the site e-mails the address nothing else (_adapter.js, emailClient).
+// A request e-mails the address it gives a link to confirm it, so it is rationed: two requests waiting per phone
+// number or e-mail, 40 new requests a day for the whole site, 6 a day from one visitor's address, and 3 confirming
+// e-mails a day to one e-mail address. The last two are counted in the Throttle table (hashed), so they hold across
+// the function's copies and restarts. Until the client opens that link, the site e-mails the address nothing else
+// (_adapter.js, emailClient), and Rayda hears of the request only once it is opened, or once the transfer's reference
+// arrives (Base44's security check, 15 December): a script can't fill her WhatsApp with requests from addresses
+// nobody reads.
 const PER_CLIENT = 2, PER_DAY = 40, PER_ADDRESS = 6, MAILS_PER_EMAIL = 3;
 const digits = v => String(v || '').replace(/\D/g, '').slice(-8);
 const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || ''));
@@ -1865,19 +1868,20 @@ Deno.serve(async (req) => {
         if (!r.ok) return json(r, 409);
         const b = r.booking;
         const verify = origin + (b.lang === 'ar' ? '/ar' : '') + '/coaching/paiement/?r=' + encodeURIComponent(b.id) + '&v=' + encodeURIComponent(b.emailToken);
-        await later(Promise.all([
-          notifyRayda(base44, db, Object.assign(coaching.requestMessage(b), NOTES.coaching(origin))),
-          emailClient(base44, db, b, 'verify', { verify })
-        ]));
+        await later(emailClient(base44, db, b, 'verify', { verify }));
         return json({ ok: true, key: b.clientKey, booking: { id: b.id, status: 'requested', date: b.date, start: b.start, end: b.end, minutes: b.minutes, price: b.price ?? null, payBy: b.payBy, startMs: b.startMs, endMs: b.endMs } });
       }
       case 'verify': {
-        // The address is confirmed: it gets the request's details now (how to pay, the link to the request's page).
+        // The address is confirmed: Rayda hears of the request now, unless its reference already told her, and the
+        // address gets the request's details (how to pay, the link to the request's page).
         const r = await coaching.verifyEmail(db, String(input.id || ''), input.token, now);
         if (!r.ok) return json(r, r.reason === 'missing' ? 404 : 403);
         const b = r.booking, root = origin + (b.lang === 'ar' ? '/ar' : '');
         if (r.newlyVerified && core.bookingState(b, now) === 'requested') {
-          await later(emailClient(base44, db, b, 'requested', { page: root + '/coaching/paiement/?r=' + encodeURIComponent(b.id) + '#' + encodeURIComponent(b.clientKey || ''), agenda: root + '/coaching/' }));
+          await later(Promise.all([
+            b.payment?.code ? null : notifyRayda(base44, db, Object.assign(coaching.requestMessage(b), NOTES.coaching(origin))),
+            emailClient(base44, db, b, 'requested', { page: root + '/coaching/paiement/?r=' + encodeURIComponent(b.id) + '#' + encodeURIComponent(b.clientKey || ''), agenda: root + '/coaching/' })
+          ]));
         }
         return json({ ok: true });
       }

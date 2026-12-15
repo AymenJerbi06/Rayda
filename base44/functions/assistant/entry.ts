@@ -898,7 +898,8 @@ function requestMessage(b) {
 function referenceMessage(b) {
   return {
     kind: 'coaching', refId: b.id, subject: 'Paiement Wafa Cash annoncé : séance du ' + ddmm(b.date) + ' à ' + b.start,
-    body: ['Référence du transfert : ' + (b.payment?.code || ''), 'Envoyé par : ' + (b.payment?.sender || ''), sessionLine(b), clientLine(b)].join('\n')
+    body: ['Référence du transfert : ' + (b.payment?.code || ''), 'Envoyé par : ' + (b.payment?.sender || ''), sessionLine(b), clientLine(b),
+      b.emailVerifiedAt ? '' : 'Son e-mail n’est pas encore confirmé : le site ne lui écrit pas, prévenez cette personne par téléphone.'].filter(Boolean).join('\n')
   };
 }
 
