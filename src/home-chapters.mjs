@@ -88,12 +88,12 @@ export const H = {
   }
 };
 
-// What the site offers, in the first screen under her words (8 December 2026): the shop, coaching with Rayda, the
-// courses (coming soon, and it says so) and the clients' words, each a link to its page. home.css lays it out.
-// Since 9 December 2026 the four icons are leaf drawings in the style of the site's leaf, so the icons, the living leaf
-// and the sprig on Rayda's photo read as one plant. The bag with a sprout, the leaf speech bubble with a heart and the
-// sprig were drawn on Higgsfield (GPT Image 2.6, as SVG); Coaching (two of the bag's leaves turned towards each other)
-// and Formations (the bubble's leaf without its tail, a stem, a play triangle cut out) are drawn from the same shapes.
+// The first screen's ways in (15 December 2026). The shop is the one filled button, set in the hero itself
+// (guidance-pages.mjs); here are the four short links to the rest of the site, each with its name and one line saying
+// what it is, so a visitor understands them in one look. The drawings are the leaf ones made on 9 December (the bag's
+// leaves for coaching, the leaf bubble for the clients' words, the leaf with a play triangle for the courses); the
+// WhatsApp bubble is drawn the same flat way. The bag with a sprout, the leaf speech bubble with a heart and the sprig
+// on Rayda's photo were drawn on Higgsfield (GPT Image 2.6, as SVG).
 // Parts that move: .lv-leaf turns around its base (--o), .lv-body tilts (home.css).
 const LEAF = 'M501 384C486 324 505 260 548 216C607 155 707 160 775 118C781 114 787 118 786 126C785 220 754 304 683 349C632 381 568 389 501 384Z';
 const turned = 'translate(292 600) rotate(-25) scale(.96) translate(-501 -384)';
@@ -107,13 +107,24 @@ const leafArt = {
   sprig: `<path d="M200 958C194 869 196 788 207 713C231 539 309 376 436 263C551 160 709 93 867 102C877 103 876 118 866 117C711 108 557 174 446 274C322 385 245 545 221 715C210 789 208 870 215 957C216 967 201 968 200 958Z"/><path class="lv-leaf" style="--o:207px 785px;--i:0" d="M207 785C195 751 170 745 138 732C67 704 66 644 35 588C80 604 126 586 174 624C209 652 220 704 207 785Z"/><path class="lv-leaf lv-leaf-b" style="--o:249px 551px;--i:1" d="M249 551C271 521 293 529 327 535C412 550 465 490 520 433C473 440 430 414 373 429C310 445 271 491 249 551Z"/><path class="lv-leaf" style="--o:349px 374px;--i:2" d="M349 374C330 350 302 357 275 347C219 326 218 286 175 263C218 240 268 240 305 264C338 284 347 318 349 374Z"/><path class="lv-leaf lv-leaf-b" style="--o:469px 251px;--i:3" d="M469 251C498 248 518 271 549 274C601 279 637 258 664 228C625 232 598 205 558 208C519 211 491 231 469 251Z"/><path class="lv-leaf" style="--o:637px 151px;--i:4" d="M637 151C613 136 590 142 568 135C523 123 511 87 474 75C514 56 557 56 588 71C622 87 634 116 637 151Z"/>`
 };
 const viewBoxes = { shop: '78 84 869 869', coaching: '148 225 728 728', courses: '78 95 894 894', words: '92 107 879 879' };
-const offers = {
-  fr: { label: 'Ce que vous trouverez ici', soon: 'Bientôt', items: [['shop', 'Boutique', '/collections/all/'], ['coaching', 'Coaching', '/coaching/'], ['courses', 'Formations', '/formations/'], ['words', 'Avis', '/vos-mots/']] },
-  ar: { label: 'ما ستجدونه هنا', soon: 'قريبًا', items: [['shop', 'المتجر', '/ar/boutique/'], ['coaching', 'الكوتشينغ', '/ar/coaching/'], ['courses', 'الدورات', '/ar/formations/'], ['words', 'الآراء', '/ar/vos-mots/']] }
+const shortcuts = {
+  fr: { label: 'Aussi sur ce site', items: [
+    ['coaching', 'Coaching', 'Séances de 30 min ou 1 h.', '/coaching/'],
+    ['courses', 'Formations', 'Bientôt : des cours en vidéo.', '/formations/'],
+    ['words', 'Avis', 'Les messages des clientes.', '/vos-mots/'],
+    ['whatsapp', 'WhatsApp', 'Une question ? Écrivez à Rayda.', '']
+  ] },
+  ar: { label: 'أيضًا على هذا الموقع', items: [
+    ['coaching', 'الكوتشينغ', 'جلسات 30 دقيقة أو ساعة.', '/ar/coaching/'],
+    ['courses', 'الدورات', 'قريبًا: دورات بالفيديو.', '/ar/formations/'],
+    ['words', 'الآراء', 'رسائل الزبائن.', '/ar/vos-mots/'],
+    ['whatsapp', 'واتساب', 'سؤال؟ راسلوا رايدا.', '']
+  ] }
 };
-export function heroOffers(lang) {
-  const o = offers[lang];
-  return `<nav class="h-offers" aria-label="${o.label}" data-reveal style="--delay:700ms">${o.items.map(([type, name, href], i) => `<a class="h-offer h-offer-${type}" href="${href}" style="--i:${i}"><span class="h-offer-icon"><svg viewBox="${viewBoxes[type]}" fill="currentColor" aria-hidden="true">${leafArt[type]}</svg></span><span class="h-offer-name">${name}</span>${type === 'courses' ? `<span class="h-offer-soon">${o.soon}</span>` : ''}</a>`).join('')}</nav>`;
+const chatBubble = '<path d="M12 3a9 9 0 0 0-6.4 15.3L4 21l2.9-1.7A9 9 0 1 0 12 3Z"/>';
+export function heroShortcuts(lang, whatsapp) {
+  const s = shortcuts[lang];
+  return `<nav class="h-offers" aria-label="${s.label}" data-reveal style="--delay:700ms">${s.items.map(([type, name, line, href], i) => `<a class="h-offer h-offer-${type}" href="${href || whatsapp}"${href ? '' : ' target="_blank" rel="noopener noreferrer"'} style="--i:${i}"><span class="h-offer-icon"><svg viewBox="${viewBoxes[type] || '0 0 24 24'}" fill="currentColor" aria-hidden="true">${leafArt[type] || chatBubble}</svg></span><span class="h-offer-text"><b class="h-offer-name">${name}</b><small class="h-offer-line">${line}</small></span></a>`).join('')}</nav>`;
 }
 // The sprig on Rayda's photo (9 December 2026): it follows the rounded corner of her photo's frame, a few leaves in
 // front of the photo, so the leaf, her photo and the words are joined. Her photo itself is untouched. It sways with
@@ -127,7 +138,7 @@ export const heroSprig = `<div class="h-sprig" aria-hidden="true"><svg viewBox="
 // once it is on screen (src/home.js used to do this a moment after it showed). Without scripts the paragraph shows as
 // it is.
 function setWelcome() {
-  var welcome = document.querySelector('.g-hero-text > p');
+  var welcome = document.querySelector('.g-hero-text [data-welcome]');
   if (!welcome || welcome.querySelector('span')) return;
   var rtl = document.documentElement.dir === 'rtl';
   var lines = [], line = '';
@@ -187,7 +198,7 @@ export function homeGuide(lang) {
 // 1. The shop: one heading, then two ways in. Without JavaScript both show, one under the other.
 export function shopChapter(lang, { groups, paths }) {
   const s = H[lang].shop;
-  return `<section class="s-home-categories h-chapter h-shop" id="boutique" aria-labelledby="h-shop-title"><div class="s-category-layout"><div class="s-category-heading" data-reveal="up"><p class="g-eyebrow">${s.eyebrow}</p><h2 class="g-display" id="h-shop-title">${s.title}</h2><p class="s-category-intro">${s.intro}</p><a class="g-text-link" href="${s.allHref}">${s.all} ${arrow}</a></div>
+  return `<section class="s-home-categories h-chapter h-shop" id="boutique" aria-labelledby="h-shop-title"><div class="s-category-layout"><div class="s-category-heading" data-reveal="up"><p class="g-eyebrow">${s.eyebrow}</p><h2 class="g-display" id="h-shop-title">${s.title}</h2><p class="s-category-intro">${s.intro}</p><a class="g-button h-shop-all" href="${s.allHref}">${s.all} ${arrow}</a></div>
 <div class="h-shop-body"><div class="h-tabs" role="tablist" aria-label="${s.tabsLabel}" data-shop-tabs hidden><button type="button" role="tab" id="h-tab-creations" aria-controls="creations" aria-selected="true">${s.tabs[0]} <span class="h-tab-count">8</span></button><button type="button" role="tab" id="h-tab-chemins" aria-controls="chemins" aria-selected="false" tabindex="-1">${s.tabs[1]} <span class="h-tab-count">3</span></button><span class="h-tabs-pill" aria-hidden="true"></span></div>
 <div class="h-panel" id="creations" role="tabpanel" aria-labelledby="h-tab-creations"><div class="s-category-grid">${groups}</div><p class="s-category-caption">${s.caption}</p></div>
 <div class="h-panel h-panel-paths" id="chemins" role="tabpanel" aria-labelledby="h-tab-chemins"><p class="h-panel-intro">${s.pathsIntro}</p>${paths}</div></div></div></section>`;

@@ -468,3 +468,81 @@ html:not([dir="rtl"]) .h-welcome.is-open .h-welcome-middle{animation:h-unfold 28
 .h-offer-soon{font-size:10px;letter-spacing:.01em;text-transform:none}
 @media(max-width:374px){html:not([dir="rtl"]) .h-offer-soon{inset-inline-start:auto;inset-inline-end:-2px}}
 .g-hero.is-resting .h-sprig .lv-leaf{animation-play-state:paused}
+
+/* ---------- A shop-first first screen (15 December 2026) ---------- */
+/* The shop leads the page: a short line, the title, one sentence, then "Voir la boutique" as the one filled button.
+   Under it, four short ways to the rest of the site (Coaching, Formations, Avis, WhatsApp), each with its name and one
+   line saying what it is, so a visitor understands them in one look. Rayda's welcome keeps every word, lower and
+   quieter, with "Lire tout le mot de Rayda" (home-chapters.mjs sets it in its three parts). Same colours, typefaces and
+   leaf drawings; the shop chapter's "Toute la boutique" is now a button too. On phones the first screen flows down the
+   page instead of filling it, so nothing is cut off on a small screen. */
+
+.g-hero-text>.h-hero-eyebrow{margin:0 0 12px;color:var(--sage);font-size:11.5px}
+[dir="rtl"] .g-hero-text>.h-hero-eyebrow{font-size:14px;letter-spacing:0}
+.g-hero h1{font-size:clamp(40px,5vw,58px);line-height:1.06;letter-spacing:-.03em}
+.g-hero h1>span{display:block}
+.g-hero-text>.h-hero-lead{max-width:520px;margin-top:16px;font-size:16px;line-height:1.6;color:color-mix(in srgb,var(--paper) 84%,transparent)}
+[dir="rtl"] .g-hero-text>.h-hero-lead{font-size:17px}
+.h-hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:22px}
+.h-hero-shop{min-height:52px;padding:14px 26px;border-color:var(--sage);background:var(--sage);color:var(--forest);font-size:13px}
+.h-hero-shop:hover{background:var(--paper);border-color:var(--paper);color:var(--forest)}
+.h-hero-shop:focus-visible{outline-color:var(--paper)}
+
+/* The four ways in: four across on computers, two by two on phones. */
+.g-hero-text .h-offers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:20px;width:100%}
+.g-hero-text .h-offer{display:flex;align-items:center;gap:10px;width:auto;padding:10px 11px;border:1px solid #ffffff29;border-radius:14px;background:#ffffff0a;text-align:start;justify-items:start;align-content:center}
+.g-hero-text .h-offer-icon{flex:none;width:32px;height:32px;border:1px solid color-mix(in srgb,var(--sage) 45%,transparent);border-radius:50%}
+.g-hero-text .h-offer-icon svg{width:18px;height:18px}
+.h-offer-text{display:block;min-width:0}
+.g-hero-text .h-offer-name{display:block;font-size:12.5px;font-weight:700;line-height:1.3}
+[dir="rtl"] .g-hero-text .h-offer-name{font-size:14px}
+.h-offer-line{display:block;margin-top:2px;font-size:10.5px;font-weight:500;line-height:1.35;color:color-mix(in srgb,var(--paper) 70%,transparent)}
+[dir="rtl"] .h-offer-line{font-size:12.5px}
+@media(hover:hover) and (pointer:fine){
+  .g-hero-text .h-offer:hover{border-color:var(--sage);background:#ffffff14}
+  .g-hero-text .h-offer:hover .h-offer-name{color:var(--sage)}
+}
+
+/* Rayda's welcome, lower and quieter: every word, the middle behind the link. */
+.h-hero-voice{max-width:540px;margin-top:22px;padding-top:16px;border-top:1px solid #ffffff26}
+.h-hero-voice>span{display:block;font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--sage)}
+[dir="rtl"] .h-hero-voice>span{font-size:13px;letter-spacing:0}
+.h-hero-voice>p{margin-top:7px;font-size:13.5px;line-height:1.6;color:color-mix(in srgb,var(--paper) 70%,transparent)}
+[dir="rtl"] .h-hero-voice>p{font-size:14.5px}
+.h-hero-voice .h-welcome-greeting{margin-bottom:5px;font-size:14px;line-height:1.55;font-weight:600;color:color-mix(in srgb,var(--paper) 88%,transparent)}
+[dir="rtl"] .h-hero-voice .h-welcome-greeting{font-size:15px}
+.h-hero-voice .h-welcome-closing{margin-top:5px;font-size:13.5px;color:var(--sage)}
+[dir="rtl"] .h-hero-voice .h-welcome-closing{font-size:14.5px}
+.h-hero-voice .h-more{min-height:34px;margin-top:0;font-size:11px}
+[dir="rtl"] .h-hero-voice .h-more{font-size:13px}
+
+/* The shop chapter: "Toute la boutique" as the one button of its heading. */
+.s-home-categories .s-category-heading>.g-button{grid-column:2;grid-row:3;margin-top:14px}
+
+@media(max-width:1024px){
+  .g-hero-text .h-offers{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .s-home-categories .s-category-heading>.g-button{grid-column:auto;grid-row:auto;margin-top:6px}
+}
+@media(max-width:700px){
+  .g-hero{display:block;min-height:0;padding-bottom:0}
+  .g-hero>:is(.g-hero-text,.g-hero-photo,.h-sprig){grid-area:auto}
+  .g-hero-text{display:block;padding:16px 20px 34px}
+  .g-hero-text::before{content:"";float:right;width:calc(var(--photo-w) - 8px);height:calc(var(--photo-h) + 2px)}
+  [dir="rtl"] .g-hero-text::before{float:left}
+  .g-hero-photo{top:16px}
+  .h-sprig{top:calc(16px - var(--sprig-w) * .07)}
+  .g-hero h1{display:block;min-height:0;padding-inline-end:0;font-size:clamp(28px,8.2vw,34px)}
+  [dir="rtl"] .g-hero h1{font-size:clamp(30px,9vw,40px)}
+  .g-hero-text .g-botanical{top:calc(var(--photo-h) + 30px)}
+  .g-hero-text>.h-hero-lead{margin-top:12px;font-size:14.5px}
+  [dir="rtl"] .g-hero-text>.h-hero-lead{font-size:16px}
+  .h-hero-actions{margin-top:16px}
+  .h-hero-shop{width:100%;justify-content:center;min-height:50px}
+  .g-hero-text .h-offers{margin-top:14px}
+  .g-hero-text .h-offer{padding:9px 10px;gap:8px}
+  .g-hero-text .h-offer-icon{width:29px;height:29px}
+  .g-hero-text .h-offer-icon svg{width:16px;height:16px}
+  .h-offer-line{font-size:10px}
+  [dir="rtl"] .h-offer-line{font-size:11.5px}
+  .h-hero-voice{margin-top:16px;padding-top:13px}
+}
