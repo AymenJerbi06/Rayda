@@ -4,7 +4,7 @@
    - A compact header: 60 px tall instead of 95, every control a round 44 px button. Menu shows its three bars (its name
      stays for screen readers); Boutique keeps its word.
    - Forest and cream layered, buttons included: on cream a button is forest with cream words, on forest it is cream
-     with forest words. Light green stays for small accents.
+     with forest words, outlined ones too. Light green stays for small accents.
    - Page and section titles a size smaller, so a short title takes two lines instead of four.
    - Every control at least 44 px: the coaching choices and calendar days, the shop's filters, the basket's quantity
      buttons, the footer's icons and phone number.
@@ -27,6 +27,8 @@
   .g-button:hover{border-color:var(--green);background:var(--green);color:var(--cream)}
   :is(.g-about,.g-work-reverse,.g-menu,.g-footer,.c-offer,.c-banner,.c-notify,.s-mobile-buybar) .g-button{border-color:var(--cream);background:var(--cream);color:var(--forest)}
   :is(.g-about,.g-work-reverse,.g-menu,.g-footer,.c-offer,.c-banner,.c-notify,.s-mobile-buybar) .g-button:hover{border-color:var(--paper);background:var(--paper);color:var(--forest)}
+  /* Outlined buttons on forest are cream too (they were light green). */
+  :is(.s-help,.c-notice) .g-text-link,.s-pdp>.s-story .s-story-more>summary{color:var(--cream)}
 
   /* Titles a size smaller. */
   .g-page-heading{padding:30px 22px 44px}
@@ -39,16 +41,30 @@
   .s-product-copy h1{font-size:clamp(32px,9.4vw,38px);line-height:1.1}
   .g-contact-section h2{margin-bottom:16px;font-size:clamp(30px,8.6vw,36px)}
 
-  /* The shop and the product page. */
-  .s-card-copy .g-eyebrow{font-size:10px}
-  .s-results{font-size:12.5px}
+  /* The shop and the product page. The breadcrumb links answer a 44 px tap without moving the page; the three filters
+     sit side by side as equal buttons; product names keep to two lines; the delivery, payment and confirmation lines
+     stand one under the other, and the two links under the buy box take the whole width. */
+  .s-breadcrumbs a{padding-block:14px;margin-block:-6px}
+  .s-category-intro,.g-paths-head>p:not(.g-eyebrow){font-size:15.5px}
+  .s-shop-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .s-shop-filters button{padding:6px 4px;font-size:12.5px;line-height:1.25}
   .s-feature-filters button{min-height:44px}
+  .s-results{font-size:12.5px}
+  .s-card h3{font-size:20px;line-height:1.2}
+  .s-card-copy .g-eyebrow{font-size:10px}
+  .s-gallery>.s-small{font-size:12.5px}
+  .s-add-secondary{border-color:var(--forest);color:var(--forest)}
+  .s-add-secondary:hover{border-color:var(--forest);background:var(--forest);color:var(--cream)}
+  .s-trust-row{display:grid;gap:10px}
+  .s-pdp-links{display:grid;gap:10px}
+  .s-pdp-links .g-text-link{width:100%;font-size:12.5px}
   .s-line button{min-width:44px;min-height:44px}
   .s-line-quantity button{height:44px}
 
-  /* Coaching. */
+  /* Coaching. The step's button keeps its forest after a tap on a touch screen (it used to turn the old green). */
   .c-choice{min-height:44px}
   .c-day{height:44px}
+  .c-panel-actions .g-button:hover,.c-panel-actions [data-next]:disabled:hover{border-color:var(--forest);background:var(--forest);color:var(--cream)}
 
   /* Contact. */
   .g-contact-section{gap:28px;padding:40px 22px 50px}
