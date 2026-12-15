@@ -88,12 +88,13 @@ export const H = {
   }
 };
 
-// The first screen's ways in (15 December 2026). The shop is the one filled button, set in the hero itself
-// (guidance-pages.mjs); here are the four short links to the rest of the site, each with its name and one line saying
-// what it is, so a visitor understands them in one look. The drawings are the leaf ones made on 9 December (the bag's
-// leaves for coaching, the leaf bubble for the clients' words, the leaf with a play triangle for the courses); the
-// WhatsApp bubble is drawn the same flat way. The bag with a sprout, the leaf speech bubble with a heart and the sprig
-// on Rayda's photo were drawn on Higgsfield (GPT Image 2.6, as SVG).
+// The first screen's set of four (15 December 2026, evening): the shop and the three other parts of the site, one set
+// of the same kind, each a leaf drawing in a round, its name and one line saying what it is. The shop comes first and
+// is the strongest of the four (home.css): it takes the place of the shop button, with its arrow. WhatsApp is no longer
+// here: it stays in the ordering section and the footer. The drawings are the leaf ones made on 9 December (the bag
+// with a sprout for the shop, the bag's leaves for coaching, the leaf with a play triangle for the courses, the leaf
+// bubble for the clients' words). The bag with a sprout, the leaf speech bubble with a heart and the sprig on Rayda's
+// photo were drawn on Higgsfield (GPT Image 2.6, as SVG).
 // Parts that move: .lv-leaf turns around its base (--o), .lv-body tilts (home.css).
 const LEAF = 'M501 384C486 324 505 260 548 216C607 155 707 160 775 118C781 114 787 118 786 126C785 220 754 304 683 349C632 381 568 389 501 384Z';
 const turned = 'translate(292 600) rotate(-25) scale(.96) translate(-501 -384)';
@@ -108,24 +109,24 @@ const leafArt = {
 };
 const viewBoxes = { shop: '78 84 869 869', coaching: '148 225 728 728', courses: '78 95 894 894', words: '92 107 879 879' };
 const shortcuts = {
-  fr: { label: 'Aussi sur ce site', items: [
+  fr: { label: 'Explorer le site', items: [
+    ['shop', 'Boutique', 'Toutes les créations de Rayda.', '/collections/all/'],
     ['coaching', 'Coaching', 'Séances de 30 min ou 1 h.', '/coaching/'],
     ['courses', 'Formations', 'Bientôt : des cours en vidéo.', '/formations/'],
-    ['words', 'Avis', 'Les messages des clientes.', '/vos-mots/'],
-    ['whatsapp', 'WhatsApp', 'Une question ? Écrivez à Rayda.', '']
+    ['words', 'Avis', 'Les messages des clientes.', '/vos-mots/']
   ] },
-  ar: { label: 'أيضًا على هذا الموقع', items: [
+  ar: { label: 'استكشاف الموقع', items: [
+    ['shop', 'المتجر', 'كل إبداعات رايدا.', '/ar/boutique/'],
     ['coaching', 'الكوتشينغ', 'جلسات 30 دقيقة أو ساعة.', '/ar/coaching/'],
     ['courses', 'الدورات', 'قريبًا: دورات بالفيديو.', '/ar/formations/'],
-    ['words', 'الآراء', 'رسائل الزبائن.', '/ar/vos-mots/'],
-    ['whatsapp', 'واتساب', 'سؤال؟ راسلوا رايدا.', '']
+    ['words', 'الآراء', 'رسائل الزبائن.', '/ar/vos-mots/']
   ] }
 };
-// A speech bubble drawn with the same line as the site's icons, for WhatsApp (the message and the ordering section).
+// A speech bubble drawn with the same line as the site's icons, for WhatsApp in the ordering section.
 const chatBubble = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20.8 11.4a8.3 8.3 0 0 1-12.3 7.3L3.7 20.3l1.5-4.6A8.3 8.3 0 1 1 20.8 11.4Z"/><path d="M8.3 9.3h7.4M8.3 12.9h4.9"/></svg>';
-export function heroShortcuts(lang, whatsapp) {
+export function heroShortcuts(lang) {
   const s = shortcuts[lang];
-  return `<nav class="h-offers" aria-label="${s.label}" data-reveal style="--delay:700ms">${s.items.map(([type, name, line, href], i) => `<a class="h-offer h-offer-${type}" href="${href || whatsapp}"${href ? '' : ' target="_blank" rel="noopener noreferrer"'} style="--i:${i}"><span class="h-offer-icon">${leafArt[type] ? `<svg viewBox="${viewBoxes[type]}" fill="currentColor" aria-hidden="true">${leafArt[type]}</svg>` : chatBubble}</span><span class="h-offer-text"><b class="h-offer-name">${name}</b><small class="h-offer-line">${line}</small></span></a>`).join('')}</nav>`;
+  return `<nav class="h-offers" aria-label="${s.label}" data-reveal style="--delay:250ms">${s.items.map(([type, name, line, href], i) => `<a class="h-offer h-offer-${type}" href="${href}" style="--i:${i}"><span class="h-offer-icon"><svg viewBox="${viewBoxes[type]}" fill="currentColor" aria-hidden="true">${leafArt[type]}</svg></span><span class="h-offer-text"><b class="h-offer-name">${name}</b><small class="h-offer-line">${line}</small></span>${type === 'shop' ? '<span class="h-offer-go" aria-hidden="true">↗</span>' : ''}</a>`).join('')}</nav>`;
 }
 // The sprig on Rayda's photo (9 December 2026): it follows the rounded corner of her photo's frame, a few leaves in
 // front of the photo, so the leaf, her photo and the words are joined. Her photo itself is untouched. It sways with
