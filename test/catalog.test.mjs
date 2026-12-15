@@ -10,10 +10,11 @@ vm.runInNewContext(await readFile(path.join(root, "src/catalog.js"), "utf8"), co
 const catalog = context.window.STORE_CATALOG;
 const configContext = { window: {} };
 vm.runInNewContext(await readFile(path.join(root, "src/site-config.js"), "utf8"), configContext);
-test("catalog has twenty-six unique products in eleven browseable collections", () => {
-  // Rayda's « الكاش » bill (14 December) is the 26th.
-  assert.equal(catalog.products.length, 26);
-  assert.equal(new Set(catalog.products.map((x) => x.slug)).size, 26);
+test("catalog has twenty-five unique products in eleven browseable collections", () => {
+  // Rayda's « الكاش » bill (14 December) made 26; the Arbre de Vie keyring then left the shop, as she no longer has it
+  // ("هذه ماعاش عندي مالشجرة", 17 September).
+  assert.equal(catalog.products.length, 25);
+  assert.equal(new Set(catalog.products.map((x) => x.slug)).size, 25);
   assert.equal(catalog.collections.length, 11);
   for (const collection of catalog.collections) {
     for (const id of collection.productIds) assert.ok(catalog.products.some((x) => x.id === id));
@@ -31,7 +32,9 @@ test("prices remain evidence-based and unquoted products request confirmation", 
   assert.equal(wallet.price.min, 120);
   assert.equal(catalog.products.find((x) => x.id === "porte-cles-pierre").price.min, 200);
   assert.equal(catalog.products.find((x) => x.id === "billet-cash").price.min, 20);
-  assert.equal(catalog.products.find((x) => x.id === "porte-cles-arbre-vie").price, null);
+  assert.ok(!catalog.products.some((x) => x.id === "porte-cles-arbre-vie"));
+  // Every piece left has its price; a piece without one would still show « Tarif à confirmer ».
+  assert.ok(catalog.products.every((x) => x.price && x.price.min > 0));
   const card = catalog.products.find((x) => x.id === "carte-million-dollar");
   assert.equal(card.variantPrices["Petite · 16 × 5,5 cm"], 45);
   assert.equal(card.variantPrices["Grande · 19 × 6 cm"], 50);
@@ -46,12 +49,12 @@ test("the active storefront uses Issolatej and the organized catalog", () => {
   assert.equal(configContext.window.STORE_CONFIG.brand.name, "Issolatej");
   // 23 lifestyle scenes (one leading each of 23 products) and 89 ChatGPT photos made from Rayda's photos, for 23
   // products. Since 21 November no gallery shows her photos as she sent them (the user's request): they stay in the
-  // folder as references. The BaZi necklace and the Arbre de Vie keyring have no scene; the glass bottle and the Fleur
+  // folder as references. The BaZi necklace has no scene; the glass bottle and the Fleur
   // de Vie car pendant have only their scene. The book Tajalliyati 2027 (3 December) brought a scene and four photos.
   // 14 December: the four photos of the Love bracelet's heart model left with that model, and Rayda's « الكاش » bill came
   // with her own two photos. They are the one exception to « scenes only »: an image tool cannot redraw a banknote's
-  // printing letter for letter.
-  assert.equal(catalog.products.reduce((count, product) => count + product.images.length, 0), 110);
+  // printing letter for letter. The Arbre de Vie keyring (no scene, two ChatGPT photos) left the shop the same day.
+  assert.equal(catalog.products.reduce((count, product) => count + product.images.length, 0), 108);
   for (const product of catalog.products) for (const image of product.images) assert.match(image.src, product.id === 'billet-cash' ? /\/billet-cash-0[12]\.jpg$/ : /-ugc\.jpg$|-ai-[a-z-]+\.jpg$/, image.src);
 });
 test("the build respects the selected presentation mode and excludes review screenshots", async () => {
@@ -173,19 +176,21 @@ test("price variants, unknown prices and selection totals", async () => {
   assert.equal(priceLabel(p('bracelet-amour')),'100 TND');
   assert.equal(priceLabel(p('carte-million-dollar'),'Grande · 19 × 6 cm'),'50 TND');
   assert.equal(selectionTotal([{productId:'bracelet-bazi',quantity:2}],catalog.products),'360 TND');
-  assert.equal(selectionTotal([{productId:'carte-million-dollar',variant:'Grande · 19 × 6 cm',quantity:2},{productId:'portefeuille-hafidha',quantity:1},{productId:'porte-cles-arbre-vie',quantity:1}],catalog.products),'220 TND + tarifs à confirmer');
+  assert.equal(selectionTotal([{productId:'carte-million-dollar',variant:'Grande · 19 × 6 cm',quantity:2},{productId:'portefeuille-hafidha',quantity:1},{productId:'sur-devis',quantity:1}],[...catalog.products,{id:'sur-devis',price:null}]),'220 TND + tarifs à confirmer');
 });
 
 test("search and filters distinguish custom from non-custom pieces", async () => {
   const {filterProducts}=await import('../src/commerce-core.js');
   // The stone keyring is made from the client's BaZi map since 14 December.
   assert.equal(filterProducts(catalog.products,{mode:'custom'}).length,5);
-  assert.equal(filterProducts(catalog.products,{mode:'ready'}).length,21);
+  assert.equal(filterProducts(catalog.products,{mode:'ready'}).length,20);
   assert.equal(filterProducts(catalog.products,{search:'energie amour'}).length,1);
   assert.equal(filterProducts(catalog.products,{search:'no-such-piece'}).length,0);
   const sorted=filterProducts(catalog.products,{sort:'price-asc'});
   assert.equal(sorted[0].id,'billet-cash'); // Rayda's bill, 20 TND
-  assert.equal(sorted.at(-1).price,null);
+  assert.equal(sorted.at(-1).id,'collier-bazi'); // the BaZi necklace, 320 TND
+  // A piece without a price would come last.
+  assert.equal(filterProducts([...catalog.products,{id:'sur-devis',name:'Pièce',eyebrow:'',description:'',price:null}],{sort:'price-asc'}).at(-1).id,'sur-devis');
 });
 
 test("legacy selections are validated and no personal fields persist", async () => {
@@ -292,7 +297,7 @@ test("delivery is 7 TND on every order and the phone number is asked twice at ch
   const { DELIVERY_FEE, selectionTotalWithDelivery } = await import('../src/commerce-core.js');
   assert.equal(DELIVERY_FEE, 7);
   assert.equal(selectionTotalWithDelivery([{productId:'bracelet-bazi',quantity:2}],catalog.products),'367 TND');
-  assert.equal(selectionTotalWithDelivery([{productId:'porte-cles-arbre-vie',quantity:1}],catalog.products),'7 TND + tarifs à confirmer');
+  assert.equal(selectionTotalWithDelivery([{productId:'sur-devis',quantity:1}],[...catalog.products,{id:'sur-devis',price:null}]),'7 TND + tarifs à confirmer');
   for (const page of ['checkout', 'ar/checkout']) {
     const html = await readFile(path.join(root, 'dist', page, 'index.html'), 'utf8');
     assert.match(html, /name="phone"[^>]*required/);
@@ -401,18 +406,18 @@ test("product photos keep their size and crop: the main photo is shown whole and
 });
 test("AI photos follow each lifestyle scene instead of Rayda's photos, colours show their own photo, and the gallery says so", async () => {
   const ai = catalog.products.filter((p) => p.images.some((image) => image.src.includes('-ai-')));
-  assert.equal(ai.length, 23);
+  assert.equal(ai.length, 22);
   for (const p of ai) {
-    // The lifestyle scene first (the BaZi necklace and the Arbre de Vie keyring have none), then only ChatGPT photos.
+    // The lifestyle scene first (the BaZi necklace has none), then only ChatGPT photos.
     const scene = p.images[0].src.endsWith('-ugc.jpg');
-    assert.ok(scene || ['collier-bazi', 'porte-cles-arbre-vie'].includes(p.id), p.id + ' keeps its lifestyle photo first');
+    assert.ok(scene || p.id === 'collier-bazi', p.id + ' keeps its lifestyle photo first');
     if (scene) assert.equal(p.coverImageIndex, 0);
     for (const image of p.images.slice(scene ? 1 : 0)) {
       assert.match(image.src, new RegExp('/' + p.id + '-ai-[a-z-]+\\.jpg$'));
       assert.ok(image.alt.length > 10);
     }
   }
-  assert.equal(ai.reduce((n, p) => n + p.images.filter((image) => image.src.includes('-ai-')).length, 0), 85);
+  assert.equal(ai.reduce((n, p) => n + p.images.filter((image) => image.src.includes('-ai-')).length, 0), 83);
   // Rayda sells the wallet in green, yellow and red only: no pink photo, and the group photo shows three.
   assert.ok(!catalog.products.find((p) => p.id === 'portefeuille-hafidha').images.some((image) => /rose|ai-couleurs/.test(image.src)));
   // The wallet's colour is chosen from the client's birth date, so it has no colour buttons.
@@ -753,7 +758,7 @@ test("the love bottle and the four energy keyrings: her prices, her texts word f
     }
   }
   // They join the keyring collection; her love collection has the bottle and the Amour keyring after the trophy.
-  assert.deepEqual([...catalog.collections.find((c) => c.slug === 'porte-cles').productIds], ['porte-cles-pierre', 'porte-cles-arbre-vie', ...Object.keys(keyrings)]);
+  assert.deepEqual([...catalog.collections.find((c) => c.slug === 'porte-cles').productIds], ['porte-cles-pierre', ...Object.keys(keyrings)]);
   assert.deepEqual([...catalog.paths.find((p) => p.slug === 'amour').productIds], ['trophee-amour', 'bouteille-amour', 'porte-cles-amour', 'bracelet-amour']);
   // Her new pieces (21 November), all as ChatGPT photos made from her photos: the BaZi necklace opens with her new
   // necklace worn, then her three necklaces laid flat; eight more bracelets; her two learning necklaces.
@@ -787,15 +792,15 @@ test("the love bottle and the four energy keyrings: her prices, her texts word f
     assert.ok(html.includes('/assets/products/organized/collier-bazi-ai-porte.jpg'), file);
     assert.doesNotMatch(html, /collier-bazi-01\.jpg/, file);
   }
-  // The keyring pages show the four new keyrings after the stone and Arbre de Vie keyrings, in French and in Arabic.
+  // The keyring pages show the four new keyrings after the stone keyring, in French and in Arabic.
   for (const file of ['collections/porte-cles', 'ar/collections/porte-cles']) {
     const cards = [...(await page(file)).matchAll(/data-product-card="([^"]+)"/g)].map((m) => m[1]);
-    assert.deepEqual(cards, ['porte-cles-pierre', 'porte-cles-arbre-vie', ...Object.keys(keyrings)], file);
+    assert.deepEqual(cards, ['porte-cles-pierre', ...Object.keys(keyrings)], file);
   }
 });
 test("eight groups that show every piece, one photo of each group's pieces together, and a header whose controls read as buttons (21 November 2026)", async () => {
   const { shopGroups } = await import('../src/shop-pages.mjs');
-  // Every one of the 26 pieces is in one of the eight groups the home page, the Boutique, the header panel and the menu show.
+  // Every one of the 25 pieces is in one of the eight groups the home page, the Boutique, the header panel and the menu show.
   assert.deepEqual(shopGroups.map((g) => g.slug), ['bracelets', 'colliers', 'porte-cles', 'portefeuilles', 'objets-dores', 'bouteilles', 'voiture', 'livres']);
   const grouped = new Set(shopGroups.flatMap((g) => g.product ? [g.product] : [...catalog.collections.find((c) => c.slug === g.slug).productIds]));
   assert.deepEqual([...catalog.products.filter((p) => !grouped.has(p.id)).map((p) => p.id)], []);
@@ -1245,4 +1250,37 @@ test("Rayda's messages of 14 December: the student for her book, « الكاش �
   // The sort menu says it in words: Rayda didn't understand « تصاعديًا / تنازليًا ».
   assert.ok((await page('ar/boutique')).includes('السعر: من الأقل إلى الأعلى'));
   assert.match(await page('collections/all'), /Prix[  ]: du moins cher au plus cher/);
+});
+
+test("the stone keyring carries her BaZi accessories text, and the Arbre de Vie keyring has left the shop (14 December 2026)", async () => {
+  const { productsAr } = await import('../src/catalog-ar.mjs');
+  const { productTexts } = await import('../src/product-texts.mjs');
+  const { shopGroups } = await import('../src/shop-pages.mjs');
+  const byId = (id) => catalog.products.find((p) => p.id === id);
+  // She sent no other text for it, and its model follows the buyer's BaZi chart: her text of 17 September, word for word.
+  assert.equal(byId('porte-cles-pierre').description, byId('bracelet-bazi').description);
+  assert.equal(productsAr['porte-cles-pierre'].description, productsAr['bracelet-bazi'].description);
+  assert.equal(productTexts['porte-cles-pierre'], productTexts['bracelet-bazi']);
+  assert.ok(productsAr['porte-cles-pierre'].description.startsWith('لأن لكل شخص خريطة طاقية مختلفة'));
+  assert.ok(!('porte-cles-arbre-vie' in productsAr));
+  assert.equal(shopGroups.find((g) => g.slug === 'porte-cles').inside, 'Pierre, Amour, Chance, Voyage, Protection');
+  assert.equal(shopGroups.find((g) => g.slug === 'porte-cles').insideAr, 'الحجر، الحب، الحظ، السفر، الحماية');
+  if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
+  const page = (p) => readFile(path.join(root, 'dist', p, 'index.html'), 'utf8');
+  const fr = await page('products/porte-cles-pierre'), ar = await page('ar/products/porte-cles-pierre');
+  assert.ok(fr.includes('Parce que chaque personne a une carte énergétique différente'));
+  assert.ok(fr.includes('Une pièce qui porte votre empreinte'));
+  assert.ok(ar.includes('أكسسوارات البازي و هي ابتكار توصلتُ إليه'));
+  assert.ok(ar.includes('قطعة تحمل طابعك الخاص'));
+  for (const html of [fr, ar]) {
+    assert.match(html, /id="description"/);
+    // Our old line about the photo gave way to her text (the short pitch under the name stays).
+    assert.doesNotMatch(html, /photographié avec une pierre pendante|ميدالية مفاتيح أو حقيبة/);
+  }
+  // The old address of the Arbre de Vie keyring sends visitors to the keyrings instead of a dead link.
+  assert.match(await page('products/porte-cles-arbre-vie'), /http-equiv="refresh" content="0; url=\/collections\/porte-cles\/"/);
+  assert.match(await page('ar/products/porte-cles-arbre-vie'), /http-equiv="refresh" content="0; url=\/ar\/collections\/porte-cles\/"/);
+  for (const file of ['', 'ar', 'ar/boutique', 'collections/all', 'collections/porte-cles', 'ar/collections/porte-cles']) {
+    assert.doesNotMatch(await page(file), /data-product-card="porte-cles-arbre-vie"|href="\/(ar\/)?products\/porte-cles-arbre-vie\/"/, file || 'home');
+  }
 });

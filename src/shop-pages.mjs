@@ -19,7 +19,7 @@ export function productCard(p) {
 export const shopGroups = [
   { slug: 'bracelets', name: 'Bracelets', inside: 'BaZi sur mesure, Énergie Amour, apprentissage', nameAr: 'الأساور', insideAr: 'BaZi حسب الطلب، طاقة الحب، طاقة التعلم' },
   { slug: 'colliers', name: 'Colliers', inside: 'BaZi, Collier Clé, apprentissage', nameAr: 'القلائد', insideAr: 'BaZi، قلادة المفتاح، طاقة التعلم' },
-  { slug: 'porte-cles', name: 'Porte-clés', inside: 'Pierre, Arbre de Vie, Amour, Chance, Voyage, Protection', nameAr: 'ميداليات المفاتيح', insideAr: 'الحجر، شجرة الحياة، الحب، الحظ، السفر، الحماية' },
+  { slug: 'porte-cles', name: 'Porte-clés', inside: 'Pierre, Amour, Chance, Voyage, Protection', nameAr: 'ميداليات المفاتيح', insideAr: 'الحجر، الحب، الحظ، السفر، الحماية' },
   { slug: 'portefeuilles', name: 'Portefeuille & carte', inside: 'Hafidha El Mel, carte Million Dollar, Le Cash', nameAr: 'المحفظة والبطاقة', insideAr: 'حافظة المال، بطاقة مليون دولار، الكاش' },
   { slug: 'objets-dores', name: 'Objets dorés', inside: 'Abondance, Clé de Vie, Fleur de Vie, Trophée d’Amour, grenouille, pièces Feng Shui', nameAr: 'قطع ذهبية', insideAr: 'الوفرة، مفتاح الحياة، زهرة الحياة، رمز الحب، ضفدع المال، القطع الصينية' },
   { slug: 'bouteilles', name: 'Bouteilles', inside: 'Excellence scolaire, Amour', nameAr: 'القوارير', insideAr: 'قارورة ماء من البلور، قارورة الحب' },

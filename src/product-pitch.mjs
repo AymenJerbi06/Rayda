@@ -22,10 +22,6 @@ export const productPitch = {
     fr: 'Un porte-clés à pierre pendante, avec un anneau doré et une breloque en forme de clé.',
     ar: 'ميدالية بحجر معلّق وحلقة ذهبية وبريلوك على شكل مفتاح.'
   },
-  'porte-cles-arbre-vie': {
-    fr: 'Un porte-clés Arbre de Vie en fil enroulé, avec des perles colorées.',
-    ar: 'ميدالية شجرة الحياة بخيط ملفوف وخرز ملوّن.'
-  },
   'portefeuille-hafidha': {
     fr: 'Un portefeuille en cuir naturel, dont la couleur est choisie selon votre carte BaZi.',
     ar: 'محفظة من الجلد الطبيعي، يُختار لونها حسب خريطة البازي الخاصة بكم.'

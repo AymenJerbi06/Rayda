@@ -102,6 +102,17 @@ export async function buildGuidance(project, output, config) {
     const content = entry.kind === 'collection' ? collectionPageAr(entry.data, catalog) : entry.content;
     await writeFile(path.join(dir, 'index.html'), renderGuidancePageAr(entry.route, config, catalog, { title: entry.title, content }));
   }
+  // A piece Rayda no longer has keeps its old address, which sends visitors on to its family's page (no dead link).
+  const retiredProducts = { 'porte-cles-arbre-vie': 'porte-cles' };
+  for (const [slug, family] of Object.entries(retiredProducts)) {
+    for (const ar of [false, true]) {
+      const target = (ar ? '/ar' : '') + '/collections/' + family + '/';
+      const label = ar ? collectionsAr[family]?.name : catalog.collections.find(c => c.slug === family)?.name;
+      const dir = path.join(output, ar ? 'ar' : '', 'products', slug);
+      await mkdir(dir, { recursive: true });
+      await writeFile(path.join(dir, 'index.html'), '<!doctype html><html lang="' + (ar ? 'ar" dir="rtl' : 'fr') + '"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0; url=' + target + '"><link rel="canonical" href="' + target + '"><title>Issolatej</title></head><body><p><a href="' + target + '">' + label + '</a></p></body></html>');
+    }
+  }
   const adminRoutes = [['login', adminLoginPage], ['', adminDashboardPage], ['products', adminProductsPage], ['promo-codes', adminPromoCodesPage], ['orders', adminOrdersPage], ['coaching', adminCoachingPage], ['formations', adminCoursesPage], ['settings', adminSettingsPage]];
   for (const [route, render] of adminRoutes) {
     const dir = path.join(output, 'admin', route);

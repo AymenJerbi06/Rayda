@@ -13,6 +13,8 @@
 // from her Arabic; her Arabic trophy heading drops the name in front of it ("رمز الحب (Trophée d'Amour): ").
 // Her « الكاش » bill (14 December): her texts in both languages; the opening paragraph is the catalog description, her
 // second paragraph is here. The headings are taken from her own words (« chèque d’abondance », « شيك للوفرة »).
+// Her BaZi accessories text (17 September) also goes on the stone keyring: on 14 December she wrote that its model
+// follows the person's BaZi chart (« الموديل … يرتبط بخريطة البازي للشخص »), and she sent no other text for it.
 const bazi = {
   fr: {
     "title": "Une pièce qui porte votre empreinte",
@@ -880,6 +882,7 @@ const billetCash = {
 export const productTexts = {
   'bracelet-bazi': bazi,
   'collier-bazi': bazi,
+  'porte-cles-pierre': bazi,
   'portefeuille-hafidha': portefeuilleHafidha,
   'carte-million-dollar': carteMillionDollar,
   'decor-abondance': decorAbondance,

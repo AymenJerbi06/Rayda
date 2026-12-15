@@ -9,7 +9,7 @@
     var categories = [
       ["bracelets", "bracelet-bazi-01.jpg", "Bracelets", "Une pièce à votre image"],
       ["colliers", "collier-bazi-03.jpg", "Colliers", "Votre composition BaZi"],
-      ["porte-cles", "porte-cles-arbre-vie-01.jpg", "Porte-clés", "Un petit compagnon"],
+      ["porte-cles", "porte-cles-pierre-01.jpg", "Porte-clés", "Un petit compagnon"],
       ["portefeuilles", "portefeuille-hafidha-01.jpg", "Portefeuilles", "Hafidha El Mel"],
       ["objets-dores", "fleur-de-vie-01.jpg", "Objets & symboles", "Pour votre quotidien"]
     ].map(function (item) {

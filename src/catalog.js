@@ -100,7 +100,7 @@
       id: "porte-cles-pierre", name: "Porte-clés Pierre", eyebrow: "Accessoire · selon la carte BaZi", type: "accessory", collections: ["porte-cles"],
       price: amount(200), availability: "made-to-order", custom: true, featured: false, lifestyle: "Porte-clés Pierre tenu en main avec des clés, devant une porte d’entrée",
       aiPhotos: [["hand", "Porte-clés Pierre en labradorite tenu en main"], ["flatlay", "Porte-clés Pierre posé à plat sur du lin crème"], ["tote", "Porte-clés Pierre accroché à un sac en toile"], ["macro", "Gros plan sur la labradorite du porte-clés"]],
-      description: "Porte-clés ou bijou de sac photographié avec une pierre pendante, un anneau doré et une breloque en forme de clé.",
+      description: "Parce que chaque personne a une carte énergétique différente… une empreinte énergétique unique… une alchimie qui lui est propre, les accessoires BaZi — une création à laquelle je suis parvenue après des années d’expérience dans le domaine des pierres et des sciences de l’énergie — sont des pièces conçues de façon personnelle à partir de votre carte BaZi : on y analyse la composition de vos éléments, et ceux qui ont besoin d’être soutenus ou équilibrés, puis on choisit les composants de l’accessoire en fonction de ces données.",
       benefits: [
         { icon: "protection", label: "Pensé comme un petit porte-bonheur à garder sur soi" },
         { icon: "personalization", label: "Pierre naturelle, pièce unique" }
@@ -108,18 +108,6 @@
       details: ["Le modèle peut différer de la photo : il dépend de la carte BaZi de la personne", "Longueur : environ 11 cm"],
       priceNote: "Tarif : 200 TND.",
       missing: ["Disponibilité"]
-    }),
-    make({
-      id: "porte-cles-arbre-vie", name: "Porte-clés Arbre de Vie", eyebrow: "Accessoire · arbre de vie", type: "accessory", collections: ["porte-cles"],
-      price: null, availability: "quote", custom: false, featured: false, aiPhotos: [["lin", "Porte-clés Arbre de Vie en fil argenté et perles de pierre, posé sur du lin crème"], ["sac", "Porte-clés Arbre de Vie accroché à l’anse d’un sac en toile crème"]],
-      description: "Porte-clés Arbre de Vie en fil enroulé avec des perles colorées, tel qu’il apparaît sur la photographie fournie.",
-      benefits: [
-        { icon: "abundance", label: "Arbre de Vie, symbole d'ancrage et de croissance" },
-        { icon: "protection", label: "Un compagnon discret au quotidien" }
-      ],
-      details: ["Labradorite et autres perles mentionnées dans le catalogue", "Diamètre estimé à 5–6 cm ; à confirmer", "Composition exacte à confirmer"],
-      priceNote: "Prix non communiqué dans les éléments reçus. Demandez le tarif avant commande.",
-      missing: ["Prix", "Dimensions précises", "Matières exactes", "Disponibilité"]
     }),
     make({
       id: "portefeuille-hafidha", name: "Portefeuille Hafidha El Mel", eyebrow: "Portefeuille · trois coloris", type: "accessory", collections: ["creations-bazi", "portefeuilles"],
@@ -460,7 +448,7 @@
       { slug: "creations-bazi", name: "Créations BaZi", description: "Pièces conçues après un échange autour de la carte BaZi.", productIds: ["bracelet-bazi", "collier-bazi", "portefeuille-hafidha"] },
       { slug: "bracelets", name: "Bracelets", description: "Bracelet BaZi sur mesure, bracelet Énergie Amour et bracelet Énergie d’apprentissage.", productIds: ["bracelet-bazi", "bracelet-amour", "accessoires-apprentissage"] },
       { slug: "colliers", name: "Colliers", description: "Collier BaZi composé pour une personne, colliers Énergie d’apprentissage et collier Clé.", productIds: ["collier-bazi", "accessoires-apprentissage", "collier-cle"] },
-      { slug: "porte-cles", name: "Porte-clés", description: "Porte-clés énergétiques Amour, Chance, Voyage et Protection, porte-clés de pierre et Arbre de Vie.", productIds: ["porte-cles-pierre", "porte-cles-arbre-vie", "porte-cles-amour", "porte-cles-chance", "porte-cles-voyage", "porte-cles-protection"] },
+      { slug: "porte-cles", name: "Porte-clés", description: "Porte-clés énergétiques Amour, Chance, Voyage et Protection, et porte-clés de pierre.", productIds: ["porte-cles-pierre", "porte-cles-amour", "porte-cles-chance", "porte-cles-voyage", "porte-cles-protection"] },
       { slug: "portefeuilles", name: "Portefeuille & carte", description: "Le portefeuille Hafidha El Mel en trois couleurs, la carte Million Dollar dorée et le billet « Le Cash », à glisser dans votre portefeuille.", productIds: ["portefeuille-hafidha", "carte-million-dollar", "billet-cash"] },
       { slug: "objets-dores", name: "Objets dorés", description: "Objets décoratifs dorés, symboles Feng Shui et Trophée d’Amour.", productIds: ["decor-abondance", "cle-de-vie", "fleur-de-vie", "pieces-feng-shui", "grenouille-fortune", "trophee-amour"] },
       { slug: "bouteilles", name: "Bouteilles", description: "Deux bouteilles d’eau en verre d’un litre, imprimées de versets du Coran : l’une pour accompagner les études, l’autre pour l’amour.", productIds: ["bouteille-verre", "bouteille-amour"] },
