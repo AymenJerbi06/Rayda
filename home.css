@@ -711,3 +711,32 @@ html:not([dir="rtl"]) .h-welcome.is-open .h-welcome-middle{animation:h-unfold 28
   .g-hero-text{padding-top:18px}
   .g-hero-text>.h-offers{padding-bottom:20px;border-end-start-radius:34px}
 }
+
+/* ---------- The first section between phone and laptop, and the leaf across both colours (15 December 2026, night) ---------- */
+/* The living leaf runs through the whole first section: it is drawn above the forest and the cream band alike with a
+   difference blend, so the same faint leaf lightens the forest and darkens the cream where it passes, and keeps moving
+   with the wind. Tablets held upright and narrow windows (701 to 900 px) take the phone order: her photo at the top, the
+   width of the page, then the title, the set of four and her welcome, so nothing runs under the photo or the sprig.
+   Wider (901 px and up) the photo stays beside the words, and the title's line keeps clear of the sprig. */
+.g-hero-text .g-botanical{z-index:3;mix-blend-mode:difference}
+@media(min-width:901px){
+  .g-hero-text>.h-hero-lead{max-width:min(34em,calc(100% - 72px))}
+  .h-hero-voice>p{max-width:min(62ch,calc(100% - 24px))}
+}
+@media(min-width:701px) and (max-width:900px){
+  .g-hero{--hero-start:var(--gutter);--hero-end:var(--gutter);--photo-w:calc(100vw - 2 * var(--gutter));--photo-h:min(calc(var(--photo-w) * .5),400px);--photo-r:calc(var(--photo-h) * .7);display:flex;flex-direction:column;min-height:0;background:var(--forest)}
+  .g-hero-text{padding-top:24px}
+  .g-hero-text::before{content:none}
+  .g-hero>.g-hero-photo{order:-1;position:relative;inset:auto;align-self:auto;width:var(--photo-w);height:var(--photo-h);min-height:0;margin:16px 0 0;margin-inline-start:var(--hero-start);border:0;border-radius:0;border-start-start-radius:var(--photo-r);box-shadow:none;transform:none}
+  .g-hero>.g-hero-photo::after{display:none}
+  .g-hero-photo img{object-position:50% 34%}
+  .g-hero>.h-sprig{--r:var(--photo-r);--sprig-w:calc(var(--r) * 1.55);top:calc(16px - var(--sprig-w) * .07);bottom:auto;inset-inline-start:calc(var(--hero-start) - 4px - var(--sprig-w) * .2395)}
+  .g-hero-text>.h-hero-lead{max-width:34em}
+  .g-hero-text>.h-offers{padding-bottom:22px;border-end-start-radius:44px}
+  .g-hero-text .g-botanical{top:0;right:-40px;width:300px;height:480px}
+  [dir="rtl"] .g-hero-text .g-botanical{right:auto;left:-40px}
+}
+@media(max-width:700px){
+  .g-hero-text .g-botanical{top:10px;right:-70px;width:250px;height:400px}
+  [dir="rtl"] .g-hero-text .g-botanical{right:auto;left:-70px}
+}

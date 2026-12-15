@@ -1114,6 +1114,14 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
   assert.ok(notes.includes('.g-hero-text>.h-hero-voice{margin-inline:0;padding-inline:0;background:none;color:var(--cream)}'));
   assert.ok(notes.includes('.g-hero>.g-hero-photo{order:-1;margin-top:14px}'));
   assert.doesNotMatch(notes.replace(/\/\*[\s\S]*?\*\//g, ''), /font-family|font\s*:|#[0-9a-f]{3,8}\b/i, 'the same typefaces, and only the brand’s colour variables');
+  // Then (that same night): the living leaf drawn above the forest and the cream band with a difference blend, so the one
+  // leaf lightens the forest and darkens the cream where it passes; tablets held upright and narrow windows (701 to 900 px)
+  // take the phone order, her photo first; wider, the title's line keeps clear of the sprig.
+  const between = block('/* ---------- The first section between phone and laptop, and the leaf across both colours');
+  assert.ok(between.includes('.g-hero-text .g-botanical{z-index:3;mix-blend-mode:difference}'));
+  assert.ok(between.includes('@media(min-width:701px) and (max-width:900px){') && between.includes('.g-hero>.g-hero-photo{order:-1;position:relative;'));
+  assert.ok(between.includes('.g-hero-text>.h-hero-lead{max-width:min(34em,calc(100% - 72px))}'));
+  assert.doesNotMatch(between.replace(/\/\*[\s\S]*?\*\//g, ''), /font-family|font\s*:|#[0-9a-f]{3,8}\b/i, 'the same typefaces, and only the brand’s colour variables');
   assert.ok(heroSprig.startsWith('<div class="h-sprig" aria-hidden="true"><svg ') && (heroSprig.match(/class="lv-leaf/g) || []).length === 5);
   // One wind: the living leaf tells the first screen of each gust, the sprig and the icons rustle (reduced motion: still).
   assert.match(js, /hero\.dispatchEvent\(new CustomEvent\('lf:gust'/);
