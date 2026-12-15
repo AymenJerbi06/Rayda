@@ -1109,19 +1109,26 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
   assert.doesNotMatch(heroShortcuts('fr') + heroShortcuts('ar'), /wa\.me|WhatsApp|واتساب/, 'no WhatsApp in the first section');
   assert.equal((heroShortcuts('fr').match(/class="lv-(leaf|body)/g) || []).length, 6);
   // Aymen's notes that night: cream only behind the set of four; her welcome back on the forest, so the first section
-  // ends in forest before the cream shop chapter; on phones her photo at the top of the first section.
+  // ends in forest before the cream shop chapter.
   const notes = block("/* ---------- Aymen's notes on the first screen (15 December 2026, night)");
   assert.ok(notes.includes('.g-hero-text>.h-hero-voice{margin-inline:0;padding-inline:0;background:none;color:var(--cream)}'));
-  assert.ok(notes.includes('.g-hero>.g-hero-photo{order:-1;margin-top:14px}'));
+  assert.ok(notes.includes('.g-hero-text>.h-offers{padding-bottom:26px;border-end-start-radius:clamp(44px,5vw,80px)}'));
   assert.doesNotMatch(notes.replace(/\/\*[\s\S]*?\*\//g, ''), /font-family|font\s*:|#[0-9a-f]{3,8}\b/i, 'the same typefaces, and only the brand’s colour variables');
   // Then (that same night): the living leaf drawn above the forest and the cream band with a difference blend, so the one
-  // leaf lightens the forest and darkens the cream where it passes; tablets held upright and narrow windows (701 to 900 px)
-  // take the phone order, her photo first; wider, the title's line keeps clear of the sprig.
+  // leaf lightens the forest and darkens the cream where it passes; wider than 900 px, the title's line keeps clear of the
+  // sprig.
   const between = block('/* ---------- The first section between phone and laptop, and the leaf across both colours');
   assert.ok(between.includes('.g-hero-text .g-botanical{z-index:3;mix-blend-mode:difference}'));
-  assert.ok(between.includes('@media(min-width:701px) and (max-width:900px){') && between.includes('.g-hero>.g-hero-photo{order:-1;position:relative;'));
   assert.ok(between.includes('.g-hero-text>.h-hero-lead{max-width:min(34em,calc(100% - 72px))}'));
   assert.doesNotMatch(between.replace(/\/\*[\s\S]*?\*\//g, ''), /font-family|font\s*:|#[0-9a-f]{3,8}\b/i, 'the same typefaces, and only the brand’s colour variables');
+  // Up to 900 px one fluid composition (the user's ask: no sizes that jump at a given width): her photo the full width of
+  // the page at the top, starting where the text starts so the sprig stays on its corner; every size follows the window.
+  const fluid = block('/* ---------- The first section, fluid from phones to upright tablets (15 December 2026, night)');
+  assert.ok(fluid.includes('@media(max-width:900px){'));
+  assert.ok(fluid.includes('--photo-w:calc(100vw - 2 * var(--hero-start));--photo-h:min(calc(var(--photo-w) * .56),46vh)'));
+  assert.ok(fluid.includes('.g-hero>.g-hero-photo{order:-1;position:relative;inset:auto;align-self:flex-start;width:var(--photo-w);'));
+  assert.ok(fluid.includes('.g-hero h1{min-height:0;padding-inline-end:0;font-size:clamp(32px,calc(4.2vw + 16px),56px);'));
+  assert.doesNotMatch(fluid.replace(/\/\*[\s\S]*?\*\//g, ''), /font-family|font\s*:|#[0-9a-f]{3,8}\b/i, 'the same typefaces, and only the brand’s colour variables');
   assert.ok(heroSprig.startsWith('<div class="h-sprig" aria-hidden="true"><svg ') && (heroSprig.match(/class="lv-leaf/g) || []).length === 5);
   // One wind: the living leaf tells the first screen of each gust, the sprig and the icons rustle (reduced motion: still).
   assert.match(js, /hero\.dispatchEvent\(new CustomEvent\('lf:gust'/);
