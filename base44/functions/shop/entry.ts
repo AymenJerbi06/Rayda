@@ -573,6 +573,10 @@ function orderNumber(nowMs, random = Math.random) {
 // with nothing to deliver (PDFs only) can only be paid by Wafa Cash.
 const paymentOf = (input, q) => (input.payment === 'wafacash' || !q.lines.some(line => !line.digital) ? 'wafacash' : 'cash_on_delivery');
 
+// Orders still waiting for Rayda's OK, per phone number: three at most, so no one can hold her stock, or fill her
+// messages, with orders from one number (Base44's security check, 15 December).
+const WAITING_PER_PHONE = 3;
+
 // Places an order: quote from the server's own prices, check the client, claim stock and code, then save.
 // Two tries, in case another buyer took a piece or a code's last use between the quote and the claim.
 async function createOrder(db, catalog, input, nowMs) {
@@ -586,6 +590,8 @@ async function createOrder(db, catalog, input, nowMs) {
     const client = input.client || {};
     const problems = q.problems.concat(clientProblems(client, q));
     if (problems.length) return { ok: false, problems, quote: q };
+    const phone = digits(client.phone);
+    if ((await db.list('Order', { status: 'Nouvelle' })).filter(o => digits(o.phone) === phone).length >= WAITING_PER_PHONE) return { ok: false, problems: [{ reason: 'too_many' }], quote: q };
     const claimed = await claim(db, q, state, products);
     if (!claimed.ok) { if (attempt === 0) continue; return { ok: false, problems: [{ reason: claimed.reason }] }; }
     try {
@@ -611,7 +617,7 @@ async function createOrder(db, catalog, input, nowMs) {
       throw error;
     }
   }
-  return { ok: false, problems: [{ reason: 'busy' }] };
+  return { ok: false, problems: [{ reason: 'stock_changed' }] };
 }
 
 // Rayda changes an order's status (in the admin, or by answering her agent): confirming takes the order's pieces from
@@ -681,7 +687,7 @@ function contactMessage(input) {
   return { ok: true, message: { kind: 'contact', refId: '', subject: 'Message du site : ' + name, body: lines.join('\n') } };
 }
 
-return { LOW_STOCK, WAFA_DEFAULT, wafaOf, publicState, allProducts, quote, clientProblems, moveStock, orderNumber, paymentOf, createOrder, setOrderStatus, orderMessage, contactMessage };
+return { LOW_STOCK, WAFA_DEFAULT, wafaOf, publicState, allProducts, quote, clientProblems, moveStock, orderNumber, paymentOf, WAITING_PER_PHONE, createOrder, setOrderStatus, orderMessage, contactMessage };
 })();
 
 __mods["base44/server/coaching.js"] = (() => {
@@ -713,14 +719,26 @@ async function availability(db, { minutes, date }, nowMs) {
 }
 
 // A visitor asks for a time. It is saved as a request with its own random key (`clientKey`), given only to the
-// browser that made it: sending the payment's reference, or letting the request go, needs it.
+// browser that made it: sending the payment's reference, or letting the request go, needs it. A second random token
+// (`emailToken`) goes only to the e-mail address given, in a link that confirms it (`verifyEmail`).
 async function request(db, input, nowMs, newId) {
   const settings = await settingsOf(db);
   const result = createRequest(settings, await bookingsOn(db, [input.date]), input, nowMs, newId());
   if (!result.ok) return result;
   const { id: _draftId, ...draft } = result.booking;
-  const saved = await db.create('CoachingBooking', Object.assign(draft, { clientKey: newId() }));
+  const saved = await db.create('CoachingBooking', Object.assign(draft, { clientKey: newId(), emailToken: newId(), emailVerifiedAt: null }));
   return { ok: true, booking: Object.assign({}, result.booking, saved, { id: saved.id }) };
+}
+
+// The client opens the link sent to their e-mail address: the address is theirs. Only then does the site e-mail it
+// the request's details, and later the confirmation or the news that the time was taken. Opening it again changes
+// nothing (`newlyVerified` false).
+async function verifyEmail(db, bookingId, token, nowMs) {
+  const booking = await db.get('CoachingBooking', bookingId);
+  if (!booking) return { ok: false, reason: 'missing' };
+  if (!booking.emailToken || typeof token !== 'string' || token !== booking.emailToken) return { ok: false, reason: 'token' };
+  if (booking.emailVerifiedAt) return { ok: true, booking, newlyVerified: false };
+  return { ok: true, booking: await db.update('CoachingBooking', bookingId, { emailVerifiedAt: nowMs }), newlyVerified: true };
 }
 
 // The key a request was given, as the browser that made it sends it back.
@@ -734,7 +752,9 @@ async function sendReference(db, bookingId, key, { code, sender }, nowMs) {
   if (!keyMatches(booking, key)) return { ok: false, reason: 'key' };
   if (booking.status !== 'requested' || booking.startMs <= nowMs) return { ok: false, reason: booking.status === 'confirmed' ? 'confirmed' : 'closed' };
   const clean = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
-  const payment = { method: 'wafacash', code: clean(code, 40), sender: clean(sender, 80), sentAt: nowMs };
+  // Each reference reaches Rayda: three per request at most.
+  const payment = { method: 'wafacash', code: clean(code, 40), sender: clean(sender, 80), sentAt: nowMs, count: (Number(booking.payment?.count) || 0) + 1 };
+  if (payment.count > 3) return { ok: false, reason: 'too_many' };
   if (payment.code.length < 4) return { ok: false, reason: 'code' };
   if (!payment.sender) return { ok: false, reason: 'sender' };
   return { ok: true, booking: await db.update('CoachingBooking', bookingId, { payment }) };
@@ -785,7 +805,7 @@ async function status(db, bookingId, nowMs) {
       id: booking.id, status: booking.status === 'conflict' ? 'cancelled' : booking.status, payBy: booking.payBy ?? null,
       minutes: booking.minutes, date: booking.date, start: booking.start, end: booking.end, startMs: booking.startMs, endMs: booking.endMs,
       price: booking.price ?? null, createdAt: booking.createdAt ?? null, paidAt: booking.paidAt ?? null,
-      referenceSent: !!booking.payment?.code, taken: booking.cancelledBy === 'taken'
+      referenceSent: !!booking.payment?.code, taken: booking.cancelledBy === 'taken', emailVerified: !!booking.emailVerifiedAt
     }
   };
 }
@@ -882,10 +902,22 @@ function referenceMessage(b) {
   };
 }
 
-// For the client, by e-mail, in the language they booked in: the request and how to pay, the confirmation, or the time
-// taken by someone whose payment was confirmed first. `links`: the request's page and the agenda.
-function clientMail(kind, b, { wafa = {}, page = '', agenda = '' } = {}) {
+// For the client, by e-mail, in the language they booked in: the link that confirms their address (`verify`: words of
+// the shop's only, nothing the visitor typed, no payment details), then the request and how to pay, the confirmation,
+// or the time taken by someone whose payment was confirmed first. `links`: the confirming link, the request's page,
+// the agenda.
+function clientMail(kind, b, { wafa = {}, page = '', agenda = '', verify = '' } = {}) {
   const ar = b.lang === 'ar';
+  if (kind === 'verify') {
+    const body = ar
+      ? ['مرحبًا،', '', 'طُلبت جلسة كوتشينغ على issolatej.com بهذا البريد الإلكتروني. إن كنتم أنتم، أكّدوا بريدكم بفتح هذا الرابط:', verify, '',
+        'ستصلكم بعد ذلك على هذا البريد معلومات الدفع الخاصة بطلبكم، ثم تأكيد جلستكم.', '',
+        'إن لم تكونوا أنتم، تجاهلوا هذه الرسالة: لن يصلكم شيء آخر.', '', 'رايدا · Issolatej']
+      : ['Bonjour,', '', 'Une demande de séance de coaching a été faite sur issolatej.com avec cette adresse e-mail. Si c’est vous, confirmez votre adresse en ouvrant ce lien :', verify, '',
+        'Vous recevrez ensuite à cette adresse les informations de paiement de votre demande, puis la confirmation de votre séance.', '',
+        'Si ce n’est pas vous, ignorez ce message : vous ne recevrez rien d’autre.', '', 'Rayda · Issolatej'];
+    return { subject: ar ? 'أكّدوا بريدكم الإلكتروني (Issolatej)' : 'Confirmez votre adresse e-mail (Issolatej)', body: body.join('\n') };
+  }
   const name = String(b.client?.name || '').trim();
   const when = longDate(b.date, b.lang) + (ar ? ' على الساعة ' : ' à ') + b.start;
   const whenShort = longDate(b.date, b.lang, true) + (ar ? ' على الساعة ' : ' à ') + b.start;
@@ -932,7 +964,7 @@ function clientMail(kind, b, { wafa = {}, page = '', agenda = '' } = {}) {
   return { subject: ar ? 'حُجز وقت يوم ' + whenShort : 'Le moment du ' + whenShort + ' a été réservé', body: lines.join('\n') };
 }
 
-return { availability, request, keyMatches, sendReference, confirm, cancel, status, publicSettings, agenda, confirmWeek, weekSummary, requestMessage, referenceMessage, clientMail };
+return { availability, request, verifyEmail, keyMatches, sendReference, confirm, cancel, status, publicSettings, agenda, confirmWeek, weekSummary, requestMessage, referenceMessage, clientMail };
 })();
 
 __mods["base44/server/notify.js"] = (() => {
@@ -1180,7 +1212,8 @@ async function handle(db, input, nowMs, deps = {}) {
     /* ---------------- coaching */
     case 'coaching': {
       const [settings, bookings] = await Promise.all([first(db, 'CoachingSettings'), db.list('CoachingBooking')]);
-      return { ok: true, settings: settings || {}, bookings };
+      // The keys that only the client's browser and e-mail should hold stay out of the admin too.
+      return { ok: true, settings: settings || {}, bookings: bookings.map(({ clientKey: _k, emailToken: _t, holdKey: _h, ...b }) => b) };
     }
     case 'saveCoaching': {
       const incoming = input.settings || {};
@@ -1634,6 +1667,42 @@ async function takeTurn(db, table, row, field, empty, next) {
   return (await db.updateWhere(table, { id: row.id, [field]: seen }, { [field]: next })) > 0;
 }
 
+// Rationing that holds across the function's copies and restarts (Base44 may run several, and restarts them at will):
+// a counter per action, day and caller in the Throttle table. `who` is a hash, never the thing itself: of the
+// visitor's address as Cloudflare passes it (cf-connecting-ip), or of an e-mail address; « all » counts the whole
+// site. Rows older than three days go as new ones come in.
+async function hashOf(value) {
+  const bytes = new TextEncoder().encode('issolatej|' + (secret('RELAIS_TOKEN') || '') + '|' + String(value));
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return [...digest.slice(0, 12)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function callerOf(req) {
+  const address = String(req.headers.get('cf-connecting-ip') || '').trim().slice(0, 64);
+  return address ? hashOf('ip:' + address) : '';
+}
+async function forgetOldThrottles(db, day) {
+  const cutoff = new Date(Date.parse(day + 'T12:00:00Z') - 3 * 86400000).toISOString().slice(0, 10);
+  for (const row of (await db.list('Throttle')).filter(r => String(r.day) < cutoff)) await db.remove('Throttle', row.id).catch(() => {});
+}
+// One more for `who` today, if it stays within `limit`: true, counted; false when the day's limit is reached.
+// Without a caller to go by (no address), only the site-wide limit applies.
+async function withinLimit(db, action, who, day, limit) {
+  if (!who) return true;
+  const key = action + ':' + day + ':' + who;
+  for (let tries = 0; tries < 3; tries++) {
+    const row = (await db.list('Throttle', { key }))[0];
+    if (!row) {
+      await db.create('Throttle', { key, day, count: 1 });
+      if (Math.random() < 0.05) await forgetOldThrottles(db, day).catch(() => {});
+      return true;
+    }
+    const count = Number(row.count) || 0;
+    if (count >= limit) return false;
+    if ((await db.updateWhere('Throttle', { id: row.id, count }, { count: count + 1 })) > 0) return true;
+  }
+  return false;
+}
+
 // Work that goes on after the answer is sent (telling Rayda), so the client never waits for it.
 async function later(promise) {
   const guarded = promise.catch(error => console.log('background work failed', error?.message));
@@ -1724,9 +1793,13 @@ function lowStockMessage(low) {
 
 // Coaching e-mails to the client (base44/server/coaching.js, clientMail), in the language they booked in. The Wafa Cash
 // details come from the shop's settings. A failed e-mail is logged and changes nothing else: Rayda has every request.
+// The first e-mail to an address only asks to confirm it (`verify`); the others need the address confirmed.
 async function emailClient(base44, db, booking, kind, links) {
   const to = String(booking.client?.email || '').trim();
   if (!to) return null;
+  // Until the address is confirmed from the link sent to it, it gets that link only: nothing a stranger typed, and no
+  // payment details, ever goes to an address nobody has confirmed (Base44's security check, 15 December).
+  if (kind !== 'verify' && !booking.emailVerifiedAt) return null;
   const wafa = shop.wafaOf((await db.list('ShopSettings'))[0]);
   const mail = coaching.clientMail(kind, booking, Object.assign({ wafa }, links));
   try { return await channels(base44).email.send(to, mail.subject, mail.body, { rtl: booking.lang === 'ar' }); }
@@ -1753,8 +1826,8 @@ async function confirmSession(base44, db, id, origin, nowMs) {
 
 // A visit or a message counts only when the call comes from one of the site's own pages: the browser names the page's
 // address (Origin), and a page elsewhere can't change it. Calls made outside a browser could still pretend: daily
-// ceilings bound those (stats.js for visits, MESSAGES_A_DAY below), and once visits reach theirs, this copy of the
-// function stops asking for the rest of that day.
+// ceilings bound those (stats.js for visits; the Throttle table for messages and orders, below), and once visits
+// reach theirs, this copy of the function stops asking for the rest of that day.
 const SITE_HOSTS = ['issolatej.com', 'www.issolatej.com', 'issolatej-a4401c64.base44.app'];
 function fromSite(req) {
   let host = '';
@@ -1764,9 +1837,9 @@ function fromSite(req) {
   return own.includes(host);
 }
 let fullDay = '';
-// And one caller can't count for many: by the visitor's address as Cloudflare, in front of the site, passes it on
-// (cf-connecting-ip), 30 visits and 5 messages a day at most per address. The addresses stay in this copy's memory for
-// the day only, never written anywhere. A call without that header has no address to go by: only the ceilings apply.
+// And one caller can't count for many visits: by the visitor's address as Cloudflare, in front of the site, passes it
+// on (cf-connecting-ip), 30 a day at most. Visits come from every page, so these stay in this copy's memory for the
+// day only, never written anywhere. A call without that header has no address to go by: only the ceiling applies.
 function perAddress(limit) {
   let day = '', seen = new Map();
   return (req, today) => {
@@ -1778,9 +1851,11 @@ function perAddress(limit) {
     return count <= limit;
   };
 }
-const visitFrom = perAddress(30), messageFrom = perAddress(5);
-// Messages from the contact page reach Rayda on WhatsApp: 30 a day for the whole site at most.
-const MESSAGES_A_DAY = 30;
+const visitFrom = perAddress(30);
+// What reaches Rayda is rationed in the Throttle table (hashed callers), which holds across the function's copies and
+// restarts: messages from the contact page, 5 a day per visitor's address and 30 a day for the whole site; orders,
+// 8 a day per address and 60 a day for the whole site (and, in shop.js, three waiting for her OK per phone number).
+const MESSAGES_PER_ADDRESS = 5, MESSAGES_A_DAY = 30, ORDERS_PER_ADDRESS = 8, ORDERS_A_DAY = 60;
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
@@ -1806,10 +1881,9 @@ Deno.serve(async (req) => {
       if (!fromSite(req)) return json({ ok: false, reason: 'origin' }, 403);
       const m = shop.contactMessage(input);
       if (!m.ok) return json(m, 400);
-      const now = Date.now(), tunisDay = __mods['src/coaching-core.js'].tunisNow, today = tunisDay(now).date;
-      if (!messageFrom(req, today)) return json({ ok: false, reason: 'busy' }, 429);
-      const todays = (await db.list('Notification', { kind: 'contact' }, '-created_date')).filter(n => tunisDay(Number(n.createdAt) || 0).date === today);
-      if (todays.length >= MESSAGES_A_DAY) return json({ ok: false, reason: 'busy' }, 429);
+      const today = __mods['src/coaching-core.js'].tunisNow(Date.now()).date;
+      if (!(await withinLimit(db, 'message', await callerOf(req), today, MESSAGES_PER_ADDRESS))) return json({ ok: false, reason: 'busy' }, 429);
+      if (!(await withinLimit(db, 'message', 'all', today, MESSAGES_A_DAY))) return json({ ok: false, reason: 'busy' }, 429);
       await later(notifyRayda(base44, db, Object.assign(m.message, NOTES.contact())));
       return json({ ok: true });
     }
@@ -1818,6 +1892,9 @@ Deno.serve(async (req) => {
       return json({ ok: !q.problems.length, problems: q.problems, subtotal: q.subtotal, discount: q.discount, delivery: q.delivery, total: q.total, promo: q.promo ? { code: q.promo.code } : null });
     }
     if (input.action === 'order') {
+      const today = __mods['src/coaching-core.js'].tunisNow(Date.now()).date;
+      if (!(await withinLimit(db, 'order', await callerOf(req), today, ORDERS_PER_ADDRESS))) return json({ ok: false, problems: [{ reason: 'busy' }] }, 429);
+      if (!(await withinLimit(db, 'order', 'all', today, ORDERS_A_DAY))) return json({ ok: false, problems: [{ reason: 'busy' }] }, 429);
       const r = await shop.createOrder(db, CATALOG, input, Date.now());
       if (!r.ok) return json({ ok: false, problems: r.problems }, 409);
       // Rayda is told after the answer: the client sees the confirmation at once.

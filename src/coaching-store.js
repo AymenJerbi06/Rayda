@@ -28,6 +28,11 @@ export const coachingStore = {
     if (r.ok && r.data.ok) return { ok: true, booking: r.data.booking, key: r.data.key || '' };
     return { ok: false, reason: r.data?.reason || (r.status === 0 ? 'offline' : 'closed') };
   },
+  // The link sent to the client's e-mail address: opening it confirms the address (`v` in the page's address).
+  async verify(id, token) {
+    const r = await call('coaching', { action: 'verify', id, token });
+    return { ok: !!r.data?.ok };
+  },
   // The Wafa Cash transfer's reference and the sender's name, for Rayda to check.
   async reference(id, key, code, sender) {
     const r = await call('coaching', { action: 'reference', id, key, code, sender });

@@ -126,7 +126,10 @@ async function coachingPage() {
     const body = document.querySelector('[data-bookings-table]');
     body.innerHTML = list.map(b => {
       const state = bookingState(b, now);
-      const contact = [b.client?.phone, b.client?.email].filter(Boolean).map(esc).join('<br />');
+      // Whether the client confirmed their e-mail address: until then the site sends them no e-mail but the link that
+      // confirms it, so Rayda knows when to tell them herself, by phone.
+      const mailNote = b.client?.email && !b.emailVerifiedAt && ['requested', 'confirmed'].includes(b.status) ? '<br /><small class="a-note">E-mail pas encore confirmé : prévenez par téléphone</small>' : '';
+      const contact = [b.client?.phone, b.client?.email].filter(Boolean).map(esc).join('<br />') + mailNote;
       // A request: Rayda confirms it once the Wafa Cash payment is there (the client gets the confirmation by e-mail, and
       // the others who asked for that time are told it was taken), or cancels it.
       const confirm = state === 'requested' || (state === 'expired' && b.status === 'requested' && b.startMs > now) ? `<button type="button" class="g-button a-wide-btn" data-confirm-paid="${esc(b.id)}">Paiement reçu : confirmer</button>` : '';

@@ -125,7 +125,8 @@ export async function handle(db, input, nowMs, deps = {}) {
     /* ---------------- coaching */
     case 'coaching': {
       const [settings, bookings] = await Promise.all([first(db, 'CoachingSettings'), db.list('CoachingBooking')]);
-      return { ok: true, settings: settings || {}, bookings };
+      // The keys that only the client's browser and e-mail should hold stay out of the admin too.
+      return { ok: true, settings: settings || {}, bookings: bookings.map(({ clientKey: _k, emailToken: _t, holdKey: _h, ...b }) => b) };
     }
     case 'saveCoaching': {
       const incoming = input.settings || {};

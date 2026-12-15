@@ -432,7 +432,81 @@ Before publishing, the user ran Dashboard › Security › « Run Security Scan 
 - **After the rescan:** one finding stays by design, « backend functions can be called by anyone »: on an app
   without a visitor login, every function's address is public, so Base44 lists them all for review. Each is
   acknowledged once read: `admin`, `assistant` and the three scheduled ones check the admin login; `coaching` the
-  hold's key; `konnectWebhook` its own key; `shop` is the public shop (orders, quotes, visits).
+  request's key; `shop` is the public shop (orders, quotes, visits, contact messages).
+- **Since the meeting (15 December, night):** Konnect and its webhook are gone (so the « secrets the app doesn't
+  list » finding with them); coaching requests carry a key of their own (`clientKey`) instead of the hold's; visits
+  count 30 a day at most per visitor's address (Cloudflare's `cf-connecting-ip`, kept in the function's memory for
+  the day only).
+- **The rescan after the meeting** found one medium issue: a coaching request e-mailed whatever address it was given,
+  with the name typed and the payment details, so a script could make the shop e-mail strangers. Fixed with a double
+  opt-in: the first e-mail to an address is only a link that confirms it (`emailToken`, action `verify`), and
+  `emailClient` sends nothing else to an address until it is confirmed (`emailVerifiedAt`). Its notes on the
+  functions also asked for limits that hold across the function's copies, so the new `Throttle` table counts, per
+  day, per hashed caller (never the address itself) and for the whole site: orders (8 per address, 60 in all),
+  contact messages (5 per address, 30 in all), coaching requests (6 per address) and confirming e-mails (3 per e-mail
+  address). An order is also refused when three from the same phone number already wait for Rayda's OK, a request
+  sends its reference three times at most, and the admin no longer receives the clients' keys.
+
+## Aymen and Rayda's meeting (15 December 2026): Wafa Cash, no Konnect, no WhatsApp number
+
+Online payment in Tunisia didn't work out, so the site takes no payment itself. Pushed as `d6e6db9`, `a61967d`,
+`33b2d3e` and `a12a2ee`, **waiting for Publish** (the user publishes after looking at it in Base44).
+
+- **Konnect is gone:** the `konnectWebhook` function, `base44/server/payments.js`, the secrets it read and every
+  « paiement en ligne » word. The three `KONNECT_*` secret names, if they were ever added, can be deleted in
+  Dashboard › Secrets. After Publish, `konnectWebhook` should be gone from the app's functions; if it lingers,
+  delete it there.
+- **Wafa Cash:** the money is sent to Rayda's name and city: « Raida Ghrab », « Sfax » by default (how she writes
+  her name on the site), both changeable in the admin, Paramètres › Livraison (`wafaName`, `wafaCity` in
+  `ShopSettings`). To check with Rayda: the name exactly as on her ID card.
+- **Orders:** the checkout asks how to pay: on delivery, or by Wafa Cash. Wafa Cash shows the total (delivery
+  included), the name and the city, and says to keep the receipt: Rayda asks for it when she confirms the order. A PDF
+  alone has nothing to deliver, so it is Wafa Cash only. `Order.payment` is `cash_on_delivery` or `wafacash`; Rayda's
+  message and the admin's orders list say which. Every page that named the payment says « à la livraison ou par Wafa
+  Cash » / « عند الاستلام أو عبر وفا كاش ».
+- **Coaching:** for people in Tunisia, paid by Wafa Cash. A request books nothing:
+  - The client picks a time (at least 25 hours ahead) and gives a name, a phone and an e-mail. The request
+    (`CoachingBooking`, status `requested`, `payBy` = 24 hours before the session) reaches Rayda (agent or backup
+    e-mail). The client's address first gets only a link that confirms it (no name, no payment details); once it is
+    opened, the address gets how to pay and the link to the request's page, and later the confirmation or the news
+    that the time was taken. An address nobody confirmed gets nothing else; the admin says « E-mail pas encore
+    confirmé : prévenez par téléphone ».
+  - That page (`/coaching/paiement/?r=<id>#<key>`) shows how to pay, the deadline, and takes the transfer's reference
+    and the sender's name, which reach Rayda. The key (`clientKey`) is only in the client's browser and e-mail.
+  - Several people may ask for the same time: the first payment Rayda confirms takes it. In the admin, Coaching ›
+    Réservations › « Paiement reçu : confirmer » (two steps). The client gets the confirmation by e-mail; the others
+    who asked for that time are cancelled and told by e-mail that it was taken, with the agenda's link (and, if they
+    had sent a reference, that it's the one to mention when asking for their money back).
+  - A request whose deadline passed without Rayda's confirmation ends by itself (`expired`); a client can let their
+    request go with the key; Rayda can cancel anything.
+  - Rationed: 2 requests waiting per phone or e-mail, 40 a day, 6 a day per visitor's address.
+  - Formations stay « Bientôt » / « قريبًا ».
+  - **E-mails to clients need one setting:** Base44 e-mails only the app's users unless the app sends its e-mails
+    from its own domain (Dashboard › Emails, issolatej.com). Until then the clients' e-mails fail quietly (logged),
+    Rayda still gets every request, and the request's page still shows everything.
+- **WhatsApp left the public site** (« not accessible for everyone »): no number in the header's networks, the
+  footer, the contact page or `site-config.js`, and the ordering chapter's question goes to the contact page.
+  - The contact form sends the message itself: the shop function's `message` (name, phone or e-mail, at least one,
+    the goal, the message), to Rayda like an order (agent first, backup e-mail if not), with a note saying to answer
+    the person directly. From the site's own pages only; 5 a day per address, 30 a day in all. A question from a
+    product page or from Formations arrives with its first line written. `src/contact-ar.js` is removed;
+    `guidance.js` stays locked and simply finds no WhatsApp form.
+  - `Notification.kind` gains `coaching` and `contact`.
+- **What matters stands out** (`standout.css`, loaded last on every page): the main button forest with cream letters
+  and a hard sage shadow (sage with a cream shadow on the forest sections), the second button a forest outline, the
+  product page's buy button larger and its choices taller and clearly marked, and photos on phones with one large
+  corner and the others soft (never a sharp corner inside the page). To undo: remove its `<link>` from the two page
+  shells.
+- **The portrait's car is a white Mercedes SUV** (Rayda wanted a big car): Higgsfield Seedream 5.5, two versions (3
+  credits), the chosen one laid into the photo only inside the car's zone (it stops at her sleeve and the bag).
+- **Payments from abroad (not built):** Stripe isn't offered to businesses in Tunisia (it isn't on Stripe's list of
+  countries), and a PayPal account registered in Tunisia can't reliably receive money and withdraw it to a Tunisian
+  bank (Carthage Magazine, June 2026). To discuss: the user's Wix store's checkout (bexaprime.com, Wix Payments, as
+  on his other stores), a Payoneer account for Rayda, or an account held abroad.
+- **Checks:** the site's 50, the functions' 46, the backend's 28; on the local preview both contact pages sent, the
+  whole coaching flow (a request, a rival request, the reference, Rayda's confirmation, both e-mails, the rival's
+  page), orders paid on delivery and by Wafa Cash in both languages and a PDF alone, and screenshots at 390, 768 and
+  1366 px.
 
 ## Deploying (from a copy of this repository, logged in with `base44 login`)
 

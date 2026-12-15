@@ -1,22 +1,16 @@
 // ---- « coaching »: POST { action, ... } (base44/server/coaching.js). Sessions are paid by Wafa Cash (15 December 2026):
 //   public: agenda · availability { minutes, date? } · request { minutes, date, start, client, lang } · status { id }
+//           verify { id, token } (the link sent to the client's e-mail address, which confirms it)
 //           reference { id, key, code, sender } (the Wafa Cash transfer) · cancel { id, key } (a request still waiting)
 //           `key` is the one the request answered with: only the browser (and the e-mail) of the person who asked has it.
 //   Rayda only: confirmBooking { id } (the payment is there) · cancelBooking { id } · confirmWeek { week, days }
 
-// A request reaches Rayda (WhatsApp, or the backup e-mail) and sends an e-mail to the address it gives, so it is
-// rationed: two requests waiting per phone number or e-mail, 40 new requests a day for the whole site, and 6 a day from
-// one visitor's address (cf-connecting-ip, kept in this copy's memory for the day only, never written anywhere).
-const PER_CLIENT = 2, PER_DAY = 40, PER_ADDRESS = 6;
-let seenDay = '', seen = new Map();
-function oneMoreFrom(req, today) {
-  const address = String(req.headers.get('cf-connecting-ip') || '').trim().slice(0, 64);
-  if (!address) return true;
-  if (seenDay !== today || seen.size > 50000) { seenDay = today; seen = new Map(); }
-  const count = (seen.get(address) || 0) + 1;
-  seen.set(address, count);
-  return count <= PER_ADDRESS;
-}
+// A request reaches Rayda (WhatsApp, or the backup e-mail) and e-mails the address it gives a link to confirm it, so
+// it is rationed: two requests waiting per phone number or e-mail, 40 new requests a day for the whole site, 6 a day
+// from one visitor's address, and 3 confirming e-mails a day to one e-mail address. The last two are counted in the
+// Throttle table (hashed), so they hold across the function's copies and restarts. Until the client opens that link,
+// the site e-mails the address nothing else (_adapter.js, emailClient).
+const PER_CLIENT = 2, PER_DAY = 40, PER_ADDRESS = 6, MAILS_PER_EMAIL = 3;
 const digits = v => String(v || '').replace(/\D/g, '').slice(-8);
 const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || ''));
 
@@ -42,20 +36,32 @@ Deno.serve(async (req) => {
         const waiting = all.filter(b => core.bookingState(b, now) === 'requested');
         const mine = waiting.filter(b => digits(b.client?.phone) === digits(client.phone) || String(b.client?.email || '').toLowerCase() === clean(client.email, 200).toLowerCase());
         if (mine.length >= PER_CLIENT) return json({ ok: false, reason: 'too_many' }, 429);
-        if (all.filter(b => b.status !== 'confirmed' && core.tunisNow(b.createdAt || 0).date === today).length >= PER_DAY || !oneMoreFrom(req, today)) return json({ ok: false, reason: 'busy' }, 429);
+        if (all.filter(b => b.status !== 'confirmed' && core.tunisNow(b.createdAt || 0).date === today).length >= PER_DAY) return json({ ok: false, reason: 'busy' }, 429);
+        if (!(await withinLimit(db, 'coaching', await callerOf(req), today, PER_ADDRESS))) return json({ ok: false, reason: 'busy' }, 429);
+        if (!(await withinLimit(db, 'coaching-mail', await hashOf('mail:' + clean(client.email, 200).toLowerCase()), today, MAILS_PER_EMAIL))) return json({ ok: false, reason: 'too_many' }, 429);
         const r = await coaching.request(db, { minutes: Number(input.minutes), date: String(input.date), start: String(input.start), client: { name: clean(client.name, 120), phone: clean(client.phone, 40), email: clean(client.email, 200).toLowerCase(), note: clean(client.note, 600) }, lang: input.lang === 'ar' ? 'ar' : 'fr' }, now, () => crypto.randomUUID());
         if (!r.ok) return json(r, 409);
         const b = r.booking;
-        const page = origin + (b.lang === 'ar' ? '/ar' : '') + '/coaching/paiement/?r=' + encodeURIComponent(b.id) + '#' + encodeURIComponent(b.clientKey);
+        const verify = origin + (b.lang === 'ar' ? '/ar' : '') + '/coaching/paiement/?r=' + encodeURIComponent(b.id) + '&v=' + encodeURIComponent(b.emailToken);
         await later(Promise.all([
           notifyRayda(base44, db, Object.assign(coaching.requestMessage(b), NOTES.coaching(origin))),
-          emailClient(base44, db, b, 'requested', { page, agenda: origin + (b.lang === 'ar' ? '/ar' : '') + '/coaching/' })
+          emailClient(base44, db, b, 'verify', { verify })
         ]));
         return json({ ok: true, key: b.clientKey, booking: { id: b.id, status: 'requested', date: b.date, start: b.start, end: b.end, minutes: b.minutes, price: b.price ?? null, payBy: b.payBy, startMs: b.startMs, endMs: b.endMs } });
       }
+      case 'verify': {
+        // The address is confirmed: it gets the request's details now (how to pay, the link to the request's page).
+        const r = await coaching.verifyEmail(db, String(input.id || ''), input.token, now);
+        if (!r.ok) return json(r, r.reason === 'missing' ? 404 : 403);
+        const b = r.booking, root = origin + (b.lang === 'ar' ? '/ar' : '');
+        if (r.newlyVerified && core.bookingState(b, now) === 'requested') {
+          await later(emailClient(base44, db, b, 'requested', { page: root + '/coaching/paiement/?r=' + encodeURIComponent(b.id) + '#' + encodeURIComponent(b.clientKey || ''), agenda: root + '/coaching/' }));
+        }
+        return json({ ok: true });
+      }
       case 'reference': {
         const r = await coaching.sendReference(db, String(input.id || ''), input.key, { code: input.code, sender: input.sender }, now);
-        if (!r.ok) return json(r, r.reason === 'key' ? 403 : r.reason === 'missing' ? 404 : 409);
+        if (!r.ok) return json(r, r.reason === 'key' ? 403 : r.reason === 'missing' ? 404 : r.reason === 'too_many' ? 429 : 409);
         await later(notifyRayda(base44, db, Object.assign(coaching.referenceMessage(r.booking), NOTES.coaching(origin))));
         return json({ ok: true });
       }

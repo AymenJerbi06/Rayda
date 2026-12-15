@@ -27,14 +27,26 @@ export async function availability(db, { minutes, date }, nowMs) {
 }
 
 // A visitor asks for a time. It is saved as a request with its own random key (`clientKey`), given only to the
-// browser that made it: sending the payment's reference, or letting the request go, needs it.
+// browser that made it: sending the payment's reference, or letting the request go, needs it. A second random token
+// (`emailToken`) goes only to the e-mail address given, in a link that confirms it (`verifyEmail`).
 export async function request(db, input, nowMs, newId) {
   const settings = await settingsOf(db);
   const result = createRequest(settings, await bookingsOn(db, [input.date]), input, nowMs, newId());
   if (!result.ok) return result;
   const { id: _draftId, ...draft } = result.booking;
-  const saved = await db.create('CoachingBooking', Object.assign(draft, { clientKey: newId() }));
+  const saved = await db.create('CoachingBooking', Object.assign(draft, { clientKey: newId(), emailToken: newId(), emailVerifiedAt: null }));
   return { ok: true, booking: Object.assign({}, result.booking, saved, { id: saved.id }) };
+}
+
+// The client opens the link sent to their e-mail address: the address is theirs. Only then does the site e-mail it
+// the request's details, and later the confirmation or the news that the time was taken. Opening it again changes
+// nothing (`newlyVerified` false).
+export async function verifyEmail(db, bookingId, token, nowMs) {
+  const booking = await db.get('CoachingBooking', bookingId);
+  if (!booking) return { ok: false, reason: 'missing' };
+  if (!booking.emailToken || typeof token !== 'string' || token !== booking.emailToken) return { ok: false, reason: 'token' };
+  if (booking.emailVerifiedAt) return { ok: true, booking, newlyVerified: false };
+  return { ok: true, booking: await db.update('CoachingBooking', bookingId, { emailVerifiedAt: nowMs }), newlyVerified: true };
 }
 
 // The key a request was given, as the browser that made it sends it back.
@@ -48,7 +60,9 @@ export async function sendReference(db, bookingId, key, { code, sender }, nowMs)
   if (!keyMatches(booking, key)) return { ok: false, reason: 'key' };
   if (booking.status !== 'requested' || booking.startMs <= nowMs) return { ok: false, reason: booking.status === 'confirmed' ? 'confirmed' : 'closed' };
   const clean = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
-  const payment = { method: 'wafacash', code: clean(code, 40), sender: clean(sender, 80), sentAt: nowMs };
+  // Each reference reaches Rayda: three per request at most.
+  const payment = { method: 'wafacash', code: clean(code, 40), sender: clean(sender, 80), sentAt: nowMs, count: (Number(booking.payment?.count) || 0) + 1 };
+  if (payment.count > 3) return { ok: false, reason: 'too_many' };
   if (payment.code.length < 4) return { ok: false, reason: 'code' };
   if (!payment.sender) return { ok: false, reason: 'sender' };
   return { ok: true, booking: await db.update('CoachingBooking', bookingId, { payment }) };
@@ -99,7 +113,7 @@ export async function status(db, bookingId, nowMs) {
       id: booking.id, status: booking.status === 'conflict' ? 'cancelled' : booking.status, payBy: booking.payBy ?? null,
       minutes: booking.minutes, date: booking.date, start: booking.start, end: booking.end, startMs: booking.startMs, endMs: booking.endMs,
       price: booking.price ?? null, createdAt: booking.createdAt ?? null, paidAt: booking.paidAt ?? null,
-      referenceSent: !!booking.payment?.code, taken: booking.cancelledBy === 'taken'
+      referenceSent: !!booking.payment?.code, taken: booking.cancelledBy === 'taken', emailVerified: !!booking.emailVerifiedAt
     }
   };
 }
@@ -196,10 +210,22 @@ export function referenceMessage(b) {
   };
 }
 
-// For the client, by e-mail, in the language they booked in: the request and how to pay, the confirmation, or the time
-// taken by someone whose payment was confirmed first. `links`: the request's page and the agenda.
-export function clientMail(kind, b, { wafa = {}, page = '', agenda = '' } = {}) {
+// For the client, by e-mail, in the language they booked in: the link that confirms their address (`verify`: words of
+// the shop's only, nothing the visitor typed, no payment details), then the request and how to pay, the confirmation,
+// or the time taken by someone whose payment was confirmed first. `links`: the confirming link, the request's page,
+// the agenda.
+export function clientMail(kind, b, { wafa = {}, page = '', agenda = '', verify = '' } = {}) {
   const ar = b.lang === 'ar';
+  if (kind === 'verify') {
+    const body = ar
+      ? ['مرحبًا،', '', 'طُلبت جلسة كوتشينغ على issolatej.com بهذا البريد الإلكتروني. إن كنتم أنتم، أكّدوا بريدكم بفتح هذا الرابط:', verify, '',
+        'ستصلكم بعد ذلك على هذا البريد معلومات الدفع الخاصة بطلبكم، ثم تأكيد جلستكم.', '',
+        'إن لم تكونوا أنتم، تجاهلوا هذه الرسالة: لن يصلكم شيء آخر.', '', 'رايدا · Issolatej']
+      : ['Bonjour,', '', 'Une demande de séance de coaching a été faite sur issolatej.com avec cette adresse e-mail. Si c’est vous, confirmez votre adresse en ouvrant ce lien :', verify, '',
+        'Vous recevrez ensuite à cette adresse les informations de paiement de votre demande, puis la confirmation de votre séance.', '',
+        'Si ce n’est pas vous, ignorez ce message : vous ne recevrez rien d’autre.', '', 'Rayda · Issolatej'];
+    return { subject: ar ? 'أكّدوا بريدكم الإلكتروني (Issolatej)' : 'Confirmez votre adresse e-mail (Issolatej)', body: body.join('\n') };
+  }
   const name = String(b.client?.name || '').trim();
   const when = longDate(b.date, b.lang) + (ar ? ' على الساعة ' : ' à ') + b.start;
   const whenShort = longDate(b.date, b.lang, true) + (ar ? ' على الساعة ' : ' à ') + b.start;

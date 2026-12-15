@@ -139,6 +139,10 @@ export function orderNumber(nowMs, random = Math.random) {
 // with nothing to deliver (PDFs only) can only be paid by Wafa Cash.
 export const paymentOf = (input, q) => (input.payment === 'wafacash' || !q.lines.some(line => !line.digital) ? 'wafacash' : 'cash_on_delivery');
 
+// Orders still waiting for Rayda's OK, per phone number: three at most, so no one can hold her stock, or fill her
+// messages, with orders from one number (Base44's security check, 15 December).
+export const WAITING_PER_PHONE = 3;
+
 // Places an order: quote from the server's own prices, check the client, claim stock and code, then save.
 // Two tries, in case another buyer took a piece or a code's last use between the quote and the claim.
 export async function createOrder(db, catalog, input, nowMs) {
@@ -152,6 +156,8 @@ export async function createOrder(db, catalog, input, nowMs) {
     const client = input.client || {};
     const problems = q.problems.concat(clientProblems(client, q));
     if (problems.length) return { ok: false, problems, quote: q };
+    const phone = digits(client.phone);
+    if ((await db.list('Order', { status: 'Nouvelle' })).filter(o => digits(o.phone) === phone).length >= WAITING_PER_PHONE) return { ok: false, problems: [{ reason: 'too_many' }], quote: q };
     const claimed = await claim(db, q, state, products);
     if (!claimed.ok) { if (attempt === 0) continue; return { ok: false, problems: [{ reason: claimed.reason }] }; }
     try {
@@ -177,7 +183,7 @@ export async function createOrder(db, catalog, input, nowMs) {
       throw error;
     }
   }
-  return { ok: false, problems: [{ reason: 'busy' }] };
+  return { ok: false, problems: [{ reason: 'stock_changed' }] };
 }
 
 // Rayda changes an order's status (in the admin, or by answering her agent): confirming takes the order's pieces from

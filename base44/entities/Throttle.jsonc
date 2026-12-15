@@ -1,0 +1,24 @@
+// How many times a day someone asked the public functions for something that reaches Rayda or e-mails a client: an
+// order, a contact message, a coaching request, a client's e-mail. One row per action, day and caller; the caller is
+// a hash of the visitor's address (never the address itself), or « all » for the whole site, or a hash of an e-mail
+// address. The counts hold across the functions' copies and restarts, unlike a function's memory. Written only by
+// the functions (base44/functions-src/_adapter.js, withinLimit); rows older than three days are deleted as new ones
+// come in.
+{
+  "name": "Throttle",
+  "type": "object",
+  "title": "Limites du jour",
+  "description": "Per day, how many orders, messages, coaching requests and client e-mails one caller (hashed) or the whole site asked for.",
+  "properties": {
+    "key": { "type": "string", "maxLength": 120, "description": "action:day:caller" },
+    "day": { "type": "string", "format": "date" },
+    "count": { "type": "integer", "minimum": 0, "default": 0 }
+  },
+  "required": ["key", "day", "count"],
+  "rls": {
+    "create": false,
+    "read": { "user_condition": { "role": "admin" } },
+    "update": false,
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

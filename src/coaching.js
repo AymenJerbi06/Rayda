@@ -39,12 +39,14 @@ const T = ar ? {
   step2: 'اكتبوا أدناه مرجع التحويل المكتوب على وصلكم.',
   deadline: date => 'يجب أن يصل الدفع إلى رايدا قبل ' + date + '، أي قبل الجلسة بـ24 ساعة.',
   firstWins: 'قد يطلب أشخاص آخرون الوقت نفسه: أول دفع تؤكّده رايدا يحجزه. كلّما دفعتم أبكر، تأكّدت جلستكم أبكر.',
-  emailSent: 'أرسلنا إليكم هذه المعلومات أيضًا عبر البريد الإلكتروني.',
+  emailSent: 'تمّ تأكيد بريدكم الإلكتروني: وصلتكم عليه هذه المعلومات، وسيصلكم عليه تأكيد جلستكم.',
+  emailCheck: 'أرسلنا إليكم رسالة لتأكيد بريدكم الإلكتروني: افتحوها واضغطوا على الرابط، لتصلكم هذه المعلومات ثم تأكيد جلستكم عبر البريد.',
+  emailNowVerified: 'شكرًا، تمّ تأكيد بريدكم الإلكتروني.',
   refCode: 'مرجع تحويل وفا كاش', refCodePh: 'الرمز المكتوب على الوصل', refSender: 'اسم الشخص الذي أرسل المبلغ', refSenderPh: 'الاسم واللقب',
   refSend: 'أرسلوا المرجع', refSending: 'جارٍ الإرسال…', refAgain: 'تصحيح المرجع',
   refSent: 'وصل المرجع. تتحقّق رايدا من دفعكم، وتصلكم رسالة عبر البريد الإلكتروني بمجرد تأكيد جلستكم.',
   refNoKey: 'لإرسال المرجع، افتحوا هذه الصفحة من الرابط الذي وصلكم عبر البريد الإلكتروني.',
-  refErrors: { code: 'تثبّتوا من مرجع التحويل.', sender: 'اكتبوا اسم الشخص الذي أرسل المبلغ.', closed: 'لم يعد هذا الطلب يقبل مرجعًا.', confirmed: 'جلستكم مؤكّدة بالفعل.', offline: 'تعذّر إرسال المرجع. تثبّتوا من الاتصال وأعيدوا المحاولة.' },
+  refErrors: { code: 'تثبّتوا من مرجع التحويل.', sender: 'اكتبوا اسم الشخص الذي أرسل المبلغ.', closed: 'لم يعد هذا الطلب يقبل مرجعًا.', confirmed: 'جلستكم مؤكّدة بالفعل.', too_many: 'أرسلتم المرجع ثلاث مرات: ستتحقّق منه رايدا.', offline: 'تعذّر إرسال المرجع. تثبّتوا من الاتصال وأعيدوا المحاولة.' },
   cancel: 'إلغاء طلبي', priceUnknownPay: 'ثمن الجلسة',
   missing: 'لم نجد هذا الطلب.', expired: 'انتهت مهلة الدفع: لم يُحجز هذا الطلب. اختاروا وقتًا آخر.', cancelled: 'أُلغي هذا الطلب.',
   takenText: 'حجز هذا الوقت شخص آخر تأكّد دفعه أولًا. اختاروا وقتًا آخر.', back: 'العودة إلى الأجندة',
@@ -75,12 +77,14 @@ const T = ar ? {
   step2: 'Indiquez ci-dessous la référence inscrite sur votre reçu.',
   deadline: date => 'Le paiement doit parvenir à Rayda avant le ' + date + ', soit 24 heures avant la séance.',
   firstWins: 'D’autres personnes peuvent demander le même moment : le premier paiement confirmé par Rayda le réserve. Plus tôt vous payez, plus tôt votre séance est confirmée.',
-  emailSent: 'Ces informations vous ont aussi été envoyées par e-mail.',
+  emailSent: 'Votre adresse e-mail est confirmée : ces informations vous y ont été envoyées, et la confirmation de votre séance y arrivera.',
+  emailCheck: 'Nous vous avons envoyé un e-mail pour confirmer votre adresse : ouvrez-le et touchez le lien pour recevoir ces informations, puis la confirmation de votre séance, par e-mail.',
+  emailNowVerified: 'Merci, votre adresse e-mail est confirmée.',
   refCode: 'Référence du transfert Wafa Cash', refCodePh: 'Le code inscrit sur le reçu', refSender: 'Nom de la personne qui a envoyé l’argent', refSenderPh: 'Prénom et nom',
   refSend: 'Envoyer la référence', refSending: 'Envoi…', refAgain: 'Corriger la référence',
   refSent: 'Référence reçue. Rayda vérifie votre paiement : vous recevez un e-mail dès que votre séance est confirmée.',
   refNoKey: 'Pour envoyer la référence, ouvrez cette page depuis le lien reçu par e-mail.',
-  refErrors: { code: 'Vérifiez la référence du transfert.', sender: 'Indiquez le nom de la personne qui a envoyé l’argent.', closed: 'Cette demande ne peut plus recevoir de référence.', confirmed: 'Votre séance est déjà confirmée.', offline: 'La référence n’a pas pu être envoyée. Vérifiez votre connexion et réessayez.' },
+  refErrors: { code: 'Vérifiez la référence du transfert.', sender: 'Indiquez le nom de la personne qui a envoyé l’argent.', closed: 'Cette demande ne peut plus recevoir de référence.', confirmed: 'Votre séance est déjà confirmée.', too_many: 'Vous avez déjà envoyé la référence trois fois : Rayda la vérifie.', offline: 'La référence n’a pas pu être envoyée. Vérifiez votre connexion et réessayez.' },
   cancel: 'Annuler ma demande', priceUnknownPay: 'le tarif de la séance',
   missing: 'Cette demande est introuvable.', expired: 'Le délai de paiement est passé : cette demande n’a pas été réservée. Choisissez un autre moment.', cancelled: 'Cette demande a été annulée.',
   takenText: 'Ce moment a été réservé par une autre personne dont le paiement a été confirmé en premier. Choisissez un autre moment.', back: 'Retour à l’agenda',
@@ -459,6 +463,16 @@ async function payPage() {
   try { key = decodeURIComponent(location.hash.slice(1)); } catch { /* a broken address: the tab's copy below */ }
   if (!key && held && held.id === id) key = held.key || '';
   if (key && id) { try { sessionStorage.setItem(HOLD_KEY, JSON.stringify({ id, key })); } catch { /* the address keeps it */ } }
+  // Opened from the link sent to the client's e-mail address (`v`): the address is confirmed, and `v` leaves the
+  // address bar so a shared or reloaded page doesn't carry it.
+  const params = new URLSearchParams(location.search);
+  const token = params.get('v');
+  let justVerified = false;
+  if (token && id) {
+    justVerified = (await store.verify(id, token)).ok;
+    params.delete('v');
+    history.replaceState(history.state, '', location.pathname + '?' + params.toString() + location.hash);
+  }
   const backLink = `<a class="g-button" href="${bookHref}">${T.back} ${arrow}</a>`;
   const message = text => { body.innerHTML = `<p class="c-message">${esc(text)}</p>${backLink}`; };
   const wafa = store.wafa();
@@ -477,7 +491,8 @@ async function payPage() {
     const form = key ? `<form class="g-contact-form c-ref-form" data-ref-form novalidate><label>${T.refCode}<input name="code" required minlength="4" maxlength="40" autocomplete="off" dir="ltr" placeholder="${T.refCodePh}" /></label><label>${T.refSender}<input name="sender" required maxlength="80" autocomplete="name" placeholder="${T.refSenderPh}" /></label><p class="c-error" data-ref-error role="alert" hidden></p><div class="c-pay-actions"><button class="g-button" type="submit">${booking.referenceSent ? T.refAgain : T.refSend} ${arrow}</button><button type="button" class="g-text-link" data-pay-cancel>${T.cancel}</button></div></form>` : `<p class="c-message">${T.refNoKey}</p>`;
     body.innerHTML = `<h2 class="c-pay-session">${T.reqTitle}</h2><p>${T.notBooked}</p>${summaryList(booking)}
 <div class="c-wafa"><h3>${T.howTitle}</h3><ol><li>${T.step1(esc(amount), esc(w.name), city)}</li><li>${T.step2}</li></ol><p class="c-deadline">${esc(T.deadline(deadline))}</p><p class="s-small">${T.firstWins}</p></div>
-${booking.referenceSent ? `<p class="c-notice c-ref-done" role="status">${T.refSent}</p>` : ''}${form}<p class="s-small">${T.emailSent}</p>`;
+${booking.referenceSent ? `<p class="c-notice c-ref-done" role="status">${T.refSent}</p>` : ''}${form}<p class="s-small">${booking.emailVerified ? T.emailSent : T.emailCheck}</p>`;
+    if (justVerified) { body.insertAdjacentHTML('afterbegin', `<p class="c-notice c-email-done" role="status">${T.emailNowVerified}</p>`); justVerified = false; }
     const refForm = body.querySelector('[data-ref-form]');
     if (!refForm) return;
     const refError = refForm.querySelector('[data-ref-error]');

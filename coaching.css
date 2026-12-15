@@ -349,7 +349,7 @@ button.g-text-link{background:none}
 .c-wafa b{color:var(--sage);font-weight:700}
 .c-deadline{margin:0 0 10px;padding:11px 14px;border-radius:12px;background:#ffffff17;font-size:14px;font-weight:700;line-height:1.5}
 .c-wafa .s-small{margin:0;color:var(--paper);opacity:.8}
-.c-ref-done{font-size:14px;font-weight:600;line-height:1.5}
+.c-ref-done,.c-email-done{font-size:14px;font-weight:600;line-height:1.5}
 .c-ref-form{max-width:none;margin:4px 0 14px}
 .c-ref-form .g-button{width:100%;justify-content:center}
 @media(max-width:700px){.c-wafa{padding:18px 16px}.c-wafa h3{font-size:23px}.c-wafa ol{font-size:14px}}

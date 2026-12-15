@@ -38,6 +38,42 @@ async function takeTurn(db, table, row, field, empty, next) {
   return (await db.updateWhere(table, { id: row.id, [field]: seen }, { [field]: next })) > 0;
 }
 
+// Rationing that holds across the function's copies and restarts (Base44 may run several, and restarts them at will):
+// a counter per action, day and caller in the Throttle table. `who` is a hash, never the thing itself: of the
+// visitor's address as Cloudflare passes it (cf-connecting-ip), or of an e-mail address; « all » counts the whole
+// site. Rows older than three days go as new ones come in.
+async function hashOf(value) {
+  const bytes = new TextEncoder().encode('issolatej|' + (secret('RELAIS_TOKEN') || '') + '|' + String(value));
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return [...digest.slice(0, 12)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function callerOf(req) {
+  const address = String(req.headers.get('cf-connecting-ip') || '').trim().slice(0, 64);
+  return address ? hashOf('ip:' + address) : '';
+}
+async function forgetOldThrottles(db, day) {
+  const cutoff = new Date(Date.parse(day + 'T12:00:00Z') - 3 * 86400000).toISOString().slice(0, 10);
+  for (const row of (await db.list('Throttle')).filter(r => String(r.day) < cutoff)) await db.remove('Throttle', row.id).catch(() => {});
+}
+// One more for `who` today, if it stays within `limit`: true, counted; false when the day's limit is reached.
+// Without a caller to go by (no address), only the site-wide limit applies.
+async function withinLimit(db, action, who, day, limit) {
+  if (!who) return true;
+  const key = action + ':' + day + ':' + who;
+  for (let tries = 0; tries < 3; tries++) {
+    const row = (await db.list('Throttle', { key }))[0];
+    if (!row) {
+      await db.create('Throttle', { key, day, count: 1 });
+      if (Math.random() < 0.05) await forgetOldThrottles(db, day).catch(() => {});
+      return true;
+    }
+    const count = Number(row.count) || 0;
+    if (count >= limit) return false;
+    if ((await db.updateWhere('Throttle', { id: row.id, count }, { count: count + 1 })) > 0) return true;
+  }
+  return false;
+}
+
 // Work that goes on after the answer is sent (telling Rayda), so the client never waits for it.
 async function later(promise) {
   const guarded = promise.catch(error => console.log('background work failed', error?.message));
@@ -128,9 +164,13 @@ function lowStockMessage(low) {
 
 // Coaching e-mails to the client (base44/server/coaching.js, clientMail), in the language they booked in. The Wafa Cash
 // details come from the shop's settings. A failed e-mail is logged and changes nothing else: Rayda has every request.
+// The first e-mail to an address only asks to confirm it (`verify`); the others need the address confirmed.
 async function emailClient(base44, db, booking, kind, links) {
   const to = String(booking.client?.email || '').trim();
   if (!to) return null;
+  // Until the address is confirmed from the link sent to it, it gets that link only: nothing a stranger typed, and no
+  // payment details, ever goes to an address nobody has confirmed (Base44's security check, 15 December).
+  if (kind !== 'verify' && !booking.emailVerifiedAt) return null;
   const wafa = shop.wafaOf((await db.list('ShopSettings'))[0]);
   const mail = coaching.clientMail(kind, booking, Object.assign({ wafa }, links));
   try { return await channels(base44).email.send(to, mail.subject, mail.body, { rtl: booking.lang === 'ar' }); }

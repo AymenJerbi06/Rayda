@@ -349,13 +349,15 @@ function problemText(problem) {
     not_enough: 'لم يبقَ من «' + name + '» إلا ' + problem.left + ': عدّلوا الكمية للمواصلة.',
     stock_changed: 'طُلبت قطعة للتوّ من قِبل شخص آخر. تثبّتوا من سلتكم وأعيدوا المحاولة.',
     phone_mismatch: 'الرقمان غير متطابقين.', birth_date: 'أدخلوا تاريخ ميلادكم.',
-    student_name: 'أدخلوا اسم التلميذ.', student_birth_date: 'أدخلوا تاريخ ولادة التلميذ.', email: 'أدخلوا بريدًا إلكترونيًا صحيحًا.', address: 'أدخلوا عنوانكم الكامل ومدينتكم.'
+    student_name: 'أدخلوا اسم التلميذ.', student_birth_date: 'أدخلوا تاريخ ولادة التلميذ.', email: 'أدخلوا بريدًا إلكترونيًا صحيحًا.',
+    too_many: 'لديكم ثلاث طلبات تنتظر تأكيد رايدا. ستؤكّدها أولًا، ثم يمكنكم الطلب من جديد.', busy: 'أُرسلت طلبات كثيرة من هنا اليوم. أعيدوا المحاولة غدًا، أو راسلوا رايدا من صفحة «تواصل معنا».', address: 'أدخلوا عنوانكم الكامل ومدينتكم.'
   } : {
     sold_out: '« ' + name + ' » vient d’être épuisé : retirez-le de votre panier pour continuer.',
     not_enough: 'Il ne reste que ' + problem.left + ' « ' + name + ' » : ajustez la quantité pour continuer.',
     stock_changed: 'Une pièce vient d’être commandée par quelqu’un d’autre. Vérifiez votre panier et réessayez.',
     phone_mismatch: 'Les deux numéros ne correspondent pas.', birth_date: 'Indiquez votre date de naissance.',
-    student_name: 'Indiquez le prénom de l’élève.', student_birth_date: 'Indiquez la date de naissance de l’élève.', email: 'Indiquez une adresse e-mail valide.', address: 'Indiquez votre adresse complète et votre ville.'
+    student_name: 'Indiquez le prénom de l’élève.', student_birth_date: 'Indiquez la date de naissance de l’élève.', email: 'Indiquez une adresse e-mail valide.',
+    too_many: 'Vous avez déjà trois commandes qui attendent la confirmation de Rayda. Elle les confirme d’abord ; vous pourrez commander à nouveau ensuite.', busy: 'Beaucoup de commandes sont parties d’ici aujourd’hui. Réessayez demain, ou écrivez à Rayda depuis la page Contact.', address: 'Indiquez votre adresse complète et votre ville.'
   };
   return words[problem.reason] || words.stock_changed;
 }

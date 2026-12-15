@@ -4,8 +4,8 @@
 
 // A visit or a message counts only when the call comes from one of the site's own pages: the browser names the page's
 // address (Origin), and a page elsewhere can't change it. Calls made outside a browser could still pretend: daily
-// ceilings bound those (stats.js for visits, MESSAGES_A_DAY below), and once visits reach theirs, this copy of the
-// function stops asking for the rest of that day.
+// ceilings bound those (stats.js for visits; the Throttle table for messages and orders, below), and once visits
+// reach theirs, this copy of the function stops asking for the rest of that day.
 const SITE_HOSTS = ['issolatej.com', 'www.issolatej.com', 'issolatej-a4401c64.base44.app'];
 function fromSite(req) {
   let host = '';
@@ -15,9 +15,9 @@ function fromSite(req) {
   return own.includes(host);
 }
 let fullDay = '';
-// And one caller can't count for many: by the visitor's address as Cloudflare, in front of the site, passes it on
-// (cf-connecting-ip), 30 visits and 5 messages a day at most per address. The addresses stay in this copy's memory for
-// the day only, never written anywhere. A call without that header has no address to go by: only the ceilings apply.
+// And one caller can't count for many visits: by the visitor's address as Cloudflare, in front of the site, passes it
+// on (cf-connecting-ip), 30 a day at most. Visits come from every page, so these stay in this copy's memory for the
+// day only, never written anywhere. A call without that header has no address to go by: only the ceiling applies.
 function perAddress(limit) {
   let day = '', seen = new Map();
   return (req, today) => {
@@ -29,9 +29,11 @@ function perAddress(limit) {
     return count <= limit;
   };
 }
-const visitFrom = perAddress(30), messageFrom = perAddress(5);
-// Messages from the contact page reach Rayda on WhatsApp: 30 a day for the whole site at most.
-const MESSAGES_A_DAY = 30;
+const visitFrom = perAddress(30);
+// What reaches Rayda is rationed in the Throttle table (hashed callers), which holds across the function's copies and
+// restarts: messages from the contact page, 5 a day per visitor's address and 30 a day for the whole site; orders,
+// 8 a day per address and 60 a day for the whole site (and, in shop.js, three waiting for her OK per phone number).
+const MESSAGES_PER_ADDRESS = 5, MESSAGES_A_DAY = 30, ORDERS_PER_ADDRESS = 8, ORDERS_A_DAY = 60;
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
@@ -57,10 +59,9 @@ Deno.serve(async (req) => {
       if (!fromSite(req)) return json({ ok: false, reason: 'origin' }, 403);
       const m = shop.contactMessage(input);
       if (!m.ok) return json(m, 400);
-      const now = Date.now(), tunisDay = __mods['src/coaching-core.js'].tunisNow, today = tunisDay(now).date;
-      if (!messageFrom(req, today)) return json({ ok: false, reason: 'busy' }, 429);
-      const todays = (await db.list('Notification', { kind: 'contact' }, '-created_date')).filter(n => tunisDay(Number(n.createdAt) || 0).date === today);
-      if (todays.length >= MESSAGES_A_DAY) return json({ ok: false, reason: 'busy' }, 429);
+      const today = __mods['src/coaching-core.js'].tunisNow(Date.now()).date;
+      if (!(await withinLimit(db, 'message', await callerOf(req), today, MESSAGES_PER_ADDRESS))) return json({ ok: false, reason: 'busy' }, 429);
+      if (!(await withinLimit(db, 'message', 'all', today, MESSAGES_A_DAY))) return json({ ok: false, reason: 'busy' }, 429);
       await later(notifyRayda(base44, db, Object.assign(m.message, NOTES.contact())));
       return json({ ok: true });
     }
@@ -69,6 +70,9 @@ Deno.serve(async (req) => {
       return json({ ok: !q.problems.length, problems: q.problems, subtotal: q.subtotal, discount: q.discount, delivery: q.delivery, total: q.total, promo: q.promo ? { code: q.promo.code } : null });
     }
     if (input.action === 'order') {
+      const today = __mods['src/coaching-core.js'].tunisNow(Date.now()).date;
+      if (!(await withinLimit(db, 'order', await callerOf(req), today, ORDERS_PER_ADDRESS))) return json({ ok: false, problems: [{ reason: 'busy' }] }, 429);
+      if (!(await withinLimit(db, 'order', 'all', today, ORDERS_A_DAY))) return json({ ok: false, problems: [{ reason: 'busy' }] }, 429);
       const r = await shop.createOrder(db, CATALOG, input, Date.now());
       if (!r.ok) return json({ ok: false, problems: r.problems }, 409);
       // Rayda is told after the answer: the client sees the confirmation at once.

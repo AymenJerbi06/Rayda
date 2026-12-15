@@ -66,7 +66,16 @@ await entity('ShopSettings').create({ deliveryFee: 7, backupEmail: 'backup@examp
 await entity('StockItem').create({ productId: 'collier-cle', stock: 1, reserved: 0, soldOut: false });
 await entity('PromoCode').create({ code: 'BIENVENUE10', type: 'percent', value: 10, limit: 50, used: 0, active: true });
 await entity('CoachingSettings').create({ sessions: [{ minutes: 60, price: 90, enabled: true }], confirmWeeks: false, example: false, exceptions: [{ date: addDays(MONDAY, 1), closed: true, note: 'Rendez-vous chez le médecin' }] });
-const client = { name: 'Sirine B.', phone: '20 123 456', phoneConfirm: '+216 20123456', address: '12 Rue de Marseille', city: 'Tunis' };
+// Each order in these checks comes from its own phone number, as real orders do: since 15 December an order is refused
+// when three from the same number already wait for Rayda's OK (checked on its own below). Reading `phone` gives the
+// next number; `phoneConfirm`, read after it, repeats it.
+let phoneN = 0;
+const client = {
+  name: 'Sirine B.',
+  get phone() { phoneN += 1; const n = String(20100000 + phoneN); return n.slice(0, 2) + ' ' + n.slice(2, 5) + ' ' + n.slice(5); },
+  get phoneConfirm() { return '+216 ' + (20100000 + phoneN); },
+  address: '12 Rue de Marseille', city: 'Tunis'
+};
 // Rayda's agent: its relay (a function in the agent's own space), as it answers: { ok, id } for a message, { ok, status }
 // for « which went out? », a refusal, an error, or no answer at all.
 const realFetch = globalThis.fetch;
@@ -349,15 +358,32 @@ await check('coaching: a request books nothing, needs an e-mail, answers its key
   const toRayda = sent.find(m => m.to === 'backup@example.tn'), toClient = sent.find(m => m.to === 'a.b@example.tn');
   assert.match(toRayda.subject, /^Demande de séance : \d\d\/\d\d à \d\d:\d\d$/); assert.match(toRayda.body, /Paiement Wafa Cash attendu avant le/);
   assert.match(toRayda.body, /confirmez la séance dans l’espace admin \(Coaching, Réservations\) : https:\/\/issolatej\.base44\.app\/admin\/coaching\//);
-  assert.match(toClient.subject, /^Votre demande de séance du /);
-  assert.ok(toClient.body.includes('Envoyez 90 TND par Wafa Cash à Raida Ghrab, ville de destination : Sfax (Tunisie).'));
-  assert.ok(toClient.body.includes('/coaching/paiement/?r=' + encodeURIComponent(asked.booking.id) + '#' + asked.key), 'the e-mail carries the page with its key');
-  assert.match(toClient.body, /<br>/);
+  // The client's address isn't confirmed yet: it gets only the shop's own words and the link that confirms it, never
+  // the name typed, the payment details or the request's key (Base44's security check, 15 December).
+  assert.equal(sent.filter(m => m.to === 'a.b@example.tn').length, 1);
+  assert.equal(toClient.subject, 'Confirmez votre adresse e-mail (Issolatej)');
+  const booking = tables.CoachingBooking.find(b => b.id === asked.booking.id);
+  assert.ok(toClient.body.includes('/coaching/paiement/?r=' + encodeURIComponent(asked.booking.id) + '&amp;v=' + booking.emailToken), 'the link that confirms the address');
+  assert.doesNotMatch(toClient.body, /A B|Wafa Cash|90 TND|Raida Ghrab/); assert.equal(toClient.body.includes(asked.key), false);
+  // Opening the link confirms the address, once, and sends the request's details with its page and key.
+  assert.equal((await post('coaching', { action: 'verify', id: asked.booking.id, token: 'not-the-token' })).status, 403);
+  const verified = mails.length;
+  assert.equal((await post('coaching', { action: 'verify', id: asked.booking.id, token: booking.emailToken })).status, 200); await settle();
+  assert.equal((await post('coaching', { action: 'verify', id: asked.booking.id, token: booking.emailToken })).status, 200); await settle();
+  const details = mails.slice(verified);
+  assert.equal(details.length, 1, 'the details once');
+  assert.match(details[0].subject, /^Votre demande de séance du /);
+  assert.ok(details[0].body.includes('Envoyez 90 TND par Wafa Cash à Raida Ghrab, ville de destination : Sfax (Tunisie).'));
+  assert.ok(details[0].body.includes('/coaching/paiement/?r=' + encodeURIComponent(asked.booking.id) + '#' + asked.key), 'the e-mail carries the page with its key');
+  assert.match(details[0].body, /<br>/);
+  assert.equal((await (await post('coaching', { action: 'status', id: asked.booking.id })).json()).booking.emailVerified, true);
   // The time stays open: someone else may ask for it too.
   const busy = (await (await post('coaching', { action: 'agenda' })).json()).busy;
   assert.deepEqual(busy, []);
   const r2 = await post('coaching', { action: 'request', minutes: 60, date: MONDAY, start, client: asker('C D', '20123457', 'c@d.tn'), lang: 'ar' });
   rival = await r2.json(); assert.equal(r2.status, 200); await settle();
+  assert.equal(mails.filter(m => m.to === 'c@d.tn').at(-1).subject, 'أكّدوا بريدكم الإلكتروني (Issolatej)');
+  await post('coaching', { action: 'verify', id: rival.booking.id, token: tables.CoachingBooking.find(b => b.id === rival.booking.id).emailToken }); await settle();
   const arMail = mails.filter(m => m.to === 'c@d.tn').at(-1);
   assert.match(arMail.subject, /^طلب جلستكم يوم /); assert.match(arMail.body, /^<div dir="rtl" style="text-align:right">/);
 });
@@ -560,14 +586,15 @@ await check('contact page: the message reaches Rayda with a phone or an e-mail t
   assert.equal(sixth.status, 429); assert.equal((await sixth.json()).reason, 'busy');
   assert.equal((await message(Object.assign({ phone: '20 123 456' }, base), from('198.51.100.21'))).status, 200);
   await settle();
-  // And 30 a day for the whole site.
-  const today = tables.Notification.filter(n => n.kind === 'contact').length;
-  const fillers = Array.from({ length: 30 - today }, (_, i) => ({ id: 'filler-' + i, kind: 'contact', subject: 'x', body: 'x', status: 'sent', createdAt: Date.now() }));
-  tables.Notification.push(...fillers);
+  // And 30 a day for the whole site, counted in the Throttle table (so it holds across the function's copies).
+  const day = tables.Throttle.find(t => t.key.startsWith('message:') && t.key.endsWith(':all'));
+  assert.ok(day, 'the site-wide count is kept'); assert.equal(day.count, 6);
+  assert.ok(tables.Throttle.every(t => !t.key.includes('198.51.100')), 'addresses are kept hashed');
+  day.count = 30;
   try {
     const full = await message(Object.assign({ phone: '20 123 456' }, base), from('198.51.100.22'));
     assert.equal(full.status, 429);
-  } finally { tables.Notification.splice(tables.Notification.length - fillers.length, fillers.length); }
+  } finally { day.count = 6; }
 });
 await check('weeklyReport: admin only (the workflow runs it as the app\'s admin); the week\'s numbers and the question about her hours, once a week', async () => {
   const before = mails.length;
@@ -634,6 +661,67 @@ await check('shop: an order paid by Wafa Cash says so to Rayda, who asks for the
   assert.equal(pdf.status, 200, JSON.stringify(p)); assert.equal(p.payment, 'wafacash', 'nothing to pay on delivery');
   await settle();
   tables.Order.at(-1).status = 'Annulée';
+});
+
+await check('Base44\'s security check (15 December): orders rationed per phone and per address; no e-mail but the confirming link to an address nobody confirmed', async () => {
+  // Three orders waiting for Rayda's OK per phone number, then « too many ».
+  const fixed = { name: 'Nadia', phone: '55 111 222', phoneConfirm: '55111222', address: '3 Rue de Rome', city: 'Sfax' };
+  const order = (headers = {}) => post('shop', { action: 'order', items: [{ productId: 'billet-cash', quantity: 1 }], client: fixed }, headers);
+  for (let i = 0; i < 3; i++) assert.equal((await order()).status, 200, 'order ' + (i + 1));
+  const fourth = await order();
+  assert.equal(fourth.status, 409); assert.deepEqual((await fourth.json()).problems, [{ reason: 'too_many' }]);
+  await settle();
+  for (const o of tables.Order.filter(o => o.phone === '55 111 222')) o.status = 'Annulée';
+  // Eight orders a day from one address (counted in the Throttle table, hashed), whatever the phone.
+  const statuses = [];
+  for (let i = 0; i < 9; i++) statuses.push((await post('shop', { action: 'order', items: [{ productId: 'billet-cash', quantity: 1 }], client }, { 'cf-connecting-ip': '203.0.113.50' })).status);
+  assert.deepEqual(statuses, [200, 200, 200, 200, 200, 200, 200, 200, 429]);
+  await settle();
+  for (const o of tables.Order.filter(o => o.status === 'Nouvelle')) o.status = 'Annulée';
+  // Coaching: X never confirms their address, Y does; Rayda confirms Y's payment: Y gets the confirmation, X nothing.
+  // The first free hour from a given day on (some days are closed in these checks' hours).
+  const freeSlot = async (from) => {
+    for (let d = from; d < from + 21; d++) {
+      const date = addDays(MONDAY, d);
+      const slot = ((await (await post('coaching', { action: 'availability', minutes: 60, date })).json()).slots || []).find(s => s.status === 'free');
+      if (slot) return { date, start: slot.start };
+    }
+    throw new Error('no free hour');
+  };
+  const { date: day, start } = await freeSlot(7);
+  const x = await (await post('coaching', { action: 'request', minutes: 60, date: day, start, client: asker('X', '22 000 111', 'x@example.tn'), lang: 'fr' })).json();
+  const y = await (await post('coaching', { action: 'request', minutes: 60, date: day, start, client: asker('Y', '22 000 222', 'y@example.tn'), lang: 'fr' })).json();
+  await settle();
+  await post('coaching', { action: 'verify', id: y.booking.id, token: tables.CoachingBooking.find(b => b.id === y.booking.id).emailToken }); await settle();
+  const before = mails.length;
+  const r = await admin({ action: 'confirmBooking', id: y.booking.id });
+  assert.equal(r.body.cancelled, 1); await settle();
+  const sent = mails.slice(before);
+  assert.equal(sent.filter(m => m.to === 'x@example.tn').length, 0, 'nothing to an address nobody confirmed');
+  assert.match(sent.find(m => m.to === 'y@example.tn').subject, /est confirmée$/);
+  // The admin shows who confirmed their address, never the keys.
+  const listed = (await admin({ action: 'coaching' })).body.bookings.find(b => b.id === x.booking.id);
+  assert.equal(listed.emailToken, undefined); assert.equal(listed.clientKey, undefined); assert.equal(listed.emailVerifiedAt, null);
+  // A reference reaches Rayda three times at most.
+  const other = await freeSlot(8);
+  const z = await (await post('coaching', { action: 'request', minutes: 60, date: other.date, start: other.start, client: asker('Z', '22 000 333', 'z@example.tn'), lang: 'fr' })).json();
+  await settle();
+  const refs = [];
+  for (let i = 0; i < 4; i++) refs.push((await post('coaching', { action: 'reference', id: z.booking.id, key: z.key, code: 'WC 0000 000' + i, sender: 'Z' })).status);
+  assert.deepEqual(refs, [200, 200, 200, 429]);
+  await settle();
+  await post('coaching', { action: 'cancel', id: z.booking.id, key: z.key });
+  await post('coaching', { action: 'cancel', id: x.booking.id, key: x.key });
+  // Three confirming e-mails a day to one address at most, even when each request is let go before the next.
+  const asks = [];
+  for (let i = 0; i < 4; i++) {
+    const slot = await freeSlot(9);
+    const res = await post('coaching', { action: 'request', minutes: 60, date: slot.date, start: slot.start, client: asker('W', '22 000 44' + i, 'w@example.tn'), lang: 'fr' });
+    asks.push(res.status);
+    const body = await res.json(); await settle();
+    if (body.ok) await post('coaching', { action: 'cancel', id: body.booking.id, key: body.key });
+  }
+  assert.deepEqual(asks, [200, 200, 200, 429]);
 });
 
 console.log(`function checks: ${pass} passed, ${fail} failed`);
