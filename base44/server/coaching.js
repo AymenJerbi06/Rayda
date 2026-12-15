@@ -102,11 +102,13 @@ export async function cancel(db, bookingId, by, nowMs, key) {
   return { ok: true, booking: result.booking };
 }
 
-// What the request's page may show, to whoever holds its id: the state, the time, the length, the price, the payment
-// deadline, whether a reference was sent, and why it was cancelled. Nothing about the client.
-export async function status(db, bookingId, nowMs) {
+// What the request's page may show, to whoever holds its key (or the token of the link sent to the client's e-mail
+// address): the state, the time, the length, the price, the payment deadline, whether a reference was sent, whether
+// the address is confirmed, and why it was cancelled. Nothing about the client.
+export async function status(db, bookingId, nowMs, { key, token } = {}) {
   const booking = await db.get('CoachingBooking', bookingId);
   if (!booking) return { ok: false, reason: 'missing' };
+  if (!keyMatches(booking, key) && !(booking.emailToken && typeof token === 'string' && token === booking.emailToken)) return { ok: false, reason: 'key' };
   return {
     ok: true, state: bookingState(booking, nowMs),
     booking: {

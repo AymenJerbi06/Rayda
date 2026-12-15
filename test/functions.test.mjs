@@ -56,7 +56,18 @@ for (const name of ['shop', 'admin', 'assistant', 'coaching', 'weeklyReport', 'a
   handlers[name] = (await import(file)).default;
 }
 const site = 'https://issolatej.base44.app';
-const post = (fn, body, headers = {}) => handlers[fn](new Request(site + '/functions/' + fn, { method: 'POST', body: JSON.stringify(body), headers }));
+const rawPost = (fn, body, headers = {}) => handlers[fn](new Request(site + '/functions/' + fn, { method: 'POST', body: JSON.stringify(body), headers }));
+// A form's token, as the page gets it when the form opens: here asked for 5 seconds before it is sent (since
+// 15 December a coaching request and a contact message need one, at least 2 seconds old and used once).
+async function formToken(purpose) {
+  const now = Date.now, then = now() - 5000;
+  Date.now = () => then;
+  try { return (await (await rawPost('shop', { action: 'form', purpose }, { origin: site })).json()).token; } finally { Date.now = now; }
+}
+const post = async (fn, body, headers = {}) => {
+  const needs = fn === 'coaching' && body?.action === 'request' ? 'coaching' : fn === 'shop' && body?.action === 'message' ? 'message' : '';
+  return rawPost(fn, needs && body.form === undefined ? Object.assign({ form: await formToken(needs) }, body) : body, headers);
+};
 const asRayda = { 'x-test-admin': '1' };
 const admin = async (body, headers = asRayda) => { const res = await post('admin', body, headers); return { status: res.status, body: await res.json() }; };
 let pass = 0, fail = 0;
@@ -380,7 +391,7 @@ await check('coaching: a request books nothing, needs an e-mail, answers its key
   assert.equal(toRayda.length, 1, 'Rayda is told once');
   assert.match(toRayda[0].subject, /^Demande de séance : \d\d\/\d\d à \d\d:\d\d$/); assert.match(toRayda[0].body, /Paiement Wafa Cash attendu avant le/);
   assert.match(toRayda[0].body, /confirmez la séance dans l’espace admin \(Coaching, Réservations\) : https:\/\/issolatej\.base44\.app\/admin\/coaching\//);
-  assert.equal((await (await post('coaching', { action: 'status', id: asked.booking.id })).json()).booking.emailVerified, true);
+  assert.equal((await (await post('coaching', { action: 'status', id: asked.booking.id, key: asked.key })).json()).booking.emailVerified, true);
   // The time stays open: someone else may ask for it too.
   const busy = (await (await post('coaching', { action: 'agenda' })).json()).busy;
   assert.deepEqual(busy, []);
@@ -392,7 +403,8 @@ await check('coaching: a request books nothing, needs an e-mail, answers its key
   assert.match(arMail.subject, /^طلب جلستكم يوم /); assert.match(arMail.body, /^<div dir="rtl" style="text-align:right">/);
 });
 await check('coaching: the request page reads its state and deadline, without the client', async () => {
-  const r = await (await post('coaching', { action: 'status', id: asked.booking.id })).json();
+  assert.equal((await post('coaching', { action: 'status', id: asked.booking.id })).status, 403, 'not with the id alone');
+  const r = await (await post('coaching', { action: 'status', id: asked.booking.id, key: asked.key })).json();
   assert.equal(r.state, 'requested'); assert.equal(r.booking.price, 90); assert.equal(r.booking.client, undefined); assert.equal(r.booking.payBy, asked.booking.payBy);
   assert.equal(JSON.stringify(r).includes(asked.key), false, 'never the request\'s key');
 });
@@ -404,7 +416,7 @@ await check('coaching: only the person who asked sends the reference or lets the
   const res = await post('coaching', { action: 'reference', id: asked.booking.id, key: asked.key, code: 'WC 1234 5678', sender: 'A B' });
   assert.equal(res.status, 200); await settle();
   assert.equal(mails.length, before + 1); assert.match(mails.at(-1).subject, /^Paiement Wafa Cash annoncé : séance du/); assert.match(mails.at(-1).body, /Référence du transfert : WC 1234 5678/);
-  assert.equal((await (await post('coaching', { action: 'status', id: asked.booking.id })).json()).booking.referenceSent, true);
+  assert.equal((await (await post('coaching', { action: 'status', id: asked.booking.id, key: asked.key })).json()).booking.referenceSent, true);
 });
 await check('coaching: a request is rationed: two waiting per phone number or e-mail, then « too many »', async () => {
   const day = addDays(MONDAY, 2);
@@ -429,7 +441,7 @@ await check('admin: Rayda confirms the paid request: the session is booked, the 
   assert.match(taken.subject, /^Le moment du .* a été réservé$/);
   assert.ok(taken.body.includes('Indiquez la même référence de transfert (WC 1234 5678) dans votre nouvelle demande'), 'A B had paid: nothing more to pay');
   assert.deepEqual([tables.CoachingBooking.find(b => b.id === asked.booking.id).status, tables.CoachingBooking.find(b => b.id === asked.booking.id).cancelledBy], ['cancelled', 'taken']);
-  assert.equal((await (await post('coaching', { action: 'status', id: asked.booking.id })).json()).booking.taken, true);
+  assert.equal((await (await post('coaching', { action: 'status', id: asked.booking.id, key: asked.key })).json()).booking.taken, true);
   assert.equal((await (await post('coaching', { action: 'agenda' })).json()).busy.length, 1);
   assert.equal((await admin({ action: 'confirmBooking', id: asked.booking.id })).body.reason, 'cancelled');
 });
@@ -728,6 +740,33 @@ await check('Base44\'s security check (15 December): orders rationed per phone a
     if (body.ok) await post('coaching', { action: 'cancel', id: body.booking.id, key: body.key });
   }
   assert.deepEqual(asks, [200, 200, 200, 429]);
+});
+
+await check('Base44\'s security check (15 December, third rescan): a form\'s token, signed, at least 2 seconds old and used once; five requests at most waiting for one time', async () => {
+  const headers = { origin: site, 'cf-connecting-ip': '198.51.100.77' };
+  const body = { action: 'message', name: 'Rim', phone: '20 999 888', message: 'Bonjour', lang: 'fr' };
+  const send = form => rawPost('shop', Object.assign({ form }, body), headers);
+  assert.equal((await (await send(undefined)).json()).reason, 'form', 'without a token');
+  assert.equal((await (await send('message.1.abc.def')).json()).reason, 'form', 'a made-up token');
+  assert.equal((await (await send(await formToken('coaching'))).json()).reason, 'form', 'another form\'s token');
+  const fresh = (await (await rawPost('shop', { action: 'form', purpose: 'message' }, headers)).json()).token;
+  assert.equal((await (await send(fresh)).json()).reason, 'early', 'sent within 2 seconds');
+  const token = await formToken('message');
+  assert.equal((await send(token)).status, 200);
+  assert.equal((await (await send(token)).json()).reason, 'form', 'used once');
+  assert.equal((await rawPost('shop', { action: 'form', purpose: 'admin' }, headers)).status, 400);
+  // Only the site's own pages get one.
+  assert.equal((await rawPost('shop', { action: 'form', purpose: 'message' })).status, 403);
+  assert.equal((await rawPost('shop', { action: 'form', purpose: 'message' }, { origin: 'https://elsewhere.example' })).status, 403);
+  await settle();
+  // One time can't have more than five requests waiting.
+  const day = addDays(MONDAY, 14);
+  const slot = (await (await post('coaching', { action: 'availability', minutes: 60, date: day })).json()).slots.find(s => s.status === 'free');
+  const asks = [];
+  for (let i = 0; i < 6; i++) asks.push((await post('coaching', { action: 'request', minutes: 60, date: day, start: slot.start, client: asker('P' + i, '24 000 00' + i, 'p' + i + '@example.tn'), lang: 'fr' })).status);
+  assert.deepEqual(asks, [200, 200, 200, 200, 200, 409]);
+  await settle();
+  for (const b of tables.CoachingBooking.filter(b => b.date === day)) b.status = 'cancelled';
 });
 
 console.log(`function checks: ${pass} passed, ${fail} failed`);

@@ -207,7 +207,7 @@ async function agenda(extra = {}) { const db = memoryDb(); await db.create('Coac
 const slot = (r, start) => r.slots.find(s => s.start === start);
 
 // Since 15 December 2026: a choice is a request; Rayda confirms the Wafa Cash payment; the first payment confirmed wins.
-const later = (db, b, ms) => coaching.status(db, b.id, ms).then(r => r.state);
+const later = (db, b, ms) => coaching.status(db, b.id, ms, { key: b.clientKey }).then(r => r.state);
 await check('her hours show as free times; a request leaves the time open, a confirmed session takes it for everyone', async () => {
   const db = await agenda();
   assert.equal(slot(await coaching.availability(db, { minutes: 60, date: monday }, NOW), '10:00').status, 'free');
@@ -256,7 +256,7 @@ await check('only the person who asked can send the reference or let the request
   assert.equal((await coaching.sendReference(db, r.booking.id, key, { code: '1234567890', sender: ' ' }, NOW)).reason, 'sender');
   const sent = await coaching.sendReference(db, r.booking.id, key, { code: ' 1234 5678 90 ', sender: 'Sirine B.' }, NOW);
   assert.ok(sent.ok); assert.deepEqual([sent.booking.payment.method, sent.booking.payment.code, sent.booking.payment.sender], ['wafacash', '1234 5678 90', 'Sirine B.']);
-  const shown = await coaching.status(db, r.booking.id, NOW);
+  const shown = await coaching.status(db, r.booking.id, NOW, { key });
   assert.equal(shown.booking.referenceSent, true);
   assert.equal(JSON.stringify(shown).includes(key), false); assert.equal(JSON.stringify(shown).includes('1234'), false, 'the page never shows the key or the code');
   assert.equal((await coaching.cancel(db, r.booking.id, 'client', NOW)).reason, 'key');
@@ -274,7 +274,11 @@ await check('a client can let go only a request; Rayda can cancel a confirmed se
 await check('the request page learns the state, the time and the deadline, never the client', async () => {
   const db = await agenda();
   const r = await coaching.request(db, req('10:00'), NOW, newId);
-  const s = await coaching.status(db, r.booking.id, NOW);
+  // Only with the request's key, or the token of the link sent to the client's e-mail (15 December).
+  assert.equal((await coaching.status(db, r.booking.id, NOW)).reason, 'key');
+  assert.equal((await coaching.status(db, r.booking.id, NOW, { key: 'wrong' })).reason, 'key');
+  assert.equal((await coaching.status(db, r.booking.id, NOW, { token: r.booking.emailToken })).ok, true);
+  const s = await coaching.status(db, r.booking.id, NOW, { key: r.booking.clientKey });
   assert.equal(s.state, 'requested'); assert.equal(s.booking.start, '10:00'); assert.equal(s.booking.payBy, r.booking.payBy); assert.equal(s.booking.client, undefined);
   assert.equal(JSON.stringify(s).includes('a@b.tn'), false); assert.equal(JSON.stringify(s).includes('20123456'), false);
 });

@@ -17,10 +17,17 @@ export const coachingStore = {
     if (r.ok && r.data.ok) last = { settings: Object.assign({}, DEFAULT_COACHING, r.data.settings), busy: r.data.busy || [] };
     return last || { settings: Object.assign({}, DEFAULT_COACHING, { example: true }), busy: [], offline: true };
   },
-  // One request or session, as its page may see it (null if unknown or unreachable).
-  async booking(id) {
-    const r = await call('coaching', { action: 'status', id });
+  // One request or session, as its page may see it with its key, or the token of the link sent to the client's
+  // e-mail (null if unknown, not theirs or unreachable).
+  async booking(id, { key, token } = {}) {
+    const r = await call('coaching', { action: 'status', id, key, token });
     return r.ok && r.data.ok ? Object.assign({ state: r.data.state }, r.data.booking) : null;
+  },
+  // The booking form's token, asked for when the page opens (the server takes a request only with one, at least
+  // 2 seconds old, once).
+  async formToken() {
+    const r = await call('shop', { action: 'form', purpose: 'coaching' });
+    return r.data?.token || '';
   },
   // Ask for a time. It answers the request and its key (only this browser and the client's e-mail have it).
   async request(request) {

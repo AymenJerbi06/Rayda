@@ -794,11 +794,13 @@ async function cancel(db, bookingId, by, nowMs, key) {
   return { ok: true, booking: result.booking };
 }
 
-// What the request's page may show, to whoever holds its id: the state, the time, the length, the price, the payment
-// deadline, whether a reference was sent, and why it was cancelled. Nothing about the client.
-async function status(db, bookingId, nowMs) {
+// What the request's page may show, to whoever holds its key (or the token of the link sent to the client's e-mail
+// address): the state, the time, the length, the price, the payment deadline, whether a reference was sent, whether
+// the address is confirmed, and why it was cancelled. Nothing about the client.
+async function status(db, bookingId, nowMs, { key, token } = {}) {
   const booking = await db.get('CoachingBooking', bookingId);
   if (!booking) return { ok: false, reason: 'missing' };
+  if (!keyMatches(booking, key) && !(booking.emailToken && typeof token === 'string' && token === booking.emailToken)) return { ok: false, reason: 'key' };
   return {
     ok: true, state: bookingState(booking, nowMs),
     booking: {
@@ -1702,6 +1704,32 @@ async function withinLimit(db, action, who, day, limit) {
     if ((await db.updateWhere('Throttle', { id: row.id, count }, { count: count + 1 })) > 0) return true;
   }
   return false;
+}
+
+// A form's token (the contact form, a coaching request), as Base44's security check advised: the function issues it
+// when the page opens the form (shop, action « form »), signed with a secret, and takes it once, between 2 seconds
+// and 2 hours after it was issued. A script must ask for a fresh one before each send and wait; a token can't be made
+// up, reused, or used for another form. The key is the relay's secret (a server secret the site already has).
+const FORM_MIN_MS = 2000, FORM_MAX_MS = 2 * 3600000;
+async function signed(text) {
+  const raw = new TextEncoder().encode('form|' + (secret('RELAIS_TOKEN') || secret('SITE_URL') || 'issolatej-preview'));
+  const key = await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text)));
+  return [...mac.slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function issueFormToken(purpose, nowMs) {
+  const head = purpose + '.' + nowMs + '.' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+  return head + '.' + await signed(head);
+}
+// 'ok', or why not: 'form' (none, forged, another form's, too old, already used) or 'early' (within 2 seconds).
+async function checkFormToken(db, token, purpose, nowMs, day) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 4 || parts[0] !== purpose) return 'form';
+  const issued = Number(parts[1]);
+  if (!Number.isFinite(issued) || nowMs - issued > FORM_MAX_MS || issued - nowMs > 60000) return 'form';
+  if ((await signed(parts.slice(0, 3).join('.'))) !== parts[3]) return 'form';
+  if (nowMs - issued < FORM_MIN_MS) return 'early';
+  return (await withinLimit(db, 'form', await hashOf('form:' + parts[2]), day, 1)) ? 'ok' : 'form';
 }
 
 // Work that goes on after the answer is sent (telling Rayda), so the client never waits for it.

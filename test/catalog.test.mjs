@@ -1318,7 +1318,10 @@ test("WhatsApp leaves the site: no number anywhere, and the contact page sends t
   assert.match(await page('ar'), /<a class="h-ask" href="\/ar\/contact\/">/);
   // The script sends it to the shop function, and fills the first line for a piece or the courses.
   const js = await readFile(path.join(root, 'src/commerce.js'), 'utf8');
-  assert.ok(js.includes("call('shop', { action: 'message',"));
+  assert.ok(js.includes("{ action: 'message', name: value('name'),"));
+  assert.ok(js.includes("call('shop', Object.assign({ form: await token }, message)"));
+  // With the form's token, asked for when the page opens (Base44's third security scan, 15 December).
+  assert.ok(js.includes("call('shop', { action: 'form', purpose: 'message' })"));
   assert.ok(js.includes("'Bonjour Rayda, merci de me prévenir quand vos formations en vidéo seront disponibles.'"));
   assert.ok(js.includes("'Bonjour Rayda, je souhaite en savoir plus sur : ' + name + '.'"));
 });

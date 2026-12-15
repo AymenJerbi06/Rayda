@@ -1,6 +1,7 @@
 // ---- « shop »: public. POST { action: 'state' } · { action: 'quote' | 'order', items, promoCode, client, payment, lang } ·
 // { action: 'visit', first, referrer } (once per browser session, from every page) ·
-// { action: 'message', name, phone, email, goal, message, lang, piece?, topic? } (the contact page)
+// { action: 'message', name, phone, email, goal, message, lang, piece?, topic?, form } (the contact page) ·
+// { action: 'form', purpose: 'message' | 'coaching' } (the token a form sends with it, see _adapter.js)
 
 // A visit or a message counts only when the call comes from one of the site's own pages: the browser names the page's
 // address (Origin), and a page elsewhere can't change it. Calls made outside a browser could still pretend: daily
@@ -54,12 +55,20 @@ Deno.serve(async (req) => {
       }
       return json({ ok: true });
     }
+    // A form's token, asked for when the page opens the form.
+    if (input.action === 'form') {
+      if (!fromSite(req)) return json({ ok: false, reason: 'origin' }, 403);
+      if (!['message', 'coaching'].includes(input.purpose)) return json({ ok: false, reason: 'purpose' }, 400);
+      return json({ ok: true, token: await issueFormToken(input.purpose, Date.now()) });
+    }
     // A message from the contact page: to Rayda, after the answer (she answers the visitor herself).
     if (input.action === 'message') {
       if (!fromSite(req)) return json({ ok: false, reason: 'origin' }, 403);
       const m = shop.contactMessage(input);
       if (!m.ok) return json(m, 400);
       const today = __mods['src/coaching-core.js'].tunisNow(Date.now()).date;
+      const form = await checkFormToken(db, input.form, 'message', Date.now(), today);
+      if (form !== 'ok') return json({ ok: false, reason: form }, 409);
       if (!(await withinLimit(db, 'message', await callerOf(req), today, MESSAGES_PER_ADDRESS))) return json({ ok: false, reason: 'busy' }, 429);
       if (!(await withinLimit(db, 'message', 'all', today, MESSAGES_A_DAY))) return json({ ok: false, reason: 'busy' }, 429);
       await later(notifyRayda(base44, db, Object.assign(m.message, NOTES.contact())));

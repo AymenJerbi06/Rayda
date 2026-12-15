@@ -526,6 +526,10 @@ if (messageForm) {
     if (typeof event.target.setCustomValidity === 'function') event.target.setCustomValidity('');
     if (event.target.name === 'email') field('phone').setCustomValidity('');
   });
+  // The form's token, asked for when the page opens: the site takes a message only with one, at least 2 seconds old,
+  // and once.
+  const formToken = () => call('shop', { action: 'form', purpose: 'message' }).then(r => r.data?.token || '');
+  let token = formToken();
   messageForm.addEventListener('submit', async event => {
     event.preventDefault();
     if (send.disabled || !messageForm.reportValidity()) return;
@@ -535,7 +539,15 @@ if (messageForm) {
     showError('');
     send.disabled = true;
     send.textContent = M.sending;
-    const r = await call('shop', { action: 'message', name: value('name'), phone: value('phone'), email: value('email'), goal: value('subject'), message: value('message'), lang: isAr ? 'ar' : 'fr', piece, topic }, { timeout: 20000 });
+    const message = { action: 'message', name: value('name'), phone: value('phone'), email: value('email'), goal: value('subject'), message: value('message'), lang: isAr ? 'ar' : 'fr', piece, topic };
+    let r = await call('shop', Object.assign({ form: await token }, message), { timeout: 20000 });
+    // A token refused (too old, already used): a fresh one; sent within 2 seconds of opening: a short wait.
+    if (!r.ok && (r.data?.reason === 'form' || r.data?.reason === 'early')) {
+      if (r.data.reason === 'form') token = formToken();
+      await new Promise(done => setTimeout(done, 2200));
+      r = await call('shop', Object.assign({ form: await token }, message), { timeout: 20000 });
+    }
+    token = formToken();
     send.disabled = false;
     send.innerHTML = sendLabel;
     if (r.ok) {

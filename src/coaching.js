@@ -29,7 +29,7 @@ const T = ar ? {
   noSlots: 'لا يوجد وقت متاح في هذا اليوم.', pickDay: 'اختاروا يومًا أولًا.', taken: 'محجوز',
   noDays: 'لا توجد أوقات متاحة حاليًا. أعيدوا المحاولة لاحقًا.',
   chooseSlot: 'اختاروا يومًا وساعة.', holding: 'جارٍ إرسال طلبكم…',
-  errors: { taken: 'تمّ حجز هذا الوقت للتوّ. اختاروا وقتًا آخر.', closed: 'هذا الوقت لم يعد متاحًا. اختاروا وقتًا آخر.', horizon: 'هذا الوقت لم يعد متاحًا. اختاروا وقتًا آخر.', session: 'هذه المدة لم تعد مقترحة.', client: 'تثبّتوا من الاسم ورقم الهاتف والبريد الإلكتروني.', offline: 'تعذّر إرسال الطلب. تثبّتوا من الاتصال وأعيدوا المحاولة.', too_many: 'لديكم طلبان في انتظار الدفع. ادفعوا أحدهما أو ألغوه قبل طلب وقت آخر.', busy: 'تلقّينا طلبات كثيرة اليوم. أعيدوا المحاولة غدًا.' },
+  errors: { taken: 'تمّ حجز هذا الوقت للتوّ. اختاروا وقتًا آخر.', closed: 'هذا الوقت لم يعد متاحًا. اختاروا وقتًا آخر.', horizon: 'هذا الوقت لم يعد متاحًا. اختاروا وقتًا آخر.', session: 'هذه المدة لم تعد مقترحة.', client: 'تثبّتوا من الاسم ورقم الهاتف والبريد الإلكتروني.', offline: 'تعذّر إرسال الطلب. تثبّتوا من الاتصال وأعيدوا المحاولة.', too_many: 'لديكم طلبان في انتظار الدفع. ادفعوا أحدهما أو ألغوه قبل طلب وقت آخر.', busy: 'تلقّينا طلبات كثيرة اليوم. أعيدوا المحاولة غدًا.', crowded: 'طلبات كثيرة تنتظر هذا الوقت: اختاروا وقتًا آخر.', form: 'انتهت صلاحية الصفحة. أعيدوا تحميلها ثم أرسلوا طلبكم من جديد.', early: 'انتهت صلاحية الصفحة. أعيدوا تحميلها ثم أرسلوا طلبكم من جديد.' },
   cancelledNotice: 'أُلغي طلبكم.',
   heldNotice: (day, time) => 'طلبكم ليوم ' + day + ' على الساعة ' + time + ' ينتظر دفعكم عبر وفا كاش.', resume: 'عرض طلبي', release: 'إلغاء طلبي',
   session: 'جلسة كوتشينغ مع رايدا', duration: 'المدة', day: 'اليوم', time: 'الساعة', price: 'السعر', to: ' – ',
@@ -48,7 +48,7 @@ const T = ar ? {
   refNoKey: 'لإرسال المرجع، افتحوا هذه الصفحة من الرابط الذي وصلكم عبر البريد الإلكتروني.',
   refErrors: { code: 'تثبّتوا من مرجع التحويل.', sender: 'اكتبوا اسم الشخص الذي أرسل المبلغ.', closed: 'لم يعد هذا الطلب يقبل مرجعًا.', confirmed: 'جلستكم مؤكّدة بالفعل.', too_many: 'أرسلتم المرجع ثلاث مرات: ستتحقّق منه رايدا.', offline: 'تعذّر إرسال المرجع. تثبّتوا من الاتصال وأعيدوا المحاولة.' },
   cancel: 'إلغاء طلبي', priceUnknownPay: 'ثمن الجلسة',
-  missing: 'لم نجد هذا الطلب.', expired: 'انتهت مهلة الدفع: لم يُحجز هذا الطلب. اختاروا وقتًا آخر.', cancelled: 'أُلغي هذا الطلب.',
+  missing: 'لم نجد هذا الطلب. افتحوه من الرابط الذي وصلكم في البريد الإلكتروني.', expired: 'انتهت مهلة الدفع: لم يُحجز هذا الطلب. اختاروا وقتًا آخر.', cancelled: 'أُلغي هذا الطلب.',
   takenText: 'حجز هذا الوقت شخص آخر تأكّد دفعه أولًا. اختاروا وقتًا آخر.', back: 'العودة إلى الأجندة',
   doneTitle: 'جلستكم مؤكّدة.', doneText: 'تلقّت رايدا دفعكم عبر وفا كاش: لا شيء آخر عليكم القيام به. يقع الاتصال بكم قبل الجلسة لإعطائكم تفاصيلها.',
   addCalendar: 'أضيفوها إلى أجندتي', home: 'العودة إلى الصفحة الرئيسية',
@@ -67,7 +67,7 @@ const T = ar ? {
   noSlots: 'Aucun créneau libre ce jour-là.', pickDay: 'Choisissez d’abord un jour.', taken: 'Réservé',
   noDays: 'Aucun créneau libre pour le moment. Revenez bientôt.',
   chooseSlot: 'Choisissez un jour et une heure.', holding: 'Envoi de votre demande…',
-  errors: { taken: 'Ce créneau vient d’être pris. Choisissez-en un autre.', closed: 'Ce créneau n’est plus disponible. Choisissez-en un autre.', horizon: 'Ce créneau n’est plus disponible. Choisissez-en un autre.', session: 'Cette durée n’est plus proposée.', client: 'Vérifiez votre prénom, votre numéro de téléphone et votre e-mail.', offline: 'La demande n’a pas pu être envoyée. Vérifiez votre connexion et réessayez.', too_many: 'Vous avez déjà deux demandes en attente de paiement. Payez-en une ou annulez-la avant d’en faire une autre.', busy: 'Nous avons reçu beaucoup de demandes aujourd’hui. Réessayez demain.' },
+  errors: { taken: 'Ce créneau vient d’être pris. Choisissez-en un autre.', closed: 'Ce créneau n’est plus disponible. Choisissez-en un autre.', horizon: 'Ce créneau n’est plus disponible. Choisissez-en un autre.', session: 'Cette durée n’est plus proposée.', client: 'Vérifiez votre prénom, votre numéro de téléphone et votre e-mail.', offline: 'La demande n’a pas pu être envoyée. Vérifiez votre connexion et réessayez.', too_many: 'Vous avez déjà deux demandes en attente de paiement. Payez-en une ou annulez-la avant d’en faire une autre.', busy: 'Nous avons reçu beaucoup de demandes aujourd’hui. Réessayez demain.', crowded: 'Beaucoup de demandes attendent déjà pour ce moment : choisissez-en un autre.', form: 'La page a expiré. Rechargez-la, puis envoyez à nouveau votre demande.', early: 'La page a expiré. Rechargez-la, puis envoyez à nouveau votre demande.' },
   cancelledNotice: 'Votre demande est annulée.',
   heldNotice: (day, time) => 'Votre demande pour le ' + day + ' à ' + time + ' attend votre paiement Wafa Cash.', resume: 'Voir ma demande', release: 'Annuler ma demande',
   session: 'Séance de coaching avec Rayda', duration: 'Durée', day: 'Jour', time: 'Heure', price: 'Tarif', to: ' – ',
@@ -86,7 +86,7 @@ const T = ar ? {
   refNoKey: 'Pour envoyer la référence, ouvrez cette page depuis le lien reçu par e-mail.',
   refErrors: { code: 'Vérifiez la référence du transfert.', sender: 'Indiquez le nom de la personne qui a envoyé l’argent.', closed: 'Cette demande ne peut plus recevoir de référence.', confirmed: 'Votre séance est déjà confirmée.', too_many: 'Vous avez déjà envoyé la référence trois fois : Rayda la vérifie.', offline: 'La référence n’a pas pu être envoyée. Vérifiez votre connexion et réessayez.' },
   cancel: 'Annuler ma demande', priceUnknownPay: 'le tarif de la séance',
-  missing: 'Cette demande est introuvable.', expired: 'Le délai de paiement est passé : cette demande n’a pas été réservée. Choisissez un autre moment.', cancelled: 'Cette demande a été annulée.',
+  missing: 'Cette demande est introuvable. Ouvrez-la depuis le lien reçu par e-mail.', expired: 'Le délai de paiement est passé : cette demande n’a pas été réservée. Choisissez un autre moment.', cancelled: 'Cette demande a été annulée.',
   takenText: 'Ce moment a été réservé par une autre personne dont le paiement a été confirmé en premier. Choisissez un autre moment.', back: 'Retour à l’agenda',
   doneTitle: 'Votre séance est confirmée.', doneText: 'Rayda a bien reçu votre paiement Wafa Cash : vous n’avez plus rien à faire. Nous vous contactons avant la séance pour vous en donner les détails.',
   addCalendar: 'Ajouter à mon agenda', home: 'Retour à l’accueil',
@@ -383,14 +383,22 @@ async function bookPage() {
     payButton.appendChild(loader(T.holding, true));
     const data = new FormData(form);
     const client = { name: String(data.get('name')).trim(), phone: String(data.get('phone')).trim(), email: String(data.get('email')).trim(), note: String(data.get('note') || '').trim() };
-    const result = await store.request({ minutes: state.minutes, date: state.date, start: state.start, client, lang });
+    // The form's token: asked for when the page opened; a fresh one if it was refused (too old, already used), and a
+    // short wait if the page was filled in less than 2 seconds.
+    let result = await store.request({ minutes: state.minutes, date: state.date, start: state.start, client, lang, form: await formToken });
+    if (!result.ok && (result.reason === 'form' || result.reason === 'early')) {
+      if (result.reason === 'form') formToken = store.formToken();
+      await new Promise(done => setTimeout(done, 2200));
+      result = await store.request({ minutes: state.minutes, date: state.date, start: state.start, client, lang, form: await formToken });
+    }
+    formToken = store.formToken();
     if (!result.ok) {
       payButton.disabled = false;
       payButton.innerHTML = payLabel;
       await load();
       state.start = null;
       render();
-      showStep(result.reason === 'session' ? 1 : result.reason === 'client' ? 4 : result.reason === 'too_many' || result.reason === 'busy' ? 5 : 3);
+      showStep(result.reason === 'session' ? 1 : result.reason === 'client' ? 4 : ['too_many', 'busy', 'form', 'early'].includes(result.reason) ? 5 : 3);
       showError(T.errors[result.reason] || T.errors.closed);
       return;
     }
@@ -404,7 +412,7 @@ async function bookPage() {
     const held = heldHold();
     if (!held || params.get('annule')) return false;
     const { id, key } = held;
-    const booking = await store.booking(id);
+    const booking = await store.booking(id, { key });
     if (!booking || bookingState(booking, Date.now()) !== 'requested') return false;
     const actions = document.createElement('div');
     actions.className = 'c-notice-actions';
@@ -419,6 +427,7 @@ async function bookPage() {
     return true;
   }
 
+  let formToken = store.formToken();
   await load();
   history.replaceState({ coachingStep: 1 }, '');
   render();
@@ -464,21 +473,25 @@ async function payPage() {
   if (!key && held && held.id === id) key = held.key || '';
   if (key && id) { try { sessionStorage.setItem(HOLD_KEY, JSON.stringify({ id, key })); } catch { /* the address keeps it */ } }
   // Opened from the link sent to the client's e-mail address (`v`): the address is confirmed, and `v` leaves the
-  // address bar so a shared or reloaded page doesn't carry it.
+  // address bar so a shared or reloaded page doesn't carry it; this tab keeps it to read the request without its key.
   const params = new URLSearchParams(location.search);
-  const token = params.get('v');
+  const TOKEN_KEY = 'issolatej-email-token';
+  let token = params.get('v') || '';
   let justVerified = false;
   if (token && id) {
     justVerified = (await store.verify(id, token)).ok;
+    try { sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ id, token })); } catch { /* this page only */ }
     params.delete('v');
     history.replaceState(history.state, '', location.pathname + '?' + params.toString() + location.hash);
+  } else {
+    try { const kept = JSON.parse(sessionStorage.getItem(TOKEN_KEY) || 'null'); if (kept && kept.id === id) token = kept.token; } catch { /* none kept */ }
   }
   const backLink = `<a class="g-button" href="${bookHref}">${T.back} ${arrow}</a>`;
   const message = text => { body.innerHTML = `<p class="c-message">${esc(text)}</p>${backLink}`; };
   const wafa = store.wafa();
 
   async function render() {
-    const booking = id ? await store.booking(id) : null;
+    const booking = id ? await store.booking(id, { key, token }) : null;
     if (!booking) return message(T.missing);
     const state = bookingState(booking, Date.now());
     if (state === 'confirmed') return showConfirmed(booking);

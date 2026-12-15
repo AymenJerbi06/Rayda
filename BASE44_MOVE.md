@@ -448,6 +448,14 @@ Before publishing, the user ran Dashboard › Security › « Run Security Scan 
   contact messages (5 per address, 30 in all), coaching requests (6 per address) and confirming e-mails (3 per e-mail
   address). An order is also refused when three from the same phone number already wait for Rayda's OK, a request
   sends its reference three times at most, and the admin no longer receives the clients' keys.
+- **The third rescan** (low only) suggested, per function: a check that a person sent the coaching request and the
+  contact message, a cap per time, and a key for reading a request. Done: the page asks the shop function for a
+  form token when the form opens (`{ action: 'form', purpose: 'message' | 'coaching' }`, from the site only); the
+  token is signed with RELAIS_TOKEN, taken only after 2 seconds and within 2 hours, and once (`Throttle`, kind
+  `form`). A message or request without a valid one is refused (409 `form` or `early`; the page gets a fresh token,
+  waits and resends once by itself). One time takes 5 waiting requests at most (409 `crowded`: « choose another
+  time »), and `status` answers only with the request's key or the token of the link e-mailed to the client (403
+  `key`).
 
 ## Aymen and Rayda's meeting (15 December 2026): Wafa Cash, no Konnect, no WhatsApp number
 
