@@ -1349,6 +1349,24 @@ test("checkout: pay on delivery or by Wafa Cash, to Raida Ghrab in Sfax, the rec
   assert.ok((await page('ar')).includes('الدفع عند الاستلام أو عبر وفا كاش</span>'));
 });
 
+test("what matters stands out the same way on every page: one main button, one second button, clear choices, photos without sharp corners (15 December 2026)", async () => {
+  const css = (await readFile(path.join(root, 'standout.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(css, /font-family|font\s*:/, 'the same typefaces');
+  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgb\(/i, 'only the brand’s colour variables');
+  assert.ok(css.includes('.g-button{--btn-shadow:var(--sage);'), 'the main action: forest with a sage shadow');
+  assert.ok(css.includes('.s-mobile-buybar) .g-button{--btn-shadow:var(--cream);border-color:var(--sage);background:var(--sage);color:var(--forest)}'), 'on the forest: sage with a cream shadow');
+  assert.ok(css.includes('.s-choice input:checked+span{border-color:var(--forest);background:var(--forest);color:var(--cream);'), 'the chosen option');
+  assert.ok(css.includes('.g-hero>.g-hero-photo{border-start-end-radius:var(--soft-r);border-end-end-radius:var(--soft-r);border-end-start-radius:var(--soft-r)}'), 'her photo on phones: no sharp corner');
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)/);
+  if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
+  for (const file of ['index.html', 'ar/index.html', 'products/collier-cle/index.html', 'ar/products/collier-cle/index.html', 'checkout/index.html', 'coaching/index.html', 'contact/index.html']) {
+    const html = await readFile(path.join(root, 'dist', file), 'utf8');
+    const sheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(sheets.at(-1), '/standout.css', file + ' loads it last');
+  }
+  await access(path.join(root, 'dist/standout.css'));
+});
+
 test("the stone keyring carries her BaZi accessories text, and the Arbre de Vie keyring has left the shop (14 December 2026)", async () => {
   const { productsAr } = await import('../src/catalog-ar.mjs');
   const { productTexts } = await import('../src/product-texts.mjs');

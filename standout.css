@@ -1,0 +1,68 @@
+/* ---------- What matters stands out, the same way on every page (15 December 2026) ----------
+   Aymen, after his meeting with Rayda: on a product page the buy button was « just a button »; the buttons, the
+   options and the important things did not stand out; and on phones her photo mixed a big round corner, soft ones and
+   sharp ones. One way for each, on every page and at every width, loaded last:
+   - The main action is forest with cream letters and a hard sage shadow under it (the user's house trait). On the
+     forest sections it turns sage with forest letters and a cream shadow. Pointing lifts it; pressing sinks it onto its
+     shadow. It was green with sage letters on computers and forest on phones, and on some forest sections green on
+     forest, which hardly showed.
+   - A second action is an outline in forest, with no shadow.
+   - Choices (a length, a colour, a format, how to pay) are taller, clearly outlined, and the chosen one is forest
+     with the same sage shadow as the main action.
+   - Photos keep one large rounded corner, their signature, and the other corners are soft: never a sharp corner
+     inside the page (a corner at the screen's edge stays square).
+   Only the brand's colours and the same typefaces. To undo: take this file's <link> out of the two page shells
+   (src/guidance-pages.mjs and src/guidance-pages-ar.mjs) and out of build-guidance.mjs's list. */
+:root{--dx:1;--soft-r:clamp(16px,2.6vw,24px)}
+[dir="rtl"]{--dx:-1}
+
+/* The main action */
+.g-button{--btn-shadow:var(--sage);min-height:52px;padding:13px 26px;border:2px solid var(--forest);border-radius:12px;background:var(--forest);color:var(--cream);font-weight:700;box-shadow:calc(4px * var(--dx)) 4px 0 var(--btn-shadow);transition:transform .16s ease,box-shadow .16s ease,background-color .16s ease,color .16s ease,border-color .16s ease}
+.g-button:hover{border-color:var(--green);background:var(--green);color:var(--cream);transform:translate(calc(-1px * var(--dx)),-1px);box-shadow:calc(6px * var(--dx)) 6px 0 var(--btn-shadow)}
+.g-button:active{transform:translate(calc(3px * var(--dx)),3px);box-shadow:calc(1px * var(--dx)) 1px 0 var(--btn-shadow);transition-duration:60ms}
+.g-button:focus-visible{outline:3px solid var(--sage);outline-offset:4px}
+.g-button:disabled,.g-button[aria-disabled="true"]{border-color:transparent;background:color-mix(in srgb,var(--forest) 42%,var(--cream));color:var(--paper);box-shadow:none;transform:none;cursor:not-allowed}
+/* On the forest sections */
+:is(.g-about,.g-work-detail,.g-work-reverse,.g-menu,.g-footer,.c-offer,.c-banner,.c-notify,.s-mobile-buybar) .g-button{--btn-shadow:var(--cream);border-color:var(--sage);background:var(--sage);color:var(--forest)}
+:is(.g-about,.g-work-detail,.g-work-reverse,.g-menu,.g-footer,.c-offer,.c-banner,.c-notify,.s-mobile-buybar) .g-button:hover{border-color:var(--cream);background:var(--cream);color:var(--forest)}
+:is(.g-about,.g-work-detail,.g-work-reverse,.g-menu,.g-footer,.c-offer,.c-banner,.c-notify,.s-mobile-buybar) .g-button:focus-visible{outline-color:var(--cream)}
+/* The header's small buttons stay as they are: the header is for finding one's way. */
+.g-header .g-button{box-shadow:none;transform:none}
+
+/* A second action */
+.s-add-secondary{min-height:52px;border:2px solid var(--forest);border-radius:12px;background:transparent;color:var(--forest);font-weight:700}
+.s-add-secondary:hover{border-color:var(--forest);background:color-mix(in srgb,var(--sage) 38%,transparent);color:var(--forest);transform:none}
+
+/* The product page: the price, the choices and the buy button come first */
+.s-pdp .s-price,.s-product-copy .s-price{color:var(--forest)}
+.s-pdp .s-buy-row{gap:14px;margin-top:4px}
+.s-pdp .s-buy-row .g-button{min-height:60px;font-size:15px;letter-spacing:.08em}
+.s-pdp .s-buy-row .s-add-secondary{min-height:54px}
+.s-choices legend{margin-bottom:12px;font-size:13.5px;font-weight:700;color:var(--forest);letter-spacing:.02em}
+[dir="rtl"] .s-choices legend{font-size:15px;letter-spacing:0}
+.s-choice-list{gap:10px}
+.s-choice span{min-height:48px;padding:11px 20px;border-width:1.5px;border-color:color-mix(in srgb,var(--forest) 40%,transparent);background:var(--petal);color:var(--forest);font-size:14px;font-weight:600}
+.s-choice:hover span{border-color:var(--forest);background:var(--paper)}
+.s-choice input:checked+span{border-color:var(--forest);background:var(--forest);color:var(--cream);box-shadow:calc(3px * var(--dx)) 3px 0 var(--sage)}
+.s-choice input:focus-visible+span{outline:3px solid var(--sage);outline-offset:3px}
+.s-pay-option input:checked+span{box-shadow:calc(3px * var(--dx)) 3px 0 var(--sage)}
+/* The bar at the bottom of a phone's product page */
+.s-mobile-buybar strong{font-size:19px}
+.s-mobile-buybar .g-button{min-height:50px;padding-inline:18px;box-shadow:calc(3px * var(--dx)) 3px 0 var(--btn-shadow)}
+
+/* Photos: one large corner, the others soft */
+@media(max-width:900px){
+  .g-hero>.g-hero-photo{border-start-end-radius:var(--soft-r);border-end-end-radius:var(--soft-r);border-end-start-radius:var(--soft-r)}
+}
+@media(max-width:700px){
+  .g-about-photo{border-top-left-radius:var(--soft-r)}
+  .g-work-image{border-radius:90px var(--soft-r) var(--soft-r)}
+  .g-work-reverse .g-work-image{border-radius:var(--soft-r) var(--soft-r) 90px}
+  [dir="rtl"] .g-work-image{border-radius:var(--soft-r) 90px var(--soft-r) var(--soft-r)}
+  [dir="rtl"] .g-work-reverse .g-work-image{border-radius:var(--soft-r) var(--soft-r) var(--soft-r) 90px}
+}
+
+@media(prefers-reduced-motion:reduce){
+  .g-button,.s-add-secondary{transition:none}
+  .g-button:hover,.g-button:active{transform:none}
+}
