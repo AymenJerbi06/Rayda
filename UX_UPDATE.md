@@ -246,3 +246,21 @@ Aymen, after the whole-leaf photo:
 - Backups: `backups/before-desktop-product-2026-12-15/`.
 - To undo the product page: remove the `buy.css` link from the two page shells and its name from
   `src/build-guidance.mjs`; the two groups are plain blocks without it. Or `git revert` the commit.
+
+## Preview, not on main: the leaf back around the card, and a header that fits beside the language switch (16 December 2026)
+
+Aymen, of the product page on computers: « As much as I love the new styling of the desktop version, there is no leaves in the background, which makes me believe that this is another website … accommodate to our style ».
+
+**Built on the branch `desk-bar`. Not merged, not pushed, not published.**
+
+- **Why the leaf had gone:** before, the piece's name stood on the cream with the site's leaf behind it (`.s-pdp::before`, `layers.css`). The card to buy sat over that leaf, and the card's lane (the column it travels down) stayed plain cream.
+- **One leaf on arrival** (`buy.css`, from 1025 px): the page's leaf stands behind the card with its tip above it, and beside it on wide screens; the card carries the same leaf inside, drawn from the same corner at the same size and as faint on the paper as the other is on the cream. At rest they read as one leaf with the card laid over it. The card then keeps its leaf while the page's goes by above it.
+- **A second leaf at the foot of the card's lane**, turned the other way: it shows under and over the card as it follows the page.
+- **The client's word** carries its leaf in its corner (the deeper beige, as the forest blocks carry theirs), and **the bar that follows** carries the lighter green one between the piece's name and its price.
+- **They breathe:** the lane's leaves turn half a degree round the foot of their stem, slowly (11 s; the page's and the card's with the same animation, so they stay one leaf). Still for visitors who ask for less motion. They stay 8 px short of the screen's edge, so the breathing never makes the page scroll sideways.
+- **Arabic:** everything mirrored. **Phones and tablets:** unchanged, except the bar's leaf from 701 px.
+- **Found on the way and fixed:** the language switch added the night before (« FR / عر » side by side) is wider than the lone « عر ». On French pages the header ran past the screen by up to 10 px between 1025 and 1035 px and by up to 28 px between 1101 and 1135 px (a sideways scroll; `main` does not have it). Now (`tabbar.css`): the switch keeps closer sides from 701 px; between 1025 and 1060 px it goes without its globe and the header's controls sit a little closer; the basket's word waits for 1160 px and the networks' word for 1249 px. Checked at every width from 701 to 1500 px in both languages: no sideways scroll, and the header's last control keeps the same margin as the wordmark.
+- **Files:** `buy.css`, `tabbar.css`, `test/catalog.test.mjs` (two new tests, one per change).
+- **Checks:** 57/57 catalogue tests, backend 28/28, functions 50/50, syntax and lint; the QA script on 14 pages at five widths; with motion on, nothing reaches past the screen's side over a whole breath (five sizes, both languages); every focus outline in the card fits inside it (the card now clips what passes its edge); « Commander » still in the first screen at the same sizes, the card still follows, the bar's two buttons still work; the 28 phone checks, the 31 motion checks, the header from 320 px, « Voir la boutique » above the bar at 16 phone sizes.
+- **Backups:** `backups/before-leaves-product-2026-12-16/` (`buy.css`, `tabbar.css`, `layers.css`, the test file, this note).
+- **To undo the leaves:** delete the block « The leaf comes back around the card » at the end of `buy.css` (the page's own leaf returns behind the card, as before). **To undo the header fix:** delete the four `@media` lines under « On tablets and computers the pair is wider » in `tabbar.css`. Or `git revert` their commits.

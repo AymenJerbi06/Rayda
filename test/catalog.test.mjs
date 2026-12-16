@@ -1687,3 +1687,23 @@ test("the header keeps its margins beside the language switch, at every width (1
   assert.match(tab, /@media\(min-width:1101px\) and \(max-width:1159px\)\{\.g-header-actions>\.s-selection-toggle \.g-control-word\{display:none\}/);
   assert.match(tab, /@media\(min-width:1241px\) and \(max-width:1248px\)\{\.g-header-actions \.g-social-toggle \.g-control-word\{display:none\}/);
 });
+test("the leaf is back around the card on computers (16 December 2026)", async () => {
+  // Aymen: « there is no leaves in the background, which makes me believe that this is another website ». The card to
+  // buy covered the leaf that used to stand behind the piece's name, and its lane stayed plain.
+  const bare = (await readFile(path.join(root, 'buy.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  // One leaf on arrival: the page's behind the card and the card's own inside it, from the same corner at the same size.
+  assert.match(bare, /\.s-pdp\{--lane-leaf:min\(470px,37vw\);--lane-rise:62px\}/);
+  assert.match(bare, /\.s-pdp::before\{content:none\}/);
+  assert.match(bare, /\.s-pdp \.s-product-layout::before,\.s-pdp \.s-product-layout::after,\.s-pdp \.s-buybox::before\{content:"";position:absolute;z-index:-1;pointer-events:none;aspect-ratio:420\/610;background:var\(--leaf-cream\) no-repeat center\/contain/);
+  assert.match(bare, /\.s-pdp \.s-product-layout::before,\.s-pdp \.s-buybox::before\{top:calc\(var\(--lane-rise\) \* -1\);inset-inline-end:calc\(8px - min\(var\(--pdp-side\),240px\)\);width:var\(--lane-leaf\)\}/, 'the page leaf and the card leaf share their place and size');
+  assert.match(bare, /\.s-pdp \.s-buybox\{overflow:hidden\}/);
+  assert.match(bare, /\.s-pdp \.s-product-layout::after\{bottom:-40px;inset-inline-end:0;/, 'a second leaf at the foot of the lane');
+  // They breathe together (one animation, one length, no delay), and rest for visitors who ask for less motion.
+  assert.match(bare, /\.g-motion \.s-pdp \.s-product-layout::before,\.g-motion \.s-pdp \.s-buybox::before\{animation:b-leaf-breathe 11s /);
+  assert.match(bare, /@media\(prefers-reduced-motion:reduce\)\{\s*\.g-motion \.s-pdp \.s-product-layout::before,\.g-motion \.s-pdp \.s-product-layout::after,\.g-motion \.s-pdp \.s-buybox::before\{animation:none\}/);
+  // The client's word and the bar carry the leaf in their own tints; everything is mirrored in Arabic.
+  assert.match(bare, /\.s-pdp \.s-pdp-more>\.s-pdp-review::after\{[^}]*background:var\(--leaf-deep\)/);
+  assert.match(bare, /\.s-pdp \.s-mobile-buybar::before\{[^}]*background:var\(--leaf-forest\)/);
+  assert.match(bare, /\[dir="rtl"\] \.s-pdp :is\(\.s-product-layout,\.s-buybox\)::before\{transform:scaleX\(-1\)\}/);
+  assert.match(bare, /\[dir="rtl"\] \.s-pdp \.s-mobile-buybar::before\{transform:scaleX\(-1\)\}/);
+});

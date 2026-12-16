@@ -131,3 +131,49 @@
   .s-pdp .s-mobile-buybar,.s-pdp .s-mobile-buybar.is-following{transition:none}
   .g-motion .s-pdp .s-buy-row .s-add:not(:disabled),.g-motion .s-pdp .s-buy-row .s-add:not(:disabled)::after,.g-motion .s-pdp .s-buy-row .s-add:not(:disabled)>span[aria-hidden]:last-child::before{animation:none}
 }
+
+/* ---------- The leaf comes back around the card (16 December 2026) ----------
+   Aymen: « there is no leaves in the background, which makes me believe that this is another website ». Before, the
+   piece's name stood on the cream with the site's leaf behind it; the card to buy covered that leaf and its lane stayed
+   plain. Since then, on computers:
+   - one leaf on arrival: the page's stands behind the card with its tip above it (and beside it on wide screens), and
+     the card's own carries on inside, drawn from the same corner at the same size, as faint on the paper as the other
+     is on the cream. The card then keeps its leaf while the page's goes by;
+   - a second leaf at the foot of the card's lane, turned the other way, which shows under and over the card as it
+     follows the page;
+   - the client's word carries its leaf in its corner, like the forest blocks, and so does the bar that follows;
+   - the lane's leaves breathe, half a degree round the foot of their stem, the page's and the card's together so they
+     stay one leaf; still for visitors who ask for less motion.
+   Only the site's own leaf drawing, in its three tints (layers.css). */
+@keyframes b-leaf-breathe{0%,100%{rotate:-.45deg}50%{rotate:.6deg}}
+@media(min-width:1025px){
+  .s-pdp{--lane-leaf:min(470px,37vw);--lane-rise:62px}
+  .s-pdp::before{content:none}
+  .s-pdp .s-product-layout{position:relative}
+  .s-pdp .s-product-layout::before,.s-pdp .s-product-layout::after,.s-pdp .s-buybox::before{content:"";position:absolute;z-index:-1;pointer-events:none;aspect-ratio:420/610;background:var(--leaf-cream) no-repeat center/contain;transform-origin:50% 99%}
+  /* 8px short of the screen's edge, so the breathing never reaches past it; on very wide screens it stays by the card */
+  .s-pdp .s-product-layout::before,.s-pdp .s-buybox::before{top:calc(var(--lane-rise) * -1);inset-inline-end:calc(8px - min(var(--pdp-side),240px));width:var(--lane-leaf)}
+  .s-pdp .s-buybox{overflow:hidden}
+  .s-pdp .s-buybox::before{opacity:.46}
+  .s-pdp .s-product-layout::after{bottom:-40px;inset-inline-end:0;width:min(360px,32vw);transform:scaleX(-1)}
+  [dir="rtl"] .s-pdp :is(.s-product-layout,.s-buybox)::before{transform:scaleX(-1)}
+  [dir="rtl"] .s-pdp .s-product-layout::after{transform:none}
+  .g-motion .s-pdp .s-product-layout::before,.g-motion .s-pdp .s-buybox::before{animation:b-leaf-breathe 11s var(--ease-in-out,ease-in-out) infinite}
+  .g-motion .s-pdp .s-product-layout::after{animation:b-leaf-breathe 13s var(--ease-in-out,ease-in-out) -5s infinite}
+  /* the client's word: its leaf in its corner */
+  .s-pdp .s-pdp-more>.s-pdp-review{position:relative;isolation:isolate;overflow:hidden}
+  .s-pdp .s-pdp-more>.s-pdp-review::after{content:"";position:absolute;z-index:-1;pointer-events:none;inset-inline-end:-14px;bottom:-64px;width:190px;aspect-ratio:420/610;background:var(--leaf-deep) no-repeat center/contain;transform:rotate(14deg)}
+  [dir="rtl"] .s-pdp .s-pdp-more>.s-pdp-review::after{transform:scaleX(-1) rotate(14deg)}
+}
+/* a low screen leaves less room above the card: the leaf's tip stays under the header */
+@media(min-width:1025px) and (max-height:800px){
+  .s-pdp{--lane-rise:38px}
+}
+/* the bar that follows carries the leaf too, between the piece's name and its price */
+@media(min-width:701px){
+  .s-pdp .s-mobile-buybar::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;pointer-events:none;background:var(--leaf-forest) no-repeat 43% 34%/190px auto}
+  [dir="rtl"] .s-pdp .s-mobile-buybar::before{transform:scaleX(-1)}
+}
+@media(prefers-reduced-motion:reduce){
+  .g-motion .s-pdp .s-product-layout::before,.g-motion .s-pdp .s-product-layout::after,.g-motion .s-pdp .s-buybox::before{animation:none}
+}
