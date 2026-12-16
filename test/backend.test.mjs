@@ -205,7 +205,8 @@ await check('the message for Rayda: the order, the total, how it is paid, and no
 });
 
 // ---------------------------------------------------------------- coaching
-const settings = Object.assign({}, DEFAULT_COACHING, { sessions: [{ minutes: 30, price: 50, enabled: true }, { minutes: 60, price: 90, enabled: true }], example: false });
+// These checks keep the earlier one-hour (and half-hour) sessions beside Rayda's 1 h 30, to test the rules with them.
+const settings = Object.assign({}, DEFAULT_COACHING, { sessions: [{ minutes: 30, price: 50, enabled: true }, { minutes: 60, price: 90, enabled: true }, { minutes: 90, price: 100, enabled: true }], example: false });
 const monday = '2026-12-14'; // a Monday, inside the horizon
 const req = (start, name = 'Client') => ({ minutes: 60, date: monday, start, client: { name, phone: '20123456', email: 'a@b.tn' }, lang: 'fr' });
 let ids = 0; const newId = () => 'hold-' + (++ids);

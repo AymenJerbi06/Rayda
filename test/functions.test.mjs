@@ -77,7 +77,7 @@ async function check(name, fn) { try { await fn(); pass++; } catch (e) { fail++;
 await entity('ShopSettings').create({ deliveryFee: 7, backupEmail: 'backup@example.tn' });
 await entity('StockItem').create({ productId: 'collier-cle', stock: 1, reserved: 0, soldOut: false });
 await entity('PromoCode').create({ code: 'BIENVENUE10', type: 'percent', value: 10, limit: 50, used: 0, active: true });
-await entity('CoachingSettings').create({ sessions: [{ minutes: 60, price: 90, enabled: true }], confirmWeeks: false, example: false, exceptions: [{ date: addDays(MONDAY, 1), closed: true, note: 'Rendez-vous chez le médecin' }] });
+await entity('CoachingSettings').create({ sessions: [{ minutes: 60, price: 90, enabled: true }, { minutes: 90, price: 100, enabled: true }], confirmWeeks: false, example: false, exceptions: [{ date: addDays(MONDAY, 1), closed: true, note: 'Rendez-vous chez le médecin' }] });
 // Each order in these checks comes from its own phone number, as real orders do: since 15 December an order is refused
 // when three from the same number already wait for Rayda's OK (checked on its own below). Reading `phone` gives the
 // next number; `phoneConfirm`, read after it, repeats it.
@@ -452,8 +452,8 @@ await check('admin: Rayda confirms the paid request: the session is booked, the 
 await check('admin: the coaching page reads every booking with its client, saves hours, cancels', async () => {
   const r = await admin({ action: 'coaching' });
   assert.equal(r.body.bookings.find(b => b.id === rival.booking.id).client.name, 'C D');
-  const saved = await admin({ action: 'saveCoaching', settings: { sessions: [{ minutes: 30, price: '', enabled: true }, { minutes: 60, price: 95, enabled: true }], created_by: 'x' } });
-  assert.deepEqual(saved.body.settings.sessions, [{ minutes: 30, enabled: true }, { minutes: 60, enabled: true, price: 95 }]);
+  const saved = await admin({ action: 'saveCoaching', settings: { sessions: [{ minutes: 90, price: '', enabled: true }, { minutes: 60, price: 95, enabled: true }], created_by: 'x' } });
+  assert.deepEqual(saved.body.settings.sessions, [{ minutes: 90, enabled: true }, { minutes: 60, enabled: true, price: 95 }]);
   assert.equal(tables.CoachingSettings[0].created_by, 'owner@example.tn');
   assert.equal((await admin({ action: 'cancelBooking', id: rival.booking.id })).body.ok, true);
 });

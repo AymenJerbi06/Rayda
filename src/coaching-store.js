@@ -5,7 +5,7 @@
 // the transfer's reference, and Rayda confirms. The first payment she confirms takes the time.
 //
 // Every method returns a promise and never throws.
-import { DEFAULT_COACHING } from './coaching-core.js';
+import { DEFAULT_COACHING, currentSessions } from './coaching-core.js';
 import { call } from './backend.js';
 
 let last = null; // the last agenda the server sent: { settings, busy }
@@ -14,7 +14,11 @@ export const coachingStore = {
   // Rayda's settings and the times already confirmed.
   async load() {
     const r = await call('coaching', { action: 'agenda' });
-    if (r.ok && r.data.ok) last = { settings: Object.assign({}, DEFAULT_COACHING, r.data.settings), busy: r.data.busy || [] };
+    if (r.ok && r.data.ok) {
+      const settings = Object.assign({}, DEFAULT_COACHING, r.data.settings);
+      settings.sessions = currentSessions(settings.sessions);
+      last = { settings, busy: r.data.busy || [] };
+    }
     return last || { settings: Object.assign({}, DEFAULT_COACHING, { example: true }), busy: [], offline: true };
   },
   // One request or session, as its page may see it with its key, or the token of the link sent to the client's

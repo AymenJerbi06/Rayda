@@ -3,7 +3,7 @@
 // Since 15 December 2026 (Rayda's decision): sessions are paid by Wafa Cash. A visitor's choice is a request; the
 // session is booked when Rayda confirms the payment, and the first payment she confirms takes the time.
 import { typed, typedBlock } from './notify.js';
-import { daysOverview, daySlots, createRequest, confirmRequest, cancelBooking, bookingState, addDays, weekOf, tunisNow, rangesFor, fromMinutes } from '../../src/coaching-core.js';
+import { daysOverview, daySlots, createRequest, confirmRequest, cancelBooking, bookingState, addDays, weekOf, tunisNow, rangesFor, fromMinutes, currentSessions } from '../../src/coaching-core.js';
 
 async function settingsOf(db) { return (await db.list('CoachingSettings'))[0] || {}; }
 // Bookings that matter for a set of dates (a session never crosses midnight, so the date is enough).
@@ -24,7 +24,7 @@ export async function availability(db, { minutes, date }, nowMs) {
   const bookings = (await db.list('CoachingBooking')).filter(b => dates.includes(b.date));
   const days = daysOverview(settings, bookings, minutes, nowMs);
   const slots = date ? daySlots(settings, bookings, date, minutes, nowMs).map(({ start, end, status }) => ({ start, end, status })) : undefined;
-  return { days, slots, sessions: (settings.sessions || []).filter(s => s.enabled !== false).map(({ minutes, price }) => ({ minutes, price })) };
+  return { days, slots, sessions: currentSessions(settings.sessions).filter(s => s.enabled !== false).map(({ minutes, price }) => ({ minutes, price })) };
 }
 
 // A visitor asks for a time. It is saved as a request with its own random key (`clientKey`), given only to the
@@ -127,6 +127,7 @@ const PUBLIC_SETTINGS = ['sessions', 'weekly', 'exceptions', 'stepMinutes', 'buf
 export function publicSettings(settings) {
   const out = {};
   for (const key of PUBLIC_SETTINGS) if (settings[key] !== undefined) out[key] = settings[key];
+  out.sessions = currentSessions(settings.sessions);
   if (out.exceptions) out.exceptions = out.exceptions.map(({ note, ...day }) => day);
   return out;
 }
@@ -193,11 +194,12 @@ function longDate(date, lang, short) {
 const money = (value, lang) => lang === 'ar'
   ? new Intl.NumberFormat('ar-TN', { maximumFractionDigits: 0 }).format(value) + ' د.ت'
   : new Intl.NumberFormat('fr-TN', { maximumFractionDigits: 0 }).format(value) + ' TND';
-const lengthLabel = (minutes, lang) => lang === 'ar' ? (Number(minutes) === 60 ? 'ساعة' : minutes + ' دقيقة') : (Number(minutes) === 60 ? '1 heure' : minutes + ' minutes');
+// « 1 h 30 » / « ساعة ونصف » since 15 December 2026; older bookings may still be 30 minutes or 1 hour.
+const lengthLabel = (minutes, lang) => { const m = Number(minutes); return lang === 'ar' ? (m === 90 ? 'ساعة ونصف' : m === 60 ? 'ساعة' : m + ' دقيقة') : (m === 90 ? '1 h 30' : m === 60 ? '1 heure' : m + ' minutes'); };
 const priced = b => b.price != null && b.price !== '';
 
 // For Rayda (WhatsApp through her agent, or the backup e-mail), in French as all her messages.
-const sessionLine = b => 'Séance de ' + (Number(b.minutes) === 60 ? '1 h' : b.minutes + ' min') + ' le ' + ddmm(b.date) + ' à ' + b.start + ' (heure de Tunis)' + (priced(b) ? ', ' + money(b.price, 'fr') : '');
+const sessionLine = b => 'Séance de ' + (Number(b.minutes) === 90 ? '1 h 30' : Number(b.minutes) === 60 ? '1 h' : b.minutes + ' min') + ' le ' + ddmm(b.date) + ' à ' + b.start + ' (heure de Tunis)' + (priced(b) ? ', ' + money(b.price, 'fr') : '');
 // What the client typed is between ⟦ ⟧ (see notify.js): Rayda's agent reads it as their words, never as an instruction.
 const phoneText = value => String(value ?? '').replace(/[^\d+ ]/g, '').replace(/\s+/g, ' ').trim();
 const clientLine = b => 'Cliente / client : ' + [b.client?.name ? typed(b.client.name) : '', phoneText(b.client?.phone), b.client?.email ? typed(b.client.email) : ''].filter(Boolean).join(' · ');

@@ -1,6 +1,6 @@
 // The admin's coaching and courses pages (and the next sessions on the dashboard), read and saved on Base44 through
 // the « admin » function: whatever Rayda saves here, the coaching page shows at once, from the same server.
-import { rangesFor, bookingState, tunisNow, addDays, weekday, toMinutes, fromMinutes, weekOf, DEFAULT_COACHING } from './coaching-core.js';
+import { rangesFor, bookingState, tunisNow, addDays, weekday, toMinutes, fromMinutes, weekOf, DEFAULT_COACHING, currentSessions } from './coaching-core.js';
 import { admin, reasonText, esc, money, flashSaved, twoStep, loadError } from './admin-api.js';
 
 const page = document.body.dataset.adminPage;
@@ -9,7 +9,7 @@ const SHORT = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
 const dateLabel = date => { const [y, m, d] = date.split('-').map(Number); return SHORT[weekday(date)] + ' ' + d + ' ' + MONTHS[m - 1] + ' ' + y; };
-const duration = minutes => (Number(minutes) === 60 ? '1 h' : minutes + ' min');
+const duration = minutes => (Number(minutes) === 90 ? '1 h 30' : Number(minutes) === 60 ? '1 h' : minutes + ' min');
 const tunisClock = ms => fromMinutes(tunisNow(ms).minutes);
 // Where a booking stands (15 December 2026: requests paid by Wafa Cash, confirmed by Rayda). A request shows its
 // payment deadline and, once the client sent it, the transfer's reference to check before confirming.
@@ -28,19 +28,21 @@ function statusBadge(booking, now) {
 }
 
 // The agenda as the server keeps it: Rayda's settings (with the site's defaults for anything not saved yet) and every
-// booking, with its client.
+// booking, with its client. Settings saved before 15 December 2026 list the two earlier sessions: the admin shows her
+// session of 1 h 30 instead (currentSessions), and saving keeps that one.
+const withDefaults = saved => { const s = Object.assign({}, DEFAULT_COACHING, saved); s.sessions = currentSessions(s.sessions); return s; };
 const store = {
   async load() {
     const r = await admin('coaching');
     if (!r.ok) { loadError(reasonText(r)); return null; }
     loadError('');
-    return { settings: Object.assign({}, DEFAULT_COACHING, r.data.settings), bookings: r.data.bookings || [] };
+    return { settings: withDefaults(r.data.settings), bookings: r.data.bookings || [] };
   },
   async save(settings) {
     const r = await admin('saveCoaching', { settings });
     if (!r.ok) { loadError(reasonText(r)); return null; }
     loadError('');
-    return Object.assign({}, DEFAULT_COACHING, r.data.settings);
+    return withDefaults(r.data.settings);
   }
 };
 
@@ -209,13 +211,13 @@ async function coachingPage() {
   });
 
   function drawSessions() {
-    document.querySelector('[data-session-rows]').innerHTML = settings.sessions.map(s => `<div class="a-session" data-minutes="${s.minutes}"><p><b>Séance de ${s.minutes === 60 ? '1 heure' : s.minutes + ' minutes'}</b></p><label class="a-field">Tarif (TND)<input name="price-${s.minutes}" type="number" min="0" step="1" value="${s.price ?? ''}" placeholder="À confirmer" /></label><label class="a-field a-checkbox"><span class="a-switch"><input type="checkbox" name="enabled-${s.minutes}" ${s.enabled !== false ? 'checked' : ''} /><span></span></span> Proposée sur le site</label></div>`).join('');
+    document.querySelector('[data-session-rows]').innerHTML = settings.sessions.map(s => `<div class="a-session" data-minutes="${s.minutes}"><p><b>Séance de ${duration(s.minutes)}</b></p><label class="a-field">Tarif (TND)<input name="price-${s.minutes}" type="number" min="0" step="1" value="${s.price ?? ''}" placeholder="À confirmer" /></label><label class="a-field a-checkbox"><span class="a-switch"><input type="checkbox" name="enabled-${s.minutes}" ${s.enabled !== false ? 'checked' : ''} /><span></span></span> Proposée sur le site</label></div>`).join('');
   }
   document.querySelector('[data-sessions-form]').addEventListener('submit', event => {
     event.preventDefault();
     const f = event.target.elements;
     const sessions = settings.sessions.map(s => ({ minutes: s.minutes, price: f['price-' + s.minutes].value === '' ? null : Math.max(0, Number(f['price-' + s.minutes].value)), enabled: f['enabled-' + s.minutes].checked }));
-    if (!sessions.some(s => s.enabled)) { const first = f['enabled-' + settings.sessions[0].minutes]; first.setCustomValidity('Gardez au moins une durée proposée.'); first.reportValidity(); setTimeout(() => first.setCustomValidity(''), 2000); return; }
+    if (!sessions.some(s => s.enabled)) { const first = f['enabled-' + settings.sessions[0].minutes]; first.setCustomValidity('Gardez la séance proposée : sans elle, plus personne ne peut demander de séance.'); first.reportValidity(); setTimeout(() => first.setCustomValidity(''), 2000); return; }
     saveSettings({ sessions }, event.target);
   });
 

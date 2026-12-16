@@ -887,7 +887,19 @@ test("eight groups that show every piece, one photo of each group's pieces toget
 test("coaching: slots come from Rayda's hours; a request books nothing; the first payment Rayda confirms takes the time (15 December 2026)", async () => {
   const C = await import('../src/coaching-core.js');
   const now = Date.UTC(2026, 10, 30, 8, 0); // Monday 30 November 2026, 09:00 in Tunis
-  const s = Object.assign({}, C.DEFAULT_COACHING, { exceptions: [{ date: '2026-12-02', closed: true }] });
+  // Rayda's session since 15 December 2026 (night): 1 h 30 at 100 TND. Settings saved before then, with the two
+  // earlier lengths and no 1 h 30, take it instead; the price she sets for it stays hers.
+  assert.deepEqual(C.DEFAULT_COACHING.sessions, [{ minutes: 90, price: 100, enabled: true }]);
+  assert.deepEqual(C.currentSessions([{ minutes: 30, price: 60, enabled: true }, { minutes: 60, price: 100, enabled: true }]), [{ minutes: 90, price: 100, enabled: true }]);
+  assert.deepEqual(C.currentSessions([{ minutes: 90, price: 120, enabled: true }]), [{ minutes: 90, price: 120, enabled: true }]);
+  assert.deepEqual(C.currentSessions(undefined), [{ minutes: 90, price: 100, enabled: true }]);
+  const oldSaved = Object.assign({}, C.DEFAULT_COACHING, { sessions: [{ minutes: 30, price: 60, enabled: true }, { minutes: 60, price: 100, enabled: true }] });
+  const at = Date.UTC(2026, 10, 30, 8, 0);
+  assert.equal(C.createRequest(oldSaved, [], { minutes: 60, date: '2026-12-03', start: '10:00' }, at, 'old').reason, 'session', 'the earlier lengths are no longer offered');
+  const ninety = C.createRequest(oldSaved, [], { minutes: 90, date: '2026-12-03', start: '10:00' }, at, 'new');
+  assert.ok(ninety.ok); assert.equal(ninety.booking.price, 100); assert.equal(ninety.booking.end, '11:30');
+  // The rules below are checked with the earlier lengths too, beside Rayda's 1 h 30.
+  const s = Object.assign({}, C.DEFAULT_COACHING, { exceptions: [{ date: '2026-12-02', closed: true }], sessions: [{ minutes: 30, price: null, enabled: true }, { minutes: 60, price: null, enabled: true }, { minutes: 90, price: 100, enabled: true }] });
   assert.deepEqual(C.tunisNow(now), { date: '2026-11-30', minutes: 540 });
   // Thursday: 10:00-12:30 and 15:00-18:00, one-hour sessions every 30 minutes; the next two days are too close (48 hours'
   // notice by default, and never under 25: the Wafa Cash payment must reach Rayda 24 hours before).
@@ -920,7 +932,7 @@ test("coaching: slots come from Rayda's hours; a request books nothing; the firs
   const paused = Object.assign({}, s, { bufferMinutes: 30 });
   assert.deepEqual(C.daySlots(paused, paid.bookings, '2026-12-03', 30, now).filter((x) => x.status === 'taken').map((x) => x.start), ['10:30', '11:00', '11:30']);
   // A session Rayda switched off cannot be asked for, nor can a time outside her hours.
-  const offline = Object.assign({}, s, { sessions: [{ minutes: 30, price: 80, enabled: true }, { minutes: 60, price: 140, enabled: false }] });
+  const offline = Object.assign({}, s, { sessions: [{ minutes: 30, price: 80, enabled: true }, { minutes: 60, price: 140, enabled: false }, { minutes: 90, price: 100, enabled: true }] });
   assert.equal(C.createRequest(offline, [], { minutes: 60, date: '2026-12-03', start: '10:00' }, now, 'x').reason, 'session');
   assert.equal(C.createRequest(s, [], { minutes: 30, date: '2026-12-03', start: '13:00' }, now, 'x').reason, 'closed');
   assert.equal(C.createRequest(offline, [], { minutes: 30, date: '2026-12-03', start: '10:00' }, now, 'x').booking.price, 80);
@@ -947,7 +959,10 @@ test("coaching and Formations pages in both languages, linked from every page, w
     assert.equal((book.match(/ data-back>/g) || []).length, 4);
     assert.equal((book.match(/<li data-dot="[1-5]"/g) || []).length, 5);
     assert.equal((book.match(/type="submit"/g) || []).length, 1);
-    assert.equal((book.match(/<input type="radio" name="minutes" value="(30|60)"/g) || []).length, 2);
+    // Since 15 December 2026 (night): one session, 1 h 30, 100 TND by default (the page shows the price Rayda set).
+    assert.equal((book.match(/<input type="radio" name="minutes" value="\d+"/g) || []).length, 1);
+    assert.ok(book.includes('<input type="radio" name="minutes" value="90" checked />'));
+    assert.doesNotMatch(book, /30 minutes|d’une heure,|30 دقيقة|أو ساعة/);
     for (const field of ['name="name"', 'name="phone" type="tel"', 'name="email" type="email"']) assert.match(book, new RegExp(field + '[^>]*required'), field);
     assert.match(book, /data-coaching-preview hidden/);
     assert.match(book, /<script type="module" src="\/src\/coaching\.js"><\/script>/);

@@ -2,8 +2,9 @@
 // pages, the admin, the server and the tests all use them (COACHING_LOGIC.md explains the whole flow).
 //
 // The rules, in short (Rayda's, 15 December 2026):
-// - Rayda sets her weekly hours, the days she is closed (or open at other hours), the two sessions (30 minutes and
-//   1 hour, each with its own price) and a few rules (notice, how far ahead, a pause between sessions).
+// - Rayda sets her weekly hours, the days she is closed (or open at other hours), her session's price and a few rules
+//   (notice, how far ahead, a pause between sessions). Since 15 December 2026 (night) there is one session: 1 h 30, at
+//   100 TND by default (SESSION); before, there were two, 30 minutes and 1 hour.
 // - Sessions are for clients in Tunisia and paid by Wafa Cash. Choosing a time sends a request: it books nothing yet.
 //   The time is the client's once Rayda confirms the Wafa Cash payment, which must reach her at least 24 hours before
 //   the session (PAY_BEFORE_HOURS). A request not paid by then lapses.
@@ -21,11 +22,17 @@ const DAY = 1440 * MINUTE;
 export const PAY_BEFORE_HOURS = 24;
 const noticeHours = s => Math.max(Number(s.minNoticeHours) || 0, PAY_BEFORE_HOURS + 1);
 
+// Rayda's session since 15 December 2026 (night): an hour and a half, 100 TND (Aymen). She can change the price in the
+// admin.
+export const SESSION = Object.freeze({ minutes: 90, price: 100, enabled: true });
+// The sessions offered. Settings saved before 15 December list the two earlier lengths (30 minutes and 1 hour) and no
+// 1 h 30: those take Rayda's session instead, so the site never offers the old lengths again.
+export function currentSessions(sessions) {
+  return Array.isArray(sessions) && sessions.some(s => Number(s.minutes) === SESSION.minutes) ? sessions : [Object.assign({}, SESSION)];
+}
+
 export const DEFAULT_COACHING = {
-  sessions: [
-    { minutes: 30, price: null, enabled: true },
-    { minutes: 60, price: null, enabled: true }
-  ],
+  sessions: [Object.assign({}, SESSION)],
   // Weekly hours by JavaScript day number (0 Sunday … 6 Saturday), as [from, to]. These are an example until Rayda
   // saves her own hours in the admin (`example` then turns false).
   weekly: {
@@ -70,7 +77,11 @@ export function weekOf(date) { return addDays(date, -((weekday(date) + 6) % 7));
 export function instant(date, minutes) { const [y, m, d] = date.split('-').map(Number); return Date.UTC(y, m - 1, d) + (minutes - TUNIS_OFFSET_MINUTES) * MINUTE; }
 export const isoTunis = (date, minutes) => date + 'T' + fromMinutes(minutes) + ':00+01:00';
 
-function settingsWithDefaults(settings) { return Object.assign({}, DEFAULT_COACHING, settings || {}); }
+function settingsWithDefaults(settings) {
+  const s = Object.assign({}, DEFAULT_COACHING, settings || {});
+  s.sessions = currentSessions(s.sessions);
+  return s;
+}
 
 // Rayda's hours on one date, in minutes: a date she set apart wins over her usual week.
 export function rangesFor(settings, date) {

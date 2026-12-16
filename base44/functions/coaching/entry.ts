@@ -228,8 +228,9 @@ __mods["src/coaching-core.js"] = (() => {
 // pages, the admin, the server and the tests all use them (COACHING_LOGIC.md explains the whole flow).
 //
 // The rules, in short (Rayda's, 15 December 2026):
-// - Rayda sets her weekly hours, the days she is closed (or open at other hours), the two sessions (30 minutes and
-//   1 hour, each with its own price) and a few rules (notice, how far ahead, a pause between sessions).
+// - Rayda sets her weekly hours, the days she is closed (or open at other hours), her session's price and a few rules
+//   (notice, how far ahead, a pause between sessions). Since 15 December 2026 (night) there is one session: 1 h 30, at
+//   100 TND by default (SESSION); before, there were two, 30 minutes and 1 hour.
 // - Sessions are for clients in Tunisia and paid by Wafa Cash. Choosing a time sends a request: it books nothing yet.
 //   The time is the client's once Rayda confirms the Wafa Cash payment, which must reach her at least 24 hours before
 //   the session (PAY_BEFORE_HOURS). A request not paid by then lapses.
@@ -247,11 +248,17 @@ const DAY = 1440 * MINUTE;
 const PAY_BEFORE_HOURS = 24;
 const noticeHours = s => Math.max(Number(s.minNoticeHours) || 0, PAY_BEFORE_HOURS + 1);
 
+// Rayda's session since 15 December 2026 (night): an hour and a half, 100 TND (Aymen). She can change the price in the
+// admin.
+const SESSION = Object.freeze({ minutes: 90, price: 100, enabled: true });
+// The sessions offered. Settings saved before 15 December list the two earlier lengths (30 minutes and 1 hour) and no
+// 1 h 30: those take Rayda's session instead, so the site never offers the old lengths again.
+function currentSessions(sessions) {
+  return Array.isArray(sessions) && sessions.some(s => Number(s.minutes) === SESSION.minutes) ? sessions : [Object.assign({}, SESSION)];
+}
+
 const DEFAULT_COACHING = {
-  sessions: [
-    { minutes: 30, price: null, enabled: true },
-    { minutes: 60, price: null, enabled: true }
-  ],
+  sessions: [Object.assign({}, SESSION)],
   // Weekly hours by JavaScript day number (0 Sunday … 6 Saturday), as [from, to]. These are an example until Rayda
   // saves her own hours in the admin (`example` then turns false).
   weekly: {
@@ -296,7 +303,11 @@ function weekOf(date) { return addDays(date, -((weekday(date) + 6) % 7)); }
 function instant(date, minutes) { const [y, m, d] = date.split('-').map(Number); return Date.UTC(y, m - 1, d) + (minutes - TUNIS_OFFSET_MINUTES) * MINUTE; }
 const isoTunis = (date, minutes) => date + 'T' + fromMinutes(minutes) + ':00+01:00';
 
-function settingsWithDefaults(settings) { return Object.assign({}, DEFAULT_COACHING, settings || {}); }
+function settingsWithDefaults(settings) {
+  const s = Object.assign({}, DEFAULT_COACHING, settings || {});
+  s.sessions = currentSessions(s.sessions);
+  return s;
+}
 
 // Rayda's hours on one date, in minutes: a date she set apart wins over her usual week.
 function rangesFor(settings, date) {
@@ -429,7 +440,7 @@ function icsFor(booking, title, location) {
     'SUMMARY:' + text(title), location ? 'LOCATION:' + text(location) : '', 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
 }
 
-return { TUNIS_OFFSET_MINUTES, PAY_BEFORE_HOURS, DEFAULT_COACHING, toMinutes, fromMinutes, tunisNow, addDays, weekday, weekOf, instant, isoTunis, rangesFor, sessionFor, bookingState, daySlots, daysOverview, checkSlot, createRequest, confirmRequest, cancelBooking, icsFor };
+return { TUNIS_OFFSET_MINUTES, PAY_BEFORE_HOURS, SESSION, currentSessions, DEFAULT_COACHING, toMinutes, fromMinutes, tunisNow, addDays, weekday, weekOf, instant, isoTunis, rangesFor, sessionFor, bookingState, daySlots, daysOverview, checkSlot, createRequest, confirmRequest, cancelBooking, icsFor };
 })();
 
 __mods["base44/server/notify.js"] = (() => {
@@ -839,7 +850,7 @@ __mods["base44/server/coaching.js"] = (() => {
 // Since 15 December 2026 (Rayda's decision): sessions are paid by Wafa Cash. A visitor's choice is a request; the
 // session is booked when Rayda confirms the payment, and the first payment she confirms takes the time.
 const { typed, typedBlock } = __mods["base44/server/notify.js"];
-const { daysOverview, daySlots, createRequest, confirmRequest, cancelBooking, bookingState, addDays, weekOf, tunisNow, rangesFor, fromMinutes } = __mods["src/coaching-core.js"];
+const { daysOverview, daySlots, createRequest, confirmRequest, cancelBooking, bookingState, addDays, weekOf, tunisNow, rangesFor, fromMinutes, currentSessions } = __mods["src/coaching-core.js"];
 async function settingsOf(db) { return (await db.list('CoachingSettings'))[0] || {}; }
 // Bookings that matter for a set of dates (a session never crosses midnight, so the date is enough).
 async function bookingsOn(db, dates) {
@@ -859,7 +870,7 @@ async function availability(db, { minutes, date }, nowMs) {
   const bookings = (await db.list('CoachingBooking')).filter(b => dates.includes(b.date));
   const days = daysOverview(settings, bookings, minutes, nowMs);
   const slots = date ? daySlots(settings, bookings, date, minutes, nowMs).map(({ start, end, status }) => ({ start, end, status })) : undefined;
-  return { days, slots, sessions: (settings.sessions || []).filter(s => s.enabled !== false).map(({ minutes, price }) => ({ minutes, price })) };
+  return { days, slots, sessions: currentSessions(settings.sessions).filter(s => s.enabled !== false).map(({ minutes, price }) => ({ minutes, price })) };
 }
 
 // A visitor asks for a time. It is saved as a request with its own random key (`clientKey`), given only to the
@@ -962,6 +973,7 @@ const PUBLIC_SETTINGS = ['sessions', 'weekly', 'exceptions', 'stepMinutes', 'buf
 function publicSettings(settings) {
   const out = {};
   for (const key of PUBLIC_SETTINGS) if (settings[key] !== undefined) out[key] = settings[key];
+  out.sessions = currentSessions(settings.sessions);
   if (out.exceptions) out.exceptions = out.exceptions.map(({ note, ...day }) => day);
   return out;
 }
@@ -1028,11 +1040,12 @@ function longDate(date, lang, short) {
 const money = (value, lang) => lang === 'ar'
   ? new Intl.NumberFormat('ar-TN', { maximumFractionDigits: 0 }).format(value) + ' د.ت'
   : new Intl.NumberFormat('fr-TN', { maximumFractionDigits: 0 }).format(value) + ' TND';
-const lengthLabel = (minutes, lang) => lang === 'ar' ? (Number(minutes) === 60 ? 'ساعة' : minutes + ' دقيقة') : (Number(minutes) === 60 ? '1 heure' : minutes + ' minutes');
+// « 1 h 30 » / « ساعة ونصف » since 15 December 2026; older bookings may still be 30 minutes or 1 hour.
+const lengthLabel = (minutes, lang) => { const m = Number(minutes); return lang === 'ar' ? (m === 90 ? 'ساعة ونصف' : m === 60 ? 'ساعة' : m + ' دقيقة') : (m === 90 ? '1 h 30' : m === 60 ? '1 heure' : m + ' minutes'); };
 const priced = b => b.price != null && b.price !== '';
 
 // For Rayda (WhatsApp through her agent, or the backup e-mail), in French as all her messages.
-const sessionLine = b => 'Séance de ' + (Number(b.minutes) === 60 ? '1 h' : b.minutes + ' min') + ' le ' + ddmm(b.date) + ' à ' + b.start + ' (heure de Tunis)' + (priced(b) ? ', ' + money(b.price, 'fr') : '');
+const sessionLine = b => 'Séance de ' + (Number(b.minutes) === 90 ? '1 h 30' : Number(b.minutes) === 60 ? '1 h' : b.minutes + ' min') + ' le ' + ddmm(b.date) + ' à ' + b.start + ' (heure de Tunis)' + (priced(b) ? ', ' + money(b.price, 'fr') : '');
 // What the client typed is between ⟦ ⟧ (see notify.js): Rayda's agent reads it as their words, never as an instruction.
 const phoneText = value => String(value ?? '').replace(/[^\d+ ]/g, '').replace(/\s+/g, ' ').trim();
 const clientLine = b => 'Cliente / client : ' + [b.client?.name ? typed(b.client.name) : '', phoneText(b.client?.phone), b.client?.email ? typed(b.client.email) : ''].filter(Boolean).join(' · ');
@@ -1946,7 +1959,7 @@ Deno.serve(async (req) => {
   try {
     switch (input.action) {
       case 'agenda': return json(await coaching.agenda(db, now));
-      case 'availability': return json(await coaching.availability(db, { minutes: Number(input.minutes) || 60, date: input.date }, now));
+      case 'availability': return json(await coaching.availability(db, { minutes: Number(input.minutes) || 90, date: input.date }, now));
       case 'status': {
         const r = await coaching.status(db, String(input.id || ''), now, { key: input.key, token: input.token });
         return json(r, r.ok ? 200 : r.reason === 'key' ? 403 : 404);

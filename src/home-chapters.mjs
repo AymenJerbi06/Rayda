@@ -141,13 +141,13 @@ const viewBoxes = { shop: '78 84 869 869', coaching: '148 225 728 728', courses:
 const shortcuts = {
   fr: { label: 'Explorer le site', items: [
     ['shop', 'Boutique', 'Toutes les créations de Rayda.', '/collections/all/'],
-    ['coaching', 'Coaching', 'Séances de 30 min ou 1 h.', '/coaching/'],
+    ['coaching', 'Coaching', 'Séances de 1 h 30.', '/coaching/'],
     ['courses', 'Formations', 'Bientôt : des cours en vidéo.', '/formations/'],
     ['words', 'Avis', 'Les messages des clientes.', '/vos-mots/']
   ] },
   ar: { label: 'استكشاف الموقع', items: [
     ['shop', 'المتجر', 'كل إبداعات رايدا.', '/ar/boutique/'],
-    ['coaching', 'الكوتشينغ', 'جلسات 30 دقيقة أو ساعة.', '/ar/coaching/'],
+    ['coaching', 'الكوتشينغ', 'جلسات مدتها ساعة ونصف.', '/ar/coaching/'],
     ['courses', 'الدورات', 'قريبًا: دورات بالفيديو.', '/ar/formations/'],
     ['words', 'الآراء', 'رسائل الزبائن.', '/ar/vos-mots/']
   ] }

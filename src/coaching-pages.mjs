@@ -3,6 +3,7 @@
 // from Rayda's agenda; this file holds the pages' words and their structure.
 import { escapeHtml as esc } from './commerce-core.js';
 import { courses } from './courses.mjs';
+import { SESSION } from './coaching-core.js';
 
 const arrow = '<span aria-hidden="true">↗</span>';
 const icon = type => `<svg viewBox="0 0 72 72" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">${{
@@ -20,10 +21,10 @@ const W = {
     root: '', bookHref: '/coaching/', formationsHref: '/formations/',
     eyebrow: 'SÉANCES DE COACHING',
     title: 'Un temps pour vous, <br /><em>avec Rayda.</em>',
-    lede: 'Demandez une séance individuelle de 30 minutes ou d’une heure, à un moment libre de l’agenda de Rayda. Les séances sont proposées aux personnes en Tunisie et se paient par Wafa Cash : la vôtre est réservée dès que Rayda confirme votre paiement.',
+    lede: `Demandez une séance individuelle d’une heure et demie avec Rayda, à un moment libre de son agenda : <span data-price-for="${SESSION.minutes}">${SESSION.price} TND</span> la séance. Les séances sont proposées aux personnes en Tunisie et se paient par Wafa Cash : la vôtre est réservée dès que Rayda confirme votre paiement.`,
     preview: 'Aperçu : les horaires affichés sont des exemples, que Rayda remplacera par les siens.',
-    step1: 'La durée', step2: 'Le jour', step3: 'L’heure', step4: 'Vos coordonnées',
-    durations: [['30', '30 minutes', 'Pour une question précise.'], ['60', '1 heure', 'Pour prendre le temps d’approfondir.']],
+    step1: 'La séance', step2: 'Le jour', step3: 'L’heure', step4: 'Vos coordonnées',
+    durations: [[String(SESSION.minutes), '1 h 30', 'Pour prendre le temps d’approfondir.']], sessionPrice: `${SESSION.price} TND`,
     priceUnknown: 'Tarif à confirmer',
     loadingAgenda: 'Chargement de l’agenda…',
     legend: [['open', 'Libre'], ['full', 'Complet'], ['closed', 'Indisponible']],
@@ -34,16 +35,16 @@ const W = {
     pay: 'Envoyer ma demande',
     wizard: {
       stepsLabel: 'Les étapes de la réservation', progress: n => `Étape ${n} sur 5`,
-      labels: ['Durée', 'Jour', 'Heure', 'Coordonnées', 'Demande'],
-      questions: ['Combien de temps ?', 'Quel jour ?', 'À quelle heure ?', 'Vos coordonnées', 'Vérifiez et envoyez'],
-      hints: ['Choisissez la durée de votre séance.', 'Les jours où il reste un créneau libre sont marqués d’un point.', '', 'Nous vous envoyons un e-mail pour confirmer votre adresse : votre demande part alors chez Rayda, et vous y recevez comment payer, puis la confirmation de votre séance.', 'Rien n’est réservé avant votre paiement par Wafa Cash.'],
+      labels: ['Séance', 'Jour', 'Heure', 'Coordonnées', 'Demande'],
+      questions: ['Votre séance', 'Quel jour ?', 'À quelle heure ?', 'Vos coordonnées', 'Vérifiez et envoyez'],
+      hints: ['Une séance individuelle d’une heure et demie avec Rayda.', 'Les jours où il reste un créneau libre sont marqués d’un point.', '', 'Nous vous envoyons un e-mail pour confirmer votre adresse : votre demande part alors chez Rayda, et vous y recevez comment payer, puis la confirmation de votre séance.', 'Rien n’est réservé avant votre paiement par Wafa Cash.'],
       next: ['Choisir le jour', 'Voir les heures libres', 'Continuer', 'Vérifier ma demande'],
       back: 'Retour', sumRows: [['name', 'Prénom'], ['phone', 'Téléphone'], ['email', 'E-mail']]
     },
     payNote: 'Après votre demande, payez par Wafa Cash au moins 24 heures avant la séance. Si d’autres personnes demandent le même moment, le premier paiement confirmé par Rayda le réserve.',
     noscript: 'La demande en ligne a besoin de JavaScript. Vous pouvez aussi écrire à Rayda depuis la page Contact.', contact: 'Contact',
     howEyebrow: 'COMMENT ÇA SE PASSE',
-    how: [['calendar', 'Choisissez la durée et un moment libre dans l’agenda.'], ['card', 'Payez par Wafa Cash et indiquez la référence de votre transfert.'], ['check', 'Rayda confirme votre paiement : la séance est à vous, et le moment disparaît de l’agenda.']],
+    how: [['calendar', 'Choisissez un moment libre dans l’agenda.'], ['card', 'Payez par Wafa Cash et indiquez la référence de votre transfert.'], ['check', 'Rayda confirme votre paiement : la séance est à vous, et le moment disparaît de l’agenda.']],
     faqTitle: 'Quelques <br />réponses.',
     faq: [
       ['Quand ma séance est-elle réservée ?', 'Dès que Rayda confirme votre paiement Wafa Cash, qui doit lui parvenir au moins 24 heures avant la séance. Votre demande seule ne réserve rien.'],
@@ -71,20 +72,20 @@ const W = {
     offers: {
       eyebrow: 'COACHING &amp; FORMATIONS', title: 'Avec Rayda, <br />en séance ou en vidéo.',
       coachEyebrow: 'SÉANCES DE COACHING', coachTitle: 'Réservez un moment avec Rayda.',
-      coachText: '30 minutes ou une heure, à un moment libre de son agenda. La séance est à vous dès que Rayda confirme votre paiement Wafa Cash.',
+      coachText: 'Une heure et demie, à un moment libre de son agenda. La séance est à vous dès que Rayda confirme votre paiement Wafa Cash.',
       coachCta: 'Voir l’agenda', soonEyebrow: 'FORMATIONS · BIENTÔT', soonTitle: 'Apprendre à votre rythme.',
       soonText: 'Des formations en vidéo pour avancer sur vos objectifs, chez vous.', soonCta: 'Découvrir les formations'
     },
-    banner: { text: 'Vous préférez un temps rien que pour vous ? Réservez une séance de coaching de 30 minutes ou d’une heure.', cta: 'Réserver une séance' }
+    banner: { text: 'Vous préférez un temps rien que pour vous ? Réservez une séance de coaching d’une heure et demie.', cta: 'Réserver une séance' }
   },
   ar: {
     root: '/ar', bookHref: '/ar/coaching/', formationsHref: '/ar/formations/',
     eyebrow: 'جلسات الكوتشينغ',
     title: 'وقت لكم، <br /><em>مع رايدا.</em>',
-    lede: 'اطلبوا جلسة فردية مدتها 30 دقيقة أو ساعة، في وقت متاح من أجندة رايدا. الجلسات متاحة لمن هم في تونس وتُدفع عبر وفا كاش: تُحجز جلستكم بمجرد أن تؤكّد رايدا دفعكم.',
+    lede: `اطلبوا جلسة فردية مدتها ساعة ونصف مع رايدا، في وقت متاح من أجندتها: <span data-price-for="${SESSION.minutes}">${SESSION.price} د.ت</span> للجلسة. الجلسات متاحة لمن هم في تونس وتُدفع عبر وفا كاش: تُحجز جلستكم بمجرد أن تؤكّد رايدا دفعكم.`,
     preview: 'معاينة: الأوقات المعروضة أمثلة، ستعوّضها رايدا بأوقاتها.',
-    step1: 'المدة', step2: 'اليوم', step3: 'الساعة', step4: 'معلوماتكم',
-    durations: [['30', '30 دقيقة', 'لسؤال محدد.'], ['60', 'ساعة', 'لأخذ الوقت والتعمّق أكثر.']],
+    step1: 'الجلسة', step2: 'اليوم', step3: 'الساعة', step4: 'معلوماتكم',
+    durations: [[String(SESSION.minutes), 'ساعة ونصف', 'لأخذ الوقت والتعمّق أكثر.']], sessionPrice: `${SESSION.price} د.ت`,
     priceUnknown: 'السعر يُؤكَّد لاحقًا',
     loadingAgenda: 'جارٍ تحميل الأجندة…',
     legend: [['open', 'متاح'], ['full', 'محجوز بالكامل'], ['closed', 'غير متاح']],
@@ -95,16 +96,16 @@ const W = {
     pay: 'أرسلوا طلبكم',
     wizard: {
       stepsLabel: 'مراحل الحجز', progress: n => `المرحلة ${n} من 5`,
-      labels: ['المدة', 'اليوم', 'الساعة', 'معلوماتكم', 'الطلب'],
-      questions: ['كم من الوقت؟', 'أي يوم؟', 'في أي ساعة؟', 'معلوماتكم', 'راجعوا وأرسلوا'],
-      hints: ['اختاروا مدة جلستكم.', 'الأيام التي بقي فيها وقت متاح عليها نقطة.', '', 'نرسل إليكم رسالة لتأكيد بريدكم الإلكتروني: يصل طلبكم عندها إلى رايدا، وتصلكم عليه طريقة الدفع ثم تأكيد جلستكم.', 'لا يُحجز شيء قبل دفعكم عبر وفا كاش.'],
+      labels: ['الجلسة', 'اليوم', 'الساعة', 'معلوماتكم', 'الطلب'],
+      questions: ['جلستكم', 'أي يوم؟', 'في أي ساعة؟', 'معلوماتكم', 'راجعوا وأرسلوا'],
+      hints: ['جلسة فردية مدتها ساعة ونصف مع رايدا.', 'الأيام التي بقي فيها وقت متاح عليها نقطة.', '', 'نرسل إليكم رسالة لتأكيد بريدكم الإلكتروني: يصل طلبكم عندها إلى رايدا، وتصلكم عليه طريقة الدفع ثم تأكيد جلستكم.', 'لا يُحجز شيء قبل دفعكم عبر وفا كاش.'],
       next: ['اختيار اليوم', 'عرض الأوقات المتاحة', 'متابعة', 'مراجعة الطلب'],
       back: 'رجوع', sumRows: [['name', 'الاسم'], ['phone', 'الهاتف'], ['email', 'البريد الإلكتروني']]
     },
     payNote: 'بعد إرسال الطلب، ادفعوا عبر وفا كاش قبل الجلسة بـ24 ساعة على الأقل. إذا طلب أشخاص آخرون الوقت نفسه، فأول دفع تؤكّده رايدا يحجزه.',
     noscript: 'يحتاج الطلب عبر الإنترنت إلى JavaScript. يمكنكم أيضًا مراسلة رايدا من صفحة الاتصال.', contact: 'الاتصال',
     howEyebrow: 'كيف تجري الأمور',
-    how: [['calendar', 'اختاروا المدة ووقتًا متاحًا في الأجندة.'], ['card', 'ادفعوا عبر وفا كاش واكتبوا مرجع التحويل.'], ['check', 'تؤكّد رايدا دفعكم: تصبح الجلسة لكم ويختفي الوقت من الأجندة.']],
+    how: [['calendar', 'اختاروا وقتًا متاحًا في الأجندة.'], ['card', 'ادفعوا عبر وفا كاش واكتبوا مرجع التحويل.'], ['check', 'تؤكّد رايدا دفعكم: تصبح الجلسة لكم ويختفي الوقت من الأجندة.']],
     faqTitle: 'بعض <br />الأجوبة.',
     faq: [
       ['متى تُحجز جلستي؟', 'بمجرد أن تؤكّد رايدا دفعكم عبر وفا كاش، الذي يجب أن يصلها قبل الجلسة بـ24 ساعة على الأقل. الطلب وحده لا يحجز شيئًا.'],
@@ -132,11 +133,11 @@ const W = {
     offers: {
       eyebrow: 'الكوتشينغ والدورات', title: 'مع رايدا، <br />في جلسة أو عبر الفيديو.',
       coachEyebrow: 'جلسات الكوتشينغ', coachTitle: 'احجزوا وقتًا مع رايدا.',
-      coachText: '30 دقيقة أو ساعة، في وقت متاح من أجندتها. تصبح الجلسة لكم بمجرد أن تؤكّد رايدا دفعكم عبر وفا كاش.',
+      coachText: 'ساعة ونصف، في وقت متاح من أجندتها. تصبح الجلسة لكم بمجرد أن تؤكّد رايدا دفعكم عبر وفا كاش.',
       coachCta: 'شاهدوا الأجندة', soonEyebrow: 'الدورات · قريبًا', soonTitle: 'تعلّموا على إيقاعكم.',
       soonText: 'دورات بالفيديو لتتقدّموا نحو أهدافكم، من بيوتكم.', soonCta: 'اكتشفوا الدورات'
     },
-    banner: { text: 'تفضّلون وقتًا خاصًا بكم؟ احجزوا جلسة كوتشينغ مدتها 30 دقيقة أو ساعة.', cta: 'احجزوا جلسة' }
+    banner: { text: 'تفضّلون وقتًا خاصًا بكم؟ احجزوا جلسة كوتشينغ مدتها ساعة ونصف.', cta: 'احجزوا جلسة' }
   }
 };
 
@@ -149,7 +150,7 @@ const script = '<script type="module" src="/src/coaching.js"></script>';
 const leafDot = '<svg viewBox="246 2 86 110" aria-hidden="true"><path fill="currentColor" d="M253 108C250 44 282 14 318 7C327 56 300 100 253 108Z"/></svg>';
 export function coachingBookPage(lang) {
   const w = W[lang], z = w.wizard;
-  const durations = w.durations.map(([value, label, hint], i) => `<label class="c-duration"><input type="radio" name="minutes" value="${value}"${i === 0 ? ' checked' : ''} /><span><strong>${label}</strong><em data-price-for="${value}">${w.priceUnknown}</em><small>${hint}</small></span></label>`).join('');
+  const durations = w.durations.map(([value, label, hint], i) => `<label class="c-duration"><input type="radio" name="minutes" value="${value}"${i === 0 ? ' checked' : ''} /><span><strong>${label}</strong><em data-price-for="${value}">${value === String(SESSION.minutes) ? w.sessionPrice : w.priceUnknown}</em><small>${hint}</small></span></label>`).join('');
   // Each step: the question on one side (with the choices so far), the answer and its buttons on the other. On a
   // phone they stack, and the buttons stay at the bottom of the screen; the last step's button pays.
   const actions = (n, next) => `<div class="c-panel-actions">${n > 1 ? `<button type="button" class="g-text-link c-back" data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg><span class="c-back-label">${z.back}</span></button>` : ''}${n < 5 ? `<button type="button" class="g-button" data-next>${next} ${arrow}</button>` : `<button class="g-button c-pay-button" type="submit">${next} ${arrow}</button>`}</div>`;

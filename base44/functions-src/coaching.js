@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
   try {
     switch (input.action) {
       case 'agenda': return json(await coaching.agenda(db, now));
-      case 'availability': return json(await coaching.availability(db, { minutes: Number(input.minutes) || 60, date: input.date }, now));
+      case 'availability': return json(await coaching.availability(db, { minutes: Number(input.minutes) || 90, date: input.date }, now));
       case 'status': {
         const r = await coaching.status(db, String(input.id || ''), now, { key: input.key, token: input.token });
         return json(r, r.ok ? 200 : r.reason === 'key' ? 403 : 404);

@@ -20,7 +20,7 @@ const T = ar ? {
   weekdays: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
   narrow: ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'],
   prev: 'الشهر السابق', next: 'الشهر الموالي',
-  minutes: m => (Number(m) === 60 ? 'ساعة' : m + ' دقيقة'),
+  minutes: m => (Number(m) === 90 ? 'ساعة ونصف' : Number(m) === 60 ? 'ساعة' : m + ' دقيقة'),
   money: v => new Intl.NumberFormat('ar-TN', { maximumFractionDigits: 0 }).format(v) + ' د.ت',
   priceUnknown: 'السعر يُؤكَّد لاحقًا',
   free: n => (n === 1 ? 'وقت واحد متاح' : n === 2 ? 'وقتان متاحان' : n <= 10 ? n + ' أوقات متاحة' : n + ' وقتًا متاحًا'),
@@ -58,7 +58,7 @@ const T = ar ? {
   weekdays: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
   narrow: ['D', 'L', 'M', 'M', 'J', 'V', 'S'],
   prev: 'Mois précédent', next: 'Mois suivant',
-  minutes: m => (Number(m) === 60 ? '1 heure' : m + ' minutes'),
+  minutes: m => (Number(m) === 90 ? '1 h 30' : Number(m) === 60 ? '1 heure' : m + ' minutes'),
   money: v => new Intl.NumberFormat('fr-TN', { maximumFractionDigits: 0 }).format(v) + ' TND',
   priceUnknown: 'Tarif à confirmer',
   free: n => (n === 1 ? '1 créneau libre' : n + ' créneaux libres'),
@@ -135,7 +135,7 @@ async function bookPage() {
   const payLabel = payButton.innerHTML;
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   const labels = [...stepper.querySelectorAll('em')].map(el => el.textContent);
-  const state = { step: 1, minutes: Number(root.querySelector('input[name="minutes"]:checked')?.value || 30), date: null, start: null, month: null, settings: null, bookings: [] };
+  const state = { step: 1, minutes: Number(root.querySelector('input[name="minutes"]:checked')?.value || 90), date: null, start: null, month: null, settings: null, bookings: [] };
 
   const wait = calendar.querySelector('[data-loading]');
   if (wait) wait.appendChild(loader(wait.dataset.loading));
@@ -191,14 +191,14 @@ async function bookPage() {
     const s = state.settings;
     // The hours shown are an example until Rayda saves her own.
     root.querySelector('[data-coaching-preview]').hidden = !s.example;
-    // The two sessions: their price, and whether Rayda offers them.
+    // The session (since 15 December 2026, one: 1 h 30): its price, here and in the page's first lines, and whether
+    // Rayda offers it.
     root.querySelectorAll('input[name="minutes"]').forEach(input => {
       const session = sessionFor(s, input.value);
       const off = !session || session.enabled === false;
       input.disabled = off;
       input.closest('.c-duration').hidden = off;
-      const price = root.querySelector(`[data-price-for="${input.value}"]`);
-      if (price && session) price.textContent = priceLabel(session.price);
+      if (session) document.querySelectorAll(`[data-price-for="${input.value}"]`).forEach(price => { price.textContent = priceLabel(session.price); });
     });
     if (!sessionFor(s, state.minutes) || sessionFor(s, state.minutes).enabled === false) {
       const first = s.sessions.find(x => x.enabled !== false);
