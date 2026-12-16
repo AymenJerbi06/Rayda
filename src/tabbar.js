@@ -10,6 +10,8 @@
 //   to it when the menu closes;
 // - the tab of the page you are on brings you back to the top of the page, as in a phone's apps;
 // - the bar steps aside while a field is being typed in, so it never sits on the phone's keyboard.
+// - while the page is scrolled down the bar draws itself in (its words go, its icons stay), so more of the page shows;
+//   it comes back whole when the page is scrolled up, at its top, when the menu opens, under a mouse and with the keyboard.
 // Plain script. Without it the bar's links still work and the basket opens through commerce.js.
 (function () {
   'use strict';
@@ -163,6 +165,37 @@
   if ('MutationObserver' in window) new MutationObserver(ask).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ask);
   ask();
+
+  // Drawn in while the page goes down (tabbar.css, .is-compact), whole again when it comes back up. A few pixels of
+  // travel are needed each way, so a finger resting on the screen does not make it flicker; the bounce at the top and
+  // at the foot of a phone's page is not a scroll.
+  var lastY = Math.max(0, window.pageYOffset || 0), travelled = 0, held = false;
+  var compact = function (on) {
+    if (bar.classList.contains('is-compact') === on) return;
+    bar.classList.toggle('is-compact', on);
+    ask();
+    setTimeout(ask, 420); // the pane has a new height: read what is under it again
+  };
+  var follow = function () {
+    var y = Math.max(0, window.pageYOffset || 0), dy = y - lastY;
+    lastY = y;
+    if (!dy) return;
+    if (y <= 24 || held || document.body.classList.contains('g-menu-open')) { travelled = 0; compact(false); return; }
+    if (y >= document.documentElement.scrollHeight - window.innerHeight - 2) return;
+    if ((dy > 0) !== (travelled > 0)) travelled = 0;
+    travelled += dy;
+    if (travelled > 28) compact(true);
+    else if (travelled < -14) compact(false);
+  };
+  window.addEventListener('scroll', follow, { passive: true });
+  bar.addEventListener('pointerenter', function (event) { if (event.pointerType === 'mouse') { held = true; compact(false); } });
+  bar.addEventListener('pointerleave', function (event) { if (event.pointerType === 'mouse') held = false; });
+  // Only for the keyboard: a finger's press also gives the focus, and a pane that changed shape under the finger between
+  // its press and its release would lose the tap.
+  bar.addEventListener('focusin', function (event) {
+    try { if (event.target.matches(':focus-visible')) compact(false); } catch (error) { /* an older browser: it stays as it is */ }
+  });
+  if (menuButton) menuButton.addEventListener('click', function () { compact(false); });
 
   var typing = function (element) {
     if (!element || !element.tagName) return false;

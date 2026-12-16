@@ -160,3 +160,26 @@
   .g-tab.is-picked svg,.g-tab.is-picked>span,.g-tabbar.is-gliding .g-tab-pill::after,.g-header .g-social-popover:not([hidden]){animation:none}
   .g-tab:active svg,.g-header .g-header-actions>:is(.g-lang-switch,.g-avis-link,.s-selection-toggle,.g-menu-toggle):active,.g-header .g-header-actions .g-social-toggle:active,.g-header .g-avis-link:active .g-avis-heart{transform:none}
 }
+/* ---------- The bar draws itself in while the page goes down (16 December 2026) ----------
+   Aymen: « when I scroll down … the bar has to reduce in size to allow more content to be viewed … the length of the
+   page ». While the page is scrolled down the bar lets its words go and keeps its four icons: a third lower, the
+   same width. It comes back whole as soon as the page is scrolled up, at the top of the page, when the menu opens,
+   under a mouse and when the keyboard reaches it (src/tabbar.js sets .is-compact). Each icon keeps a full finger's
+   height to press. */
+@media screen{
+  .g-tabbar{transition:background-color .45s ease,border-color .45s ease,box-shadow .45s ease,transform .32s cubic-bezier(.2,.7,.2,1),visibility 0s,border-radius .3s ease}
+  .g-tab{transition:color .3s ease,min-height .36s var(--ease-spring,cubic-bezier(.3,1.5,.5,1)),padding .36s var(--ease-spring,cubic-bezier(.3,1.5,.5,1))}
+  .g-tab svg{transition:transform .45s var(--ease-spring,cubic-bezier(.3,1.5,.5,1)),width .3s ease,height .3s ease}
+  .g-tab>span{max-height:16px;transition:max-height .3s ease,margin .3s ease,opacity .2s ease}
+  .g-tab-pill::after{transition:background-color .45s ease,opacity .2s ease}
+  .g-tabbar.is-compact{border-radius:22px}
+  .g-tabbar.is-compact .g-tab{min-height:34px;padding-block:3px}
+  .g-tabbar.is-compact .g-tab>span{max-height:0;margin-top:-3px;opacity:0}
+  .g-tabbar.is-compact .g-tab svg{width:21px;height:21px}
+  .g-tabbar.is-compact .g-tab-pill{border-radius:17px}
+  .g-tabbar.is-compact .g-tab-pill::after{opacity:0}
+  .g-tabbar.is-compact .g-tab::after{content:"";position:absolute;inset:-10px 0}
+}
+@media(prefers-reduced-motion:reduce){
+  .g-tabbar,.g-tab,.g-tab svg,.g-tab>span,.g-tab-pill::after{transition:none}
+}

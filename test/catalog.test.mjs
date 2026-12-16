@@ -1746,3 +1746,15 @@ test("the arrow is the site's own drawing on every device, never a phone's emoji
   // A button's arrow sits in its round (a span), never bare in its label.
   for (const source of ['src/shop-pages.mjs', 'src/shop-pages-ar.mjs', 'src/commerce.js']) assert.doesNotMatch(await readFile(path.join(root, source), 'utf8'), /<(a|button)[^>]*class="[^"]*g-button[^"]*"[^>]*>[^<]*↗<\/\1>/, source);
 });
+test("the bar draws itself in while the page goes down, and comes back whole (16 December 2026)", async () => {
+  // Aymen: « when I scroll down … the bar has to reduce in size to allow more content to be viewed … the length of the page ».
+  const css = (await readFile(path.join(root, 'tabbar.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /\.g-tabbar\.is-compact \.g-tab\{min-height:34px;padding-block:3px\}/);
+  assert.match(css, /\.g-tabbar\.is-compact \.g-tab>span\{max-height:0;margin-top:-3px;opacity:0\}/, 'its words go; they stay in the page for screen readers');
+  assert.match(css, /\.g-tabbar\.is-compact\{border-radius:22px\}/, 'the pane itself only rounds a little more: its width and its place do not change');
+  assert.doesNotMatch(css, /\.is-compact[^{]*\{[^}]*display:none/, 'nothing is removed');
+  assert.match(css, /\.g-tabbar\.is-compact \.g-tab::after\{content:"";position:absolute;inset:-10px 0\}/, 'each icon keeps a finger\'s height');
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\s*\.g-tabbar,\.g-tab,\.g-tab svg,\.g-tab>span,\.g-tab-pill::after\{transition:none\}/);
+  const js = await readFile(path.join(root, 'src/tabbar.js'), 'utf8');
+  for (const piece of ["bar.classList.toggle('is-compact', on)", "if (travelled > 28) compact(true);", "else if (travelled < -14) compact(false);", "if (y <= 24 || held || document.body.classList.contains('g-menu-open')) { travelled = 0; compact(false); return; }", "if (event.target.matches(':focus-visible')) compact(false);", "window.addEventListener('scroll', follow, { passive: true });"]) assert.ok(js.includes(piece), piece);
+});
