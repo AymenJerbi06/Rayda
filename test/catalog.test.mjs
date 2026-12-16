@@ -54,8 +54,11 @@ test("the active storefront uses Issolatej and the organized catalog", () => {
   // 14 December: the four photos of the Love bracelet's heart model left with that model, and Rayda's « الكاش » bill came
   // with her own two photos. They are the one exception to « scenes only »: an image tool cannot redraw a banknote's
   // printing letter for letter. The Arbre de Vie keyring (no scene, two ChatGPT photos) left the shop the same day.
-  assert.equal(catalog.products.reduce((count, product) => count + product.images.length, 0), 108);
-  for (const product of catalog.products) for (const image of product.images) assert.match(image.src, product.id === 'billet-cash' ? /\/billet-cash-0[12]\.jpg$/ : /-ugc\.jpg$|-ai-[a-z-]+\.jpg$/, image.src);
+  // 16 December: four ChatGPT photos of the bill lead its gallery (the user's request). Its red 808, its red $ and its
+  // serial number were read against her photo on each; her two photos stay after them for the banknote's small print.
+  assert.equal(catalog.products.reduce((count, product) => count + product.images.length, 0), 112);
+  for (const product of catalog.products) for (const image of product.images) assert.match(image.src, product.id === 'billet-cash' ? /\/billet-cash-(0[12]|ai-[a-z-]+)\.jpg$/ : /-ugc\.jpg$|-ai-[a-z-]+\.jpg$/, image.src);
+  assert.deepEqual(Array.from(catalog.products.find((x) => x.id === 'billet-cash').images, (image) => image.src.split('/').pop()), ['billet-cash-ai-wallet.jpg', 'billet-cash-ai-fingers.jpg', 'billet-cash-ai-flatlay.jpg', 'billet-cash-ai-notebook.jpg', 'billet-cash-01.jpg', 'billet-cash-02.jpg']);
 });
 test("the build respects the selected presentation mode and excludes review screenshots", async () => {
   const dist = path.join(root, "dist");
@@ -443,18 +446,19 @@ test("product photos keep their size and crop: the main photo is shown whole and
 });
 test("AI photos follow each lifestyle scene instead of Rayda's photos, colours show their own photo, and the gallery says so", async () => {
   const ai = catalog.products.filter((p) => p.images.some((image) => image.src.includes('-ai-')));
-  assert.equal(ai.length, 22);
+  assert.equal(ai.length, 23);
   for (const p of ai) {
-    // The lifestyle scene first (the BaZi necklace has none), then only ChatGPT photos.
+    // The lifestyle scene first (the BaZi necklace and Rayda's bill have none), then only ChatGPT photos. The bill
+    // alone ends on Rayda's own two photos (16 December), for the banknote's small print.
     const scene = p.images[0].src.endsWith('-ugc.jpg');
-    assert.ok(scene || p.id === 'collier-bazi', p.id + ' keeps its lifestyle photo first');
+    assert.ok(scene || p.id === 'collier-bazi' || p.id === 'billet-cash', p.id + ' keeps its lifestyle photo first');
     if (scene) assert.equal(p.coverImageIndex, 0);
-    for (const image of p.images.slice(scene ? 1 : 0)) {
+    for (const image of p.images.slice(scene ? 1 : 0, p.id === 'billet-cash' ? -2 : undefined)) {
       assert.match(image.src, new RegExp('/' + p.id + '-ai-[a-z-]+\\.jpg$'));
       assert.ok(image.alt.length > 10);
     }
   }
-  assert.equal(ai.reduce((n, p) => n + p.images.filter((image) => image.src.includes('-ai-')).length, 0), 83);
+  assert.equal(ai.reduce((n, p) => n + p.images.filter((image) => image.src.includes('-ai-')).length, 0), 87);
   // Rayda sells the wallet in green, yellow and red only: no pink photo, and the group photo shows three.
   assert.ok(!catalog.products.find((p) => p.id === 'portefeuille-hafidha').images.some((image) => /rose|ai-couleurs/.test(image.src)));
   // The wallet's colour is chosen from the client's birth date, so it has no colour buttons.
@@ -471,9 +475,12 @@ test("AI photos follow each lifestyle scene instead of Rayda's photos, colours s
   assert.match(fr, /Les photos sont des mises en scène créées à partir des photos de Rayda\. Votre pièce est composée pour vous/);
   const ar = await readFile(path.join(root, 'dist/ar/products/bracelet-bazi/index.html'), 'utf8');
   assert.match(ar, /الصور مشاهد مُعَدّة انطلاقًا من صور رايدا\./);
-  // No page says that some photos are her own: none is shown as she sent it.
+  // Only her bill's page says that some photos are her own (the two that close its gallery): elsewhere none is shown
+  // as she sent it.
   for (const p of catalog.products) for (const dir of ['products/', 'ar/products/']) {
-    assert.doesNotMatch(await readFile(path.join(root, 'dist', dir + p.slug, 'index.html'), 'utf8'), /ses propres photos|صورها الخاصة/, dir + p.slug);
+    const html = await readFile(path.join(root, 'dist', dir + p.slug, 'index.html'), 'utf8');
+    if (p.id === 'billet-cash') assert.match(html, dir === 'products/' ? /Les premières photos sont des mises en scène créées à partir des photos de Rayda\s; les suivantes sont ses propres photos\./ : /الصور الأولى مشاهد مُعَدّة انطلاقًا من صور رايدا، وما يليها صورها الخاصة\./, dir + p.slug);
+    else assert.doesNotMatch(html, /ses propres photos|صورها الخاصة/, dir + p.slug);
   }
 });
 test("Rayda's notes: wallet name and price, her name in Arabic, no promised call or money, and the checkout questions", async () => {

@@ -9,8 +9,9 @@
   // Products with aiPhotos show, after that scene, photos made in ChatGPT from Rayda's own photos instead of her
   // photos: <id>-ai-<shot>.jpg (originals in "om Adem/ChatGPT photos (full size)"). Each entry is [shot, alt], and
   // variantImageIndex counts within aiPhotos. The product pages say so under the gallery.
-  // ownPhotos can add Rayda's own photos after those, by number: [n, alt] shows <id>-<nn>.jpg. No product uses it or
-  // photoCount any more: since 21 November every gallery shows only scenes and ChatGPT photos made from her photos (the
+  // ownPhotos can add Rayda's own photos after those, by number: [n, alt] shows <id>-<nn>.jpg. Only « Le Cash » uses it
+  // (her two photos, after its four ChatGPT photos), and no product uses photoCount any more: since 21 November every
+  // other gallery shows only scenes and ChatGPT photos made from her photos (the
   // user's request). Her photos stay in the folder as <id>-<nn>.jpg. On the love bottle, the four energy keyrings and
   // the Feng Shui coins, the writing, print and coins in the new photos are hers: laid in from her photos, or checked
   // against them stroke by stroke.
@@ -142,9 +143,14 @@
     // "الثمن 20د", her Arabic and French texts (the opening paragraph here, the rest in product-texts.mjs), "الورقة
     // المالية مشحونة بطاقة ريكي المال و القران الكريم" and "الطول :17,5 سنتمتر / العرض:7سنتمتر". No bullet points:
     // the page sends visitors to her description (`readDescription`), as she asked for her pieces that day.
+    // 16 December: four ChatGPT photos made from her second photo lead the gallery (the user's request), in the uses her
+    // text names: slipped into a wallet, held up, laid on linen, and on a notebook as an abundance cheque. On each, the
+    // four red 808, the red $ and the serial number were read against her photo; the banknote's two smallest lines of
+    // print are only approximate, so her two photos follow for the close look.
     make({
       id: "billet-cash", name: "Le Cash", eyebrow: "Billet d’abondance · 100 dollars", type: "decor", collections: ["portefeuilles"],
       price: amount(20), availability: "quote", custom: false, readDescription: true,
+      aiPhotos: [["wallet", "Le billet « Le Cash », au grand $ rouge et aux codes 808, glissé à la main dans un portefeuille en cuir"], ["fingers", "Le billet « Le Cash » tenu entre les doigts, avec son grand $ rouge et ses quatre codes 808"], ["flatlay", "Le billet « Le Cash » posé sur du lin crème, près d’une branche verte et d’un plateau en bois"], ["notebook", "Le billet « Le Cash » posé sur un carnet ouvert, près d’un stylo, comme un chèque d’abondance"]],
       ownPhotos: [[1, "Liasse de billets de 100 dollars marqués d’un $ rouge et du code 808, avec un billet posé devant, sur une table en bois"], [2, "Un billet de 100 dollars au grand $ rouge et aux codes 808 au premier plan, devant une liasse de billets"]],
       description: "Il s’agit d’un billet de banque de 100 dollars, renforcé par deux codes d’abondance financière. Il peut être placé dans votre portefeuille, devant un miroir dans votre coin de l’abondance, ou utilisé comme un chèque d’abondance en y inscrivant le montant financier que vous souhaitez recevoir, avec la permission de Dieu.",
       details: ["Le billet est chargé avec l’énergie du Reiki de l’argent et du Saint Coran", "Longueur : 17,5 cm", "Largeur : 7 cm"],
