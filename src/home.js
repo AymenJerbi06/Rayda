@@ -44,6 +44,9 @@
     // Her portrait drifts a little slower than the page while it scrolls by (15 December 2026, night): the photo
     // seems to sit behind its frame, with some depth. Not for visitors who prefer less motion.
     var plateImage = heroSection.querySelector('.h-portrait-plate img');
+    // The leaves round her photo (15 December 2026, night) drift with it: those behind a little slower than the page,
+    // those in front a little faster, for some depth.
+    var crown = heroSection.querySelector('.h-crown');
     if (plateImage && !reduce.matches) {
       var drifting = false;
       var drift = function () {
@@ -52,6 +55,10 @@
         if (box.bottom < 0 || box.top > window.innerHeight) return;
         var at = Math.max(-1, Math.min(1, (box.top + box.height / 2 - window.innerHeight / 2) / window.innerHeight));
         plateImage.style.setProperty('--drift', (at * -22).toFixed(1) + 'px');
+        if (crown) {
+          crown.style.setProperty('--drift-back', (at * -12).toFixed(1) + 'px');
+          crown.style.setProperty('--drift-front', (at * 30).toFixed(1) + 'px');
+        }
       };
       window.addEventListener('scroll', function () { if (!drifting) { drifting = true; window.requestAnimationFrame(drift); } }, { passive: true });
       drift();
@@ -74,6 +81,8 @@
       var power = event.detail && event.detail.power ? event.detail.power : .6;
       if (sprig) sprig.style.setProperty('--gust', Math.min(1.1, .5 + power * .5).toFixed(2));
       rustle(sprig, 260, 2000);
+      if (crown) crown.style.setProperty('--gust', Math.min(1.2, .55 + power * .55).toFixed(2));
+      rustle(crown, 180, 1900);
       rustle(offersRow, 520, 1800);
     });
     // The sprig's breeze rests while the first screen is out of sight or the tab is hidden, as the living leaf does

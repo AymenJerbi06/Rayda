@@ -118,7 +118,7 @@ test("the first screen is light (15 December 2026, evening); Rayda's welcome sta
   assert.ok(hero(currentAr).includes('<h1 id="h-front-title"><span>إبداعات</span><span class="h-front-accent">من أجل طاقتكم.</span></h1>'));
   for (const [text, lang] of [[current, 'fr'], [currentAr, 'ar']]) {
     assert.ok(hero(text).includes('<div class="g-botanical h-front-leaf" aria-hidden="true">${leaf}</div>'), lang + ': the living leaf behind the words');
-    assert.ok(hero(text).includes("</p>${heroActions('" + lang + "')}</div><div class=\"h-portrait\"><div class=\"h-portrait-plate\"><img src=\"${picture}\""), lang + ': the title, its line and the button, then her photo');
+    assert.ok(hero(text).includes("</p>${heroActions('" + lang + "')}</div><div class=\"h-portrait\">${portraitCrown()}<div class=\"h-portrait-plate\"><img src=\"${picture}\""), lang + ': the title, its line and the button, then her photo among its leaves');
     assert.ok(hero(text).endsWith(" fetchpriority=\"high\" /></div>${newCard('" + lang + "', shopProducts(catalog))}</div></section>"), lang + ': her photo, then the new pieces on it');
     assert.doesNotMatch(hero(text), /Shortcuts|data-welcome|h-hero-voice|heroSprig/, lang + ': nothing more in the first screen');
     assert.ok(text.includes("</div></section>\n  ${homeGuide('" + lang + "')}\n  ${welcomeChapter('" + lang + "')}\n  ${shopChapter('" + lang + "', "), lang + ': then the welcome, then the shop');
@@ -1569,4 +1569,29 @@ test("« Qui est Rayda ? » is a story in five parts you move through with a but
   for (const text of ['شغوفة بالمعرفة و صاحبة براند I$$OLATEJ منذ سنة 2017… من بين رسائلي في الحياة مساعدتك على تطوير نسختك.', 'نُركّب من أجلكم، لا من أجل الجميع.', 'قراءة فريدة لكل شخص', 'تقاليد قديمة، بروح اليوم', 'اكتشفوا مسارها']) assert.ok(ar.includes(text), text);
   const js = await readFile(path.join(root, 'src/home.js'), 'utf8');
   for (const piece of ["story.querySelector('[data-story-next]')", "storyShow(storyAt + 1)", "touchend", "ArrowRight", "IntersectionObserver"]) assert.ok(js.includes(piece), piece);
+});
+
+test("her photo as a leaf's top, among leaves (15 December 2026, night)", async () => {
+  // Aymen: « the photo in the very first section can be in the shape of a leaf, like the top of the leaf, and
+  // surrounding it can be leaves ». The plate is masked to a leaf's top (mirrored in Arabic), a thin line follows it,
+  // and leaves in the site's greens grow from behind it: decoration only, hidden from screen readers.
+  const css = await readFile(path.join(root, 'flow.css'), 'utf8');
+  const from = css.indexOf('1b. Her photo as a leaf');
+  const block = css.slice(from, css.indexOf('---------- 2. « Bienvenue', from));
+  assert.ok(block.length > 500, 'the block is there');
+  assert.match(block, /\.h-portrait-plate\{[^}]*-webkit-mask:var\(--leaf-top\)[^}]*mask:var\(--leaf-top\)/);
+  assert.match(block, /\[dir="rtl"\] \.h-portrait-plate\{-webkit-mask-image:var\(--leaf-top-rtl\);mask-image:var\(--leaf-top-rtl\)\}/);
+  assert.doesNotMatch(block.replace(/url\("data:[^"]*"\)/g, ''), /#[0-9a-f]{3,8}\b|rgb\(|font:/i, 'only the site\'s colours, no font shorthand');
+  assert.match(block, /@media\(prefers-reduced-motion:reduce\)\{\s*\.g-motion \.h-crown-line,\.g-motion \.h-crown-leaf svg,\.h-crown\.is-rustling \.h-crown-leaf\{animation:none\}/);
+  const { portraitCrown } = await import('../src/home-chapters.mjs');
+  const crown = portraitCrown();
+  assert.ok(crown.startsWith('<div class="h-crown" aria-hidden="true">'));
+  assert.equal((crown.match(/class="h-crown-leaf /g) || []).length, 9);
+  assert.equal((crown.match(/is-front/g) || []).length, 2);
+  for (const lang of ['', 'ar/']) {
+    const html = await readFile(path.join(root, 'dist', lang, 'index.html'), 'utf8');
+    assert.ok(html.includes('<div class="h-portrait">' + crown + '<div class="h-portrait-plate">'), (lang || 'fr') + ': the leaves round her photo');
+  }
+  const js = await readFile(path.join(root, 'src/home.js'), 'utf8');
+  for (const piece of ["heroSection.querySelector('.h-crown')", "'--drift-back'", "'--drift-front'", 'rustle(crown, 180, 1900)']) assert.ok(js.includes(piece), piece);
 });

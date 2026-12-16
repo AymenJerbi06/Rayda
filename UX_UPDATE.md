@@ -191,3 +191,20 @@ Aymen, after seeing the pictures (« you did a great job overall »): he still d
 - Checks: 52/52, backend 28/28, functions 50/50, QA on the homepages, the coaching pages and two product pages at five
   widths, and the bar probed at eight points down two product pages.
 - To undo: `git revert` the two commits. Backups: `backups/before-coaching-90-2026-12-15/`, `backups/before-buybar-2026-12-15/`.
+
+## Preview, not on main: her photo as a leaf, among leaves (15 December 2026, night)
+
+Aymen: « the photo in the very first section can be in the shape of a leaf, like the top of the leaf, and surrounding it
+can be leaves ». On the branch `leaf-portrait` only, waiting for his word.
+
+- The plate is masked to a leaf's top (`--leaf-top` in `flow.css`, mirrored in Arabic): a small tip leaning a little,
+  the shoulders, then the sides narrowing to a broad base. A thin sage line follows it just outside.
+- Nine leaves in the site's greens (`portraitCrown` in `src/home-chapters.mjs`) grow from behind it, at the top on one
+  side and the bottom on the other; two light ones lie in front. They open once the curtain has lifted, breathe, drift
+  with the photo while scrolling and rustle with the living leaf's gusts (`src/home.js`). Nothing moves with less
+  motion.
+- On phones and tablets the photo is narrower, centred, and « Nouveautés » sits across its lower edge, centred by its
+  margins (a `translate` there made Chrome send a tap on the card to the photo).
+- Checks: 53/53 tests (one new), QA on both homepages at five widths, the 28 phone checks, the 31 motion checks.
+- Backups: `backups/before-leaf-photo-2026-12-15/`.
+- To undo: stay on `main` (or delete the branch). If it is merged later: `git revert` its commit.
