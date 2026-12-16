@@ -1,8 +1,15 @@
 // The homepage after the hero, in five chapters (24 November 2026, night): the shop, coaching and courses, Rayda
 // and her method, the clients' words, and how to order. Each chapter is about one thing and says so in its label.
 // A bar of the five chapters sticks to the top once the hero is passed, and the chapter on screen lights up there
-// with a small leaf (src/home.js, home.css). The hero above stays exactly as it was.
+// with a small leaf (src/home.js, home.css).
+// Since 15 December 2026 (evening, Aymen: "the very first section should be less information, then while you scroll
+// you find information about this page, then the shop with different products, then what Rayda wrote, then the rest"),
+// the page reads in this order: a light first screen (her photo, the title, one line and two buttons, « Voir la
+// boutique » and « Nouveautés »); « Bienvenue dans ma boutique » with the four parts of the site; the shop itself, its
+// pieces in a row you swipe, with the families as filters and the new pieces marked; « Le mot de Rayda », every word
+// kept, in its own calm section; then the chapters as they were (flow.css, src/home.js).
 import { escapeHtml as esc, deliveryLabel, deliveryLabelAr } from './commerce-core.js';
+import { shopGroups, groupImage, pathIcon } from './shop-pages.mjs';
 
 const arrow = '<span aria-hidden="true">↗</span>';
 // One leaf of the site's drawing, the same one the booking steps use.
@@ -15,16 +22,23 @@ export const H = {
   fr: {
     guide: 'Sur cette page',
     chips: ['Boutique', 'Coaching', 'Rayda', 'Avis', 'Commander'],
+    hero: { shop: 'Voir la boutique', shopHref: '/collections/all/', news: 'Nouveautés', newsLabel: n => 'Nouveautés : ' + (n === 1 ? 'une nouvelle pièce' : n + ' nouvelles pièces') },
+    hello: {
+      title: 'Bienvenue <br />dans ma boutique.',
+      lede: 'Ici, vous trouverez mes créations, préparées par mes soins et livrées en Tunisie, mes séances de coaching, et bientôt mes formations en vidéo.'
+    },
     shop: {
       eyebrow: 'LA BOUTIQUE',
       title: 'Les créations <br />de Rayda.',
-      intro: 'Huit familles de pièces. Ou trois chemins, selon ce que vous cherchez.',
-      tabsLabel: 'Parcourir la boutique',
-      tabs: ['Par famille', 'Par besoin'],
-      pathsIntro: 'Choisissez ce qui vous ressemble : chaque chemin réunit les pièces pensées pour ce que vous cherchez.',
+      intro: 'Glissez pour découvrir les pièces, ou choisissez une famille.',
+      filtersLabel: 'Choisir une famille', everything: 'Tout', news: 'Nouveautés', fresh: 'Nouveau',
+      railLabel: 'Les pièces de la boutique', prev: 'Pièces précédentes', next: 'Pièces suivantes',
+      count: n => n + (n === 1 ? ' pièce à découvrir' : ' pièces à découvrir'),
+      pathsLabel: 'Ou par besoin :',
       caption: 'Les photos sont des mises en scène créées à partir des photos de Rayda.',
       all: 'Toute la boutique', allHref: '/collections/all/'
     },
+    word: { label: 'Le mot de Rayda', name: 'Rayda', role: brand => `Fondatrice d’${brand}` },
     rayda: { eyebrow: 'RAYDA ET SA MÉTHODE' },
     reviews: {
       eyebrow: 'AVIS DES CLIENTES',
@@ -52,16 +66,23 @@ export const H = {
   ar: {
     guide: 'في هذه الصفحة',
     chips: ['المتجر', 'الكوتشينغ', 'رايدا', 'الآراء', 'الطلب'],
+    hero: { shop: 'تصفّحوا المتجر', shopHref: '/ar/boutique/', news: 'جديد المتجر', newsLabel: n => 'جديد المتجر: ' + (n === 1 ? 'قطعة جديدة' : n === 2 ? 'قطعتان جديدتان' : n <= 10 ? n + ' قطع جديدة' : n + ' قطعة جديدة') },
+    hello: {
+      title: 'مرحبًا بكم <br />في متجري.',
+      lede: 'هنا تجدون إبداعاتي التي أحضّرها بنفسي وتُوصَل إليكم في تونس، وجلسات الكوتشينغ، وقريبًا دوراتي بالفيديو.'
+    },
     shop: {
       eyebrow: 'المتجر',
       title: 'إبداعات <br />رايدا.',
-      intro: 'ثمانية أصناف من القطع، أو ثلاثة طرق حسب ما تبحثون عنه.',
-      tabsLabel: 'تصفّح المتجر',
-      tabs: ['حسب الصنف', 'حسب الحاجة'],
-      pathsIntro: 'اختاروا ما يشبهكم: كل طريق يجمع القطع المُفكَّر فيها لما تبحثون عنه.',
+      intro: 'مرّروا لاكتشاف القطع، أو اختاروا صنفًا.',
+      filtersLabel: 'اختيار صنف', everything: 'الكل', news: 'الجديد', fresh: 'جديد',
+      railLabel: 'قطع المتجر', prev: 'القطع السابقة', next: 'القطع التالية',
+      count: n => n === 1 ? 'قطعة واحدة للاكتشاف' : n + ' قطعة للاكتشاف',
+      pathsLabel: 'أو حسب الحاجة:',
       caption: 'الصور مشاهد مُعَدّة انطلاقًا من صور رايدا.',
       all: 'كل المتجر', allHref: '/ar/boutique/'
     },
+    word: { label: 'كلمة رايدا', name: 'رايدا', role: brand => `مؤسسة ${brand}` },
     rayda: { eyebrow: 'رايدا ومقاربتها' },
     reviews: {
       eyebrow: 'آراء الزبائن',
@@ -88,9 +109,10 @@ export const H = {
   }
 };
 
-// The first screen's set of four (15 December 2026, evening): the shop and the three other parts of the site, one set
-// of the same kind, each a leaf drawing in a round, its name and one line saying what it is. The shop comes first and
-// is the strongest of the four (home.css): it takes the place of the shop button, with its arrow. WhatsApp is no longer
+// The set of four (15 December 2026, evening): the shop and the three other parts of the site, one set of the same
+// kind, each a leaf drawing in a round, its name and one line saying what it is. The shop comes first and is the
+// strongest of the four (flow.css), with its arrow. It sat in the first screen until the same night, when it moved to
+// « Bienvenue dans ma boutique », the section under the first screen (welcomeChapter). WhatsApp is no longer
 // here, nor anywhere on the site since 15 December 2026. The drawings are the leaf ones made on 9 December (the bag
 // with a sprout for the shop, the bag's leaves for coaching, the leaf with a play triangle for the courses, the leaf
 // bubble for the clients' words). The bag with a sprout, the leaf speech bubble with a heart and the sprig on Rayda's
@@ -124,7 +146,7 @@ const shortcuts = {
 };
 // A speech bubble drawn with the same line as the site's icons, for the question link in the ordering section.
 const chatBubble = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M20.8 11.4a8.3 8.3 0 0 1-12.3 7.3L3.7 20.3l1.5-4.6A8.3 8.3 0 1 1 20.8 11.4Z"/><path d="M8.3 9.3h7.4M8.3 12.9h4.9"/></svg>';
-export function heroShortcuts(lang) {
+export function siteShortcuts(lang) {
   const s = shortcuts[lang];
   return `<nav class="h-offers" aria-label="${s.label}" data-reveal style="--delay:250ms">${s.items.map(([type, name, line, href], i) => `<a class="h-offer h-offer-${type}" href="${href}" style="--i:${i}"><span class="h-offer-icon"><svg viewBox="${viewBoxes[type]}" fill="currentColor" aria-hidden="true">${leafArt[type]}</svg></span><span class="h-offer-text"><b class="h-offer-name">${name}</b><small class="h-offer-line">${line}</small></span>${type === 'shop' ? '<span class="h-offer-go" aria-hidden="true">↗</span>' : ''}</a>`).join('')}</nav>`;
 }
@@ -133,63 +155,39 @@ export function heroShortcuts(lang) {
 // the living leaf's wind (src/home.js).
 export const heroSprig = `<div class="h-sprig" aria-hidden="true"><svg viewBox="-34 24 977 977" fill="currentColor">${leafArt.sprig}</svg></div>`;
 
-// Rayda's welcome in its three natural parts, every word kept (9 December 2026): the greeting (French: her first line),
-// the middle, and her closing lines (French: the last two; Arabic: from "خُذ بالأسباب"). home.css sets them apart, and the
-// middle waits behind "Lire tout le mot de Rayda". This small script sits right after the first screen in the page, so
-// the welcome takes its shape while the page is read, before anything shows: the first screen never changes shape
-// once it is on screen (src/home.js used to do this a moment after it showed). Without scripts the paragraph shows as
-// it is.
-function setWelcome() {
-  var welcome = document.querySelector('.g-hero-text [data-welcome]');
-  if (!welcome || welcome.querySelector('span')) return;
-  var rtl = document.documentElement.dir === 'rtl';
-  var lines = [], line = '';
-  Array.prototype.forEach.call(welcome.childNodes, function (node) {
-    if (node.nodeName === 'BR') { lines.push(line); line = ''; } else line += node.textContent;
-  });
-  lines.push(line);
-  var greeting = '', middle = '', closing = [];
-  if (lines.length >= 3) {
-    greeting = lines[0];
-    middle = lines[1];
-    closing = lines.slice(2);
-  } else {
-    var text = lines.join(' '), cut = text.indexOf('خُذ');
-    if (cut > 0) { middle = text.slice(0, cut).trim(); closing = [text.slice(cut).trim()]; }
-  }
-  if (!middle || !closing.length) return;
-  var part = function (className, content) {
-    var span = document.createElement('span');
-    span.className = className;
-    content.forEach(function (bit, i) {
-      if (i) span.appendChild(document.createElement('br'));
-      span.appendChild(document.createTextNode(bit));
-    });
-    return span;
-  };
-  welcome.textContent = '';
-  if (greeting) welcome.appendChild(part('h-welcome-greeting', [greeting]));
-  var rest = part('h-welcome-middle', [middle]);
-  rest.id = 'h-welcome-middle';
-  welcome.appendChild(rest);
-  welcome.appendChild(part('h-welcome-closing', closing));
-  welcome.classList.add('h-welcome');
-  var more = document.createElement('button');
-  more.type = 'button';
-  more.className = 'h-more';
-  more.setAttribute('aria-expanded', 'false');
-  more.setAttribute('aria-controls', rest.id);
-  more.textContent = rtl ? 'اقرؤوا كلمة رايدا كاملة' : 'Lire tout le mot de Rayda';
-  welcome.insertAdjacentElement('afterend', more);
-  more.addEventListener('click', function () {
-    welcome.classList.add('is-open');
-    more.setAttribute('aria-expanded', 'true');
-    more.hidden = true;
-    welcome.setAttribute('tabindex', '-1');
-    welcome.focus({ preventScroll: true });
-  });
+// The light first screen's two buttons (15 December 2026, evening): the shop, and the new pieces. « Nouveautés » says
+// how many there are and opens the shop's row on them (src/home.js); without scripts it jumps to the row, which starts
+// with them anyway.
+// The new pieces, newest first: Le Cash (14 December 2026), the book Tajalliyati 2027 (3 December) and the Bottle of
+// Love (21 November). When Rayda adds a piece, put its id at the front and take the oldest off.
+export const newArrivals = ['billet-cash', 'livre-tajalliyati-2027', 'bouteille-amour'];
+export function heroActions(lang) {
+  const h = H[lang].hero, n = newArrivals.length;
+  return `<div class="h-hero-actions" data-reveal style="--delay:250ms"><a class="g-button h-hero-shop" href="${h.shopHref}">${h.shop} ${arrow}</a><a class="h-hero-new" href="#nouveautes" data-show-new aria-label="${h.newsLabel(n)}"><span class="h-hero-new-leaf">${leafMark}</span><span>${h.news}</span><b class="h-hero-new-count">${n}</b></a></div>`;
 }
-export const heroWelcomeScript = `<script>(${setWelcome})();</script>`;
+
+// « Bienvenue dans ma boutique » (15 December 2026, evening): the first thing met while scrolling, what the site
+// holds, with the set of four.
+export function welcomeChapter(lang) {
+  const w = H[lang].hello;
+  return `<section class="h-hello" id="bienvenue" aria-labelledby="h-hello-title"><div class="h-hello-head" data-reveal="up"><h2 class="g-display" id="h-hello-title">${w.title}</h2><p class="h-lede">${w.lede}</p></div>${siteShortcuts(lang)}</section>`;
+}
+
+// « Le mot de Rayda » (15 December 2026, evening): her welcome in a calm section of its own, every word she sent on
+// 15 November kept, in its three natural parts: the greeting (French: her first line), the middle, and her closing
+// lines (French: the last two; Arabic: from « خُذ بالأسباب »). It used to share the first screen, folded behind « Lire
+// tout le mot de Rayda ». `words` is her text exactly as she sent it, lines joined with <br />.
+export function wordChapter(lang, words, brand) {
+  const w = H[lang].word;
+  const lines = words.split('<br />');
+  let greeting = '', middle = lines.join(' '), closing = [];
+  if (lines.length >= 3) { greeting = lines[0]; middle = lines[1]; closing = lines.slice(2); }
+  else {
+    const cut = middle.indexOf('خُذ');
+    if (cut > 0) { closing = [middle.slice(cut).trim()]; middle = middle.slice(0, cut).trim(); }
+  }
+  return `<section class="h-word" id="mot" aria-labelledby="h-word-title"><div class="h-word-inner" data-reveal="up"><h2 class="h-word-label" id="h-word-title"><span class="h-word-leaf">${leafMark}</span>${w.label}</h2><blockquote class="h-word-text">${greeting ? `<p class="h-word-greeting">${greeting}</p>` : ''}<p class="h-word-middle">${middle}</p>${closing.length ? `<p class="h-word-closing">${closing.join('<br />')}</p>` : ''}</blockquote><div class="h-word-by"><img src="/assets/brand/rayda.jpg" alt="" width="1080" height="1080" loading="lazy" decoding="async" /><p><b>${w.name}</b><small>${w.role(brand)}</small></p></div></div></section>`;
+}
 
 // The bar of chapters. It sits under the hero, then sticks to the top while the chapters scroll by.
 export function homeGuide(lang) {
@@ -197,13 +195,30 @@ export function homeGuide(lang) {
   return `<nav class="h-guide" aria-label="${h.guide}" data-home-guide><div class="h-guide-inner"><p class="h-guide-label">${h.guide}</p><ol class="h-guide-list">${chapterIds.map((id, i) => `<li><a class="h-chip" href="#${id}" data-chapter="${id}"><span class="h-chip-leaf">${leafMark}</span><span>${h.chips[i]}</span></a></li>`).join('')}</ol></div></nav>`;
 }
 
-// 1. The shop: one heading, then two ways in. Without JavaScript both show, one under the other.
-export function shopChapter(lang, { groups, paths }) {
-  const s = H[lang].shop;
-  return `<section class="s-home-categories h-chapter h-shop" id="boutique" aria-labelledby="h-shop-title"><div class="s-category-layout"><div class="s-category-heading" data-reveal="up"><p class="g-eyebrow">${s.eyebrow}</p><h2 class="g-display" id="h-shop-title">${s.title}</h2><p class="s-category-intro">${s.intro}</p><a class="g-button h-shop-all" href="${s.allHref}">${s.all} ${arrow}</a></div>
-<div class="h-shop-body"><div class="h-tabs" role="tablist" aria-label="${s.tabsLabel}" data-shop-tabs hidden><button type="button" role="tab" id="h-tab-creations" aria-controls="creations" aria-selected="true">${s.tabs[0]} <span class="h-tab-count">8</span></button><button type="button" role="tab" id="h-tab-chemins" aria-controls="chemins" aria-selected="false" tabindex="-1">${s.tabs[1]} <span class="h-tab-count">3</span></button><span class="h-tabs-pill" aria-hidden="true"></span></div>
-<div class="h-panel" id="creations" role="tabpanel" aria-labelledby="h-tab-creations"><div class="s-category-grid">${groups}</div><p class="s-category-caption">${s.caption}</p></div>
-<div class="h-panel h-panel-paths" id="chemins" role="tabpanel" aria-labelledby="h-tab-chemins"><p class="h-panel-intro">${s.pathsIntro}</p>${paths}</div></div></div></section>`;
+// The pieces of the whole shop, in the Boutique's order (its « all » collection).
+export const shopProducts = catalog => {
+  const all = (catalog.collections || []).find(c => c.slug === 'all');
+  return all ? catalog.products.filter(p => all.productIds.includes(p.id)) : catalog.products;
+};
+
+// 1. The shop (15 December 2026, evening): the pieces themselves, in a row you swipe (with arrows on computers), the
+// new pieces first and marked « Nouveau ». Above the row, the families as filters, each with its family photo and how
+// many pieces it holds, and « Nouveautés » for the new pieces only (src/home.js). Under it, the whole shop, the three
+// needs (the paths, /#chemins) and the line on the photos. Without scripts the filters stay hidden and the row shows
+// every piece. `card` draws one piece as on the Boutique page (productCard, productCardAr).
+export function shopChapter(lang, { products, card, paths }) {
+  const s = H[lang].shop, ar = lang === 'ar';
+  const fresh = new Set(newArrivals);
+  const ordered = newArrivals.map(id => products.find(p => p.id === id)).filter(Boolean).concat(products.filter(p => !fresh.has(p.id)));
+  const families = shopGroups.map(g => ({ g, count: products.filter(p => p.collections.includes(g.slug)).length })).filter(f => f.count);
+  const pill = (filter, label, count, art) => `<button type="button" data-filter="${filter}" aria-pressed="${filter === 'all'}">${art}<span>${label}</span><span class="h-filter-count">${count}</span></button>`;
+  const filters = `<div class="h-filters" role="group" aria-label="${s.filtersLabel}" data-rail-filters hidden>${pill('all', s.everything, products.length, '')}${pill('new', s.news, ordered.filter(p => fresh.has(p.id)).length, `<span class="h-filter-leaf">${leafMark}</span>`)}${families.map(({ g, count }) => pill(g.slug, ar ? g.nameAr : g.name, count, `<img src="${groupImage(g, true)}" alt="" width="240" height="240" loading="lazy" decoding="async" />`)).join('')}</div>`;
+  const groupsOf = p => p.collections.filter(slug => shopGroups.some(g => g.slug === slug)).join(' ');
+  const pieces = ordered.map(p => `<li class="h-piece" data-piece data-groups="${groupsOf(p)}"${fresh.has(p.id) ? ' data-new' : ''}>${card(p)}${fresh.has(p.id) ? `<span class="h-piece-new"><span class="h-piece-new-leaf">${leafMark}</span>${s.fresh}</span>` : ''}</li>`).join('');
+  const needs = paths.length ? `<div class="h-needs" id="chemins"><p>${s.pathsLabel}</p><ul>${paths.map(path => `<li><a href="${path.href}">${pathIcon(path.icon)}<span>${esc(path.name)}</span></a></li>`).join('')}</ul></div>` : '';
+  return `<section class="s-home-categories h-chapter h-shop" id="boutique" aria-labelledby="h-shop-title"><div class="s-category-layout"><div class="s-category-heading" data-reveal="up"><p class="g-eyebrow">${s.eyebrow}</p><h2 class="g-display" id="h-shop-title">${s.title}</h2><p class="s-category-intro">${s.intro}</p></div>
+<div class="h-shop-body" id="creations">${filters}<div class="h-rail" data-rail><div class="h-rail-head"><p class="h-rail-count" data-rail-count aria-live="polite">${s.count(products.length)}</p><div class="h-rail-arrows"><button class="h-rail-nav is-prev" type="button" data-rail-prev aria-label="${s.prev}" hidden>${chevron}</button><button class="h-rail-nav is-next" type="button" data-rail-next aria-label="${s.next}" hidden>${chevron}</button></div></div><ul class="h-rail-track" id="nouveautes" data-rail-track aria-label="${s.railLabel}">${pieces}</ul></div>
+<div class="h-shop-after"><a class="g-button h-shop-all" href="${s.allHref}">${s.all} ${arrow}</a>${needs}</div><p class="s-category-caption">${s.caption}</p></div></div></section>`;
 }
 
 // 4. The clients' words: what they notice, then their messages one at a time (swipe, or the arrows).

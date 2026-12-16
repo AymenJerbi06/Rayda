@@ -1,0 +1,38 @@
+/* ---------- The bar at the bottom of a phone's screen (15 December 2026, evening) ----------
+   Aymen: "a bar that has the shop, the cart and the others, on the phone". Five places one thumb away, on every page
+   but a product's, the coaching booking, the checkout and the coaching payment, which have their own buttons at the
+   bottom (src/tab-bar.mjs): Accueil, Boutique, Coaching, the basket with its count, and Menu. Forest like the header and the footer, the icons drawn with the header's line, cream; the
+   page you are on in sage with the site's small leaf under it, as in the computer's menu. With the bar, a phone's header
+   keeps only the wordmark and the language. The bar steps aside while a field is being typed in. Tablets and computers
+   don't show it.
+   The brand's colours and typefaces only. To undo: UX_UPDATE.md. */
+.g-tabbar{display:none}
+@media(max-width:700px){
+  .g-tabbar{position:fixed;z-index:70;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:5px 6px calc(5px + env(safe-area-inset-bottom,0px));background:var(--forest);border-top:1px solid color-mix(in srgb,var(--sage) 22%,transparent);box-shadow:0 -12px 28px -20px color-mix(in srgb,var(--forest) 85%,transparent);transition:transform .3s cubic-bezier(.2,.7,.2,1),visibility 0s}
+  .g-tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:54px;margin:0;padding:5px 2px 9px;border:0;border-radius:12px;background:none;color:color-mix(in srgb,var(--cream) 78%,transparent);font-size:10.5px;font-weight:600;line-height:1.2;letter-spacing:.02em;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .2s ease,background-color .2s ease}
+  .g-tab svg{flex:none;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .g-tab>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .g-tab[aria-current="page"]{color:var(--sage)}
+  .g-tab[aria-current="page"]::after{content:"";position:absolute;left:50%;bottom:0;width:9px;height:11px;background:var(--sage);-webkit-mask:var(--leaf-mark) center/contain no-repeat;mask:var(--leaf-mark) center/contain no-repeat;transform:translateX(-50%)}
+  .g-tab:active{background:color-mix(in srgb,var(--cream) 9%,transparent)}
+  .g-tab:focus-visible{outline:2px solid var(--sage);outline-offset:-3px}
+  .g-tab[aria-expanded="true"]{color:var(--sage)}
+  .g-tab-count{position:absolute;top:1px;left:calc(50% + 4px);min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--sage);color:var(--forest);font-size:10.5px;font-weight:700;line-height:19px;letter-spacing:0;box-shadow:0 0 0 2px var(--forest)}
+  .g-tab-count[hidden]{display:none}
+  [dir="rtl"] .g-tab-count{left:auto;right:calc(50% + 4px)}
+  [dir="rtl"] .g-tab{font-size:12px;letter-spacing:0}
+  .g-tab.is-bumped svg{animation:s-bump .55s cubic-bezier(.3,1.6,.5,1)}
+
+  /* The header keeps the wordmark and the language; the bar holds the rest. */
+  .g-tabbed .g-header-actions>:is(.g-shop-toggle,.s-selection-toggle,.g-menu-toggle){display:none}
+  /* Room for the bar under the page. The arrow back to the top gives way to the bar: the tab of the page you are on
+     brings you back to the top (src/tabbar.js), as in a phone's apps. */
+  body.g-tabbed{padding-bottom:calc(65px + env(safe-area-inset-bottom,0px))}
+  .g-tabbed .g-top{display:none}
+  /* It steps aside while a field is being typed in. */
+  body.g-typing .g-tabbar{transform:translateY(calc(100% + 2px));visibility:hidden;transition:transform .3s cubic-bezier(.2,.7,.2,1),visibility 0s linear .3s}
+}
+@media(prefers-reduced-motion:reduce){
+  .g-tabbar,body.g-typing .g-tabbar,.g-tab{transition:none}
+  .g-tab.is-bumped svg{animation:none}
+}

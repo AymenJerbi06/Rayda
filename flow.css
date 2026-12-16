@@ -1,0 +1,285 @@
+/* ---------- The homepage, in the order a visitor needs (15 December 2026, evening) ----------
+   Aymen: "the very first section should be less information, then while you scroll you find information about this
+   page, then the shop with different products, then what Rayda wrote, then the rest as it is". Loaded on the homepage
+   only, after home.css and before standout.css. The brand's colours only (forest, cream and their tints, sage, green),
+   the site's own typefaces (the serif of the titles) and its leaf; no new shape.
+   1. The first screen, light: her photo with its sprig, the title, one line, and two buttons, « Voir la boutique » and
+      « Nouveautés » (the number of new pieces in a sage round, the leaf beside it).
+   2. « Bienvenue dans ma boutique », on the cream her photo already fades into, with the set of four: the shop the
+      strongest, then Coaching, Formations and Avis. Its rounded corner opens onto the shop.
+   3. The shop on the deeper cream of the Boutique page: the families as filters (their photos, how many pieces), the
+      pieces in a row you swipe, the new ones marked, then the whole shop and the three needs.
+   4. « Le mot de Rayda » on the forest, the leaf faint behind it, every word kept. The shop's rounded corner opens onto
+      it, and Coaching under it takes the leaf's shape, two opposite corners rounded.
+   To undo: UX_UPDATE.md. */
+
+/* ---------- 1. The first screen ---------- */
+.g-hero-text>.h-hero-lead{margin-bottom:0}
+.h-hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px 16px;margin-top:clamp(24px,3.6vh,34px)}
+.h-hero-actions .g-button{--btn-shadow:var(--cream);margin:0;border-color:var(--sage);background:var(--sage);color:var(--forest)}
+.h-hero-actions .g-button:hover{border-color:var(--cream);background:var(--cream);color:var(--forest)}
+.h-hero-actions .g-button:focus-visible{outline-color:var(--cream)}
+.h-hero-new{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 12px 0 18px;border:2px solid color-mix(in srgb,var(--cream) 40%,transparent);border-radius:12px;color:var(--cream);font-size:14px;font-weight:700;line-height:1.2;letter-spacing:.06em;text-transform:uppercase;transition:border-color .16s ease,background-color .16s ease}
+[dir="rtl"] .h-hero-new{padding:0 18px 0 12px;font-size:15.5px;letter-spacing:0}
+.h-hero-new-leaf svg{display:block;width:13px;height:17px;color:var(--sage);transform-origin:20% 95%}
+.h-hero-new-count{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 8px;border-radius:999px;background:var(--sage);color:var(--forest);font-size:12.5px;font-weight:700;letter-spacing:0}
+@media(hover:hover) and (pointer:fine){.h-hero-new:hover{border-color:var(--cream);background:color-mix(in srgb,var(--cream) 9%,transparent)}}
+.h-hero-new:active{background:color-mix(in srgb,var(--cream) 14%,transparent)}
+.h-hero-new:focus-visible{outline:3px solid var(--cream);outline-offset:4px}
+/* The leaf of « Nouveautés » opens once, a moment after the page shows, like a chip of the bar of chapters. */
+.g-motion .h-hero-new-leaf svg{--fold:-1;animation:lf-open 560ms var(--lf-spring,cubic-bezier(.3,1.5,.5,1)) 900ms both}
+
+/* Computers and tablets with her photo beside the words: the words in the middle of the forest, a little of the next
+   section showing under the first screen. */
+@media(min-width:901px){
+  .g-hero-text{padding-bottom:clamp(40px,7vh,76px)}
+  .g-hero-text>.h-hero-actions{margin-bottom:auto}
+}
+@media(min-width:1025px){
+  .g-hero{min-height:max(560px,min(calc(100vh - 150px),800px))}
+}
+/* Phones and upright tablets: her photo across the top, then the words and the two buttons. */
+@media(max-width:900px){
+  .g-hero-text{padding-bottom:clamp(30px,calc(3vw + 20px),46px)}
+  .h-hero-actions{margin-top:clamp(22px,calc(2vw + 14px),30px)}
+}
+@media(max-width:560px){
+  .h-hero-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+  .h-hero-actions>*{width:100%;justify-content:center}
+}
+
+/* ---------- 2. « Bienvenue dans ma boutique » ---------- */
+.h-hello{position:relative;z-index:2;overflow:hidden;overflow:clip;background:var(--cream);color:var(--ink);padding:clamp(64px,7vw,104px) max(var(--gutter),calc((100vw - 1440px)/2)) clamp(64px,7vw,100px);border-end-end-radius:150px;scroll-margin-top:72px}
+.h-hello::before{content:"";position:absolute;z-index:-1;pointer-events:none;top:clamp(18px,3vw,40px);inset-inline-start:clamp(-70px,-4vw,-24px);width:min(300px,44vw);aspect-ratio:420/610;background:var(--leaf-cream) no-repeat center/contain;transform:rotate(-10deg)}
+.h-hello-head{max-width:560px}
+.h-hello-head .g-display{margin:0;color:var(--forest);font-size:clamp(40px,4.4vw,62px);line-height:1.08}
+.h-hello-head .h-lede{max-width:34em;margin:18px 0 0;font-size:17px;line-height:1.6;color:color-mix(in srgb,var(--ink) 86%,transparent)}
+[dir="rtl"] .h-hello-head .h-lede{font-size:18.5px}
+
+/* The set of four: one kind of card, the shop the strongest. */
+.h-hello .h-offers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0}
+.h-hello .h-offer{display:flex;flex-direction:row;align-items:center;gap:12px;width:auto;min-width:0;min-height:80px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--forest) 16%,transparent);border-radius:18px;background:var(--petal);color:var(--forest);text-align:start;transition:background-color .2s ease,border-color .2s ease,color .2s ease}
+.h-hello .h-offer-icon{flex:none;width:44px;height:44px;border:0;background:var(--forest);color:var(--cream)}
+.h-hello .h-offer-icon svg{width:25px;height:25px}
+.h-hello .h-offer-text{display:block;min-width:0}
+.h-hello .h-offer-name{display:block;font-size:14.5px;font-weight:700;line-height:1.3;letter-spacing:.01em;color:inherit;overflow-wrap:anywhere}
+.h-hello .h-offer-line{display:block;margin-top:3px;font-size:12.5px;font-weight:500;line-height:1.4;color:var(--green)}
+[dir="rtl"] .h-hello .h-offer-name{font-size:16px;letter-spacing:0}
+[dir="rtl"] .h-hello .h-offer-line{font-size:14px}
+.h-hello .h-offer-shop{grid-column:1/-1;gap:16px;min-height:92px;padding:16px 20px;border-color:var(--forest);background:var(--forest);color:var(--cream)}
+.h-hello .h-offer-shop .h-offer-icon{width:56px;height:56px;background:var(--cream);color:var(--forest)}
+.h-hello .h-offer-shop .h-offer-icon svg{width:33px;height:33px}
+.h-hello .h-offer-shop .h-offer-text{flex:1}
+.h-hello .h-offer-shop .h-offer-name{font-size:20px;letter-spacing:0}
+.h-hello .h-offer-shop .h-offer-line{font-size:13.5px;color:color-mix(in srgb,var(--cream) 82%,transparent)}
+[dir="rtl"] .h-hello .h-offer-shop .h-offer-name{font-size:22px}
+[dir="rtl"] .h-hello .h-offer-shop .h-offer-line{font-size:15px}
+.h-hello .h-offer-go{width:44px;height:44px}
+.h-hello .h-offer:focus-visible{outline:2px solid var(--forest);outline-offset:3px}
+.h-hello .h-offer:focus-visible .h-offer-icon{background:var(--forest);color:var(--cream);transform:none}
+.h-hello .h-offer-shop:focus-visible .h-offer-icon{background:var(--cream);color:var(--forest)}
+.h-hello .h-offer:focus-visible .h-offer-name{color:inherit}
+@media(hover:hover) and (pointer:fine){
+  .h-hello .h-offer:hover{border-color:var(--forest);background:var(--forest);color:var(--cream)}
+  .h-hello .h-offer:hover .h-offer-icon{background:var(--cream);border-color:var(--cream);color:var(--forest);transform:none}
+  .h-hello .h-offer:hover .h-offer-name{color:inherit}
+  .h-hello .h-offer:hover .h-offer-line{color:color-mix(in srgb,var(--cream) 82%,transparent)}
+  .h-hello .h-offer-shop:hover{border-color:var(--green);background:var(--green)}
+  .h-hello .h-offer-shop:hover .h-offer-go{border-color:var(--cream);background:var(--cream);color:var(--forest)}
+}
+.h-hello .h-offer:active{transform:scale(.985);transition-duration:90ms}
+
+/* Computers: the words on one side, the four on the other. */
+@media(min-width:1025px){
+  .h-hello{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);column-gap:clamp(40px,5vw,96px);align-items:center}
+}
+@media(max-width:1024px){
+  .h-hello{border-end-end-radius:110px}
+  .h-hello .h-offers{margin-top:34px}
+}
+@media(max-width:700px){
+  .h-hello{padding:52px 20px 58px;border-end-end-radius:70px}
+  .h-hello::before{width:220px;inset-inline-start:auto;inset-inline-end:-70px;top:-20px;transform:rotate(14deg)}
+  .h-hello-head .g-display{font-size:clamp(32px,9.4vw,38px);line-height:1.1}
+  .h-hello-head .h-lede{margin-top:14px;font-size:15.5px;line-height:1.58}
+  [dir="rtl"] .h-hello-head .h-lede{font-size:17px}
+  .h-hello .h-offers{gap:8px;margin-top:26px}
+  .h-hello .h-offer{flex-direction:column;align-items:flex-start;gap:8px;min-height:0;padding:12px 10px 13px;border-radius:16px}
+  .h-hello .h-offer-icon{width:36px;height:36px}
+  .h-hello .h-offer-icon svg{width:21px;height:21px}
+  .h-hello .h-offer-name{font-size:13px}
+  .h-hello .h-offer-line{font-size:11.5px;line-height:1.35}
+  [dir="rtl"] .h-hello .h-offer-name{font-size:14.5px}
+  [dir="rtl"] .h-hello .h-offer-line{font-size:12.5px}
+  .h-hello .h-offer-shop{flex-direction:row;align-items:center;gap:14px;min-height:74px;padding:12px 14px}
+  .h-hello .h-offer-shop .h-offer-icon{width:46px;height:46px}
+  .h-hello .h-offer-shop .h-offer-icon svg{width:27px;height:27px}
+  .h-hello .h-offer-shop .h-offer-name{font-size:17px}
+  .h-hello .h-offer-shop .h-offer-line{font-size:12.5px}
+  [dir="rtl"] .h-hello .h-offer-shop .h-offer-name{font-size:19px}
+  [dir="rtl"] .h-hello .h-offer-shop .h-offer-line{font-size:14px}
+  .h-hello .h-offer-go{width:40px;height:40px}
+}
+/* The narrowest phones: the three lighter cards one under the other, their round beside their words, so no name is
+   cut in two. */
+@media(max-width:374px){
+  .h-hello .h-offers{grid-template-columns:minmax(0,1fr)}
+  .h-hello .h-offer{flex-direction:row;align-items:center;gap:12px;padding:10px 12px}
+  .h-hello .h-offer-shop{padding:12px 14px}
+}
+
+/* ---------- 3. The shop ---------- */
+/* On the Boutique's deeper cream, tucked under the welcome's rounded corner; its own corner opens onto Rayda's word. */
+.h-shop{background:var(--cream-deep)}
+.h-hello+.h-shop{margin-top:-150px;padding-top:240px}
+.h-shop::before{content:"";position:absolute;z-index:-1;pointer-events:none;top:clamp(170px,16vw,230px);inset-inline-end:clamp(-50px,-2vw,-10px);width:min(400px,40vw);aspect-ratio:420/610;background:var(--leaf-deep) no-repeat center/contain}
+.h-shop .s-category-layout{gap:34px}
+.h-shop-body{min-width:0;scroll-margin-top:72px}
+
+/* The families, as filters: the same pills as the Boutique's, each with its family photo and its number of pieces. */
+.h-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 26px}
+.h-filters [data-filter]{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 10px 0 16px;border:1px solid color-mix(in srgb,var(--forest) 20%,var(--cream));border-radius:999px;background:var(--petal);color:var(--forest);font-size:13.5px;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .12s ease}
+.h-filters [data-filter]:has(img,.h-filter-leaf){padding-inline-start:5px}
+[dir="rtl"] .h-filters [data-filter]{padding:0 16px 0 10px;font-size:15px}
+[dir="rtl"] .h-filters [data-filter]:has(img,.h-filter-leaf){padding-inline-start:5px}
+.h-filters img{flex:none;width:36px;height:36px;border-radius:50%;object-fit:cover}
+.h-filter-leaf{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--sage);color:var(--forest)}
+.h-filter-leaf svg{display:block;width:12px;height:15px}
+.h-filter-count{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:999px;background:color-mix(in srgb,var(--forest) 8%,transparent);font-size:12px;font-weight:700;transition:background-color .2s ease,color .2s ease}
+.h-filters [aria-pressed="true"]{border-color:var(--forest);background:var(--forest);color:var(--sage)}
+.h-filters [aria-pressed="true"] .h-filter-count{background:var(--sage);color:var(--forest)}
+.h-filters [aria-pressed="true"] .h-filter-leaf{background:var(--cream)}
+@media(hover:hover) and (pointer:fine){.h-filters [aria-pressed="false"]:hover{border-color:var(--forest)}}
+.h-filters [data-filter]:active{transform:scale(.97)}
+.h-filters [data-filter]:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+
+/* The pieces in a row: the cards of the Boutique page; four and a half on a computer, three and a little on a tablet,
+   two and a little on a phone, so the next one always shows. */
+.h-rail{position:relative;min-width:0}
+.h-rail-head{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px;margin-bottom:12px}
+.h-rail-count{margin:0;font-size:13px;font-weight:600;color:var(--green)}
+[dir="rtl"] .h-rail-count{font-size:15px}
+.h-rail-arrows{display:flex;gap:10px}
+.h-rail-nav{display:grid;place-items:center;width:48px;height:48px;padding:0;border:1px solid color-mix(in srgb,var(--forest) 20%,var(--cream));border-radius:50%;background:var(--petal);color:var(--forest);cursor:pointer;transition:background-color .2s ease,color .2s ease,border-color .2s ease,opacity .2s ease,transform .12s ease}
+.h-rail-nav[hidden]{display:none}
+.h-rail-nav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.h-rail-nav.is-next svg,[dir="rtl"] .h-rail-nav.is-prev svg{transform:scaleX(-1)}
+[dir="rtl"] .h-rail-nav.is-next svg{transform:none}
+.h-rail-nav:disabled{opacity:.35;cursor:default}
+@media(hover:hover) and (pointer:fine){.h-rail-nav:not(:disabled):hover{border-color:var(--forest);background:var(--forest);color:var(--sage)}}
+.h-rail-nav:not(:disabled):active{transform:scale(.94)}
+.h-rail-nav:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.h-rail-track{--gap:20px;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 4 * var(--gap)) / 4.55);gap:var(--gap);margin:0;padding:2px 0 8px;list-style:none;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.h-rail-track::-webkit-scrollbar{display:none}
+.h-piece{position:relative;min-width:0;scroll-snap-align:start}
+.h-piece[hidden]{display:none}
+@keyframes h-piece-in{from{opacity:0;transform:translateY(10px)}}
+.h-piece.is-in{animation:h-piece-in .34s var(--ease-out,cubic-bezier(.2,.7,.2,1)) both}
+.h-rail .s-card h3{font-size:clamp(18px,1.55vw,22px);line-height:1.18}
+.h-rail .s-card-copy .g-eyebrow{min-height:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.h-piece-new{position:absolute;z-index:2;top:10px;right:10px;display:inline-flex;align-items:center;gap:5px;padding:5px 11px 5px 9px;border-radius:999px;background:var(--sage);color:var(--forest);font-size:11.5px;font-weight:700;line-height:1.3;pointer-events:none;box-shadow:0 6px 14px -8px color-mix(in srgb,var(--forest) 70%,transparent)}
+[dir="rtl"] .h-piece-new{padding:5px 9px 5px 11px;font-size:13px}
+.h-piece-new-leaf svg{display:block;width:9px;height:12px}
+@media(min-width:701px){
+  .h-rail-track.more-end{-webkit-mask-image:linear-gradient(to right,black calc(100% - 56px),transparent);mask-image:linear-gradient(to right,black calc(100% - 56px),transparent)}
+  .h-rail-track.more-start{-webkit-mask-image:linear-gradient(to right,transparent,black 56px);mask-image:linear-gradient(to right,transparent,black 56px)}
+  .h-rail-track.more-start.more-end{-webkit-mask-image:linear-gradient(to right,transparent,black 56px,black calc(100% - 56px),transparent);mask-image:linear-gradient(to right,transparent,black 56px,black calc(100% - 56px),transparent)}
+  [dir="rtl"] .h-rail-track.more-end{-webkit-mask-image:linear-gradient(to left,black calc(100% - 56px),transparent);mask-image:linear-gradient(to left,black calc(100% - 56px),transparent)}
+  [dir="rtl"] .h-rail-track.more-start{-webkit-mask-image:linear-gradient(to left,transparent,black 56px);mask-image:linear-gradient(to left,transparent,black 56px)}
+  [dir="rtl"] .h-rail-track.more-start.more-end{-webkit-mask-image:linear-gradient(to left,transparent,black 56px,black calc(100% - 56px),transparent);mask-image:linear-gradient(to left,transparent,black 56px,black calc(100% - 56px),transparent)}
+}
+
+/* Under the row: the whole shop, and the three needs. */
+.h-shop-after{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px 32px;margin-top:30px}
+.h-shop-after .g-button{margin:0}
+.h-needs{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;scroll-margin-top:90px}
+.h-needs p{margin:0;font-size:14px;font-weight:600;color:var(--green)}
+[dir="rtl"] .h-needs p{font-size:15.5px}
+.h-needs ul{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.h-needs a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 10px;border:1px solid color-mix(in srgb,var(--forest) 20%,var(--cream));border-radius:999px;background:var(--petal);color:var(--forest);font-size:13.5px;font-weight:600;line-height:1.2;transition:background-color .2s ease,border-color .2s ease,color .2s ease}
+[dir="rtl"] .h-needs a{padding:0 10px 0 16px;font-size:15px}
+.h-needs svg{flex:none;width:26px;height:26px;color:var(--green);stroke-width:3.4;transition:color .2s ease}
+@media(hover:hover) and (pointer:fine){
+  .h-needs a:hover{border-color:var(--forest);background:var(--forest);color:var(--sage)}
+  .h-needs a:hover svg{color:var(--sage)}
+}
+.h-needs a:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.h-shop .s-category-caption{margin-top:24px}
+
+@media(max-width:1024px){
+  .h-hello+.h-shop{margin-top:-110px;padding-top:184px}
+  .h-rail-track{grid-auto-columns:calc((100% - 3 * var(--gap)) / 3.3);--gap:16px}
+  /* Tablets and phones: the filters in one line that slides, out to the edges of the screen. */
+  .h-filters{flex-wrap:nowrap;margin-inline:calc(-1 * var(--gutter));padding:2px var(--gutter) 4px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:var(--gutter)}
+  .h-filters::-webkit-scrollbar{display:none}
+  .h-filters [data-filter]{flex:none}
+}
+@media(max-width:700px){
+  .h-hello+.h-shop{margin-top:-70px;padding-top:118px}
+  .h-shop::before{top:60px;width:62vw;inset-inline-end:-24vw}
+  .h-shop .s-category-layout{gap:22px}
+  .h-filters{margin:0 -22px 18px;padding-inline:22px;scroll-padding-inline:22px}
+  .h-filters [data-filter]{min-height:44px;font-size:13px}
+  [dir="rtl"] .h-filters [data-filter]{font-size:14.5px}
+  .h-filters img,.h-filter-leaf{width:34px;height:34px}
+  .h-rail-head{min-height:0;margin-bottom:10px}
+  .h-rail-arrows{display:none}
+  .h-rail-track{--gap:12px;grid-auto-columns:calc((100vw - 22px - 2 * var(--gap)) / 2.28);margin-inline:-22px;padding-inline:22px;scroll-padding-inline:22px}
+  .h-rail .s-card h3{font-size:17px}
+  .h-rail .s-card-bottom>span:first-child{font-size:14px}
+  .h-piece-new{top:8px;right:8px;padding:4px 9px 4px 7px;font-size:10.5px}
+  [dir="rtl"] .h-piece-new{padding:4px 7px 4px 9px;font-size:12px}
+  .h-shop-after{flex-direction:column;align-items:stretch;gap:20px;margin-top:24px}
+  .h-shop-after .g-button{width:100%;justify-content:center}
+  .h-needs{gap:10px}
+  .h-needs p{width:100%}
+}
+
+/* ---------- 4. « Le mot de Rayda » ---------- */
+.h-word{position:relative;overflow:hidden;overflow:clip;background:var(--forest);color:var(--cream);padding:clamp(84px,9vw,140px) var(--gutter) clamp(88px,9vw,140px);text-align:center;scroll-margin-top:72px}
+.h-word::before,.h-word::after{content:"";position:absolute;pointer-events:none;aspect-ratio:420/610;background:var(--leaf-forest) no-repeat center/contain}
+.h-word::before{bottom:-60px;inset-inline-start:clamp(-80px,-3vw,-20px);width:min(380px,48vw);transform:rotate(-8deg)}
+.h-word::after{top:-50px;inset-inline-end:clamp(-80px,-3vw,-20px);width:min(300px,38vw);transform:rotate(172deg)}
+.h-word-inner{position:relative;z-index:1;max-width:780px;margin:0 auto}
+.h-word-label{display:inline-flex;align-items:center;gap:9px;max-width:none;margin:0;font-family:var(--sans);font-size:12px;font-weight:700;line-height:1.4;letter-spacing:.12em;text-transform:uppercase;color:var(--sage)}
+[dir="rtl"] .h-word-label{font-size:15px;letter-spacing:0}
+.h-word-leaf svg{display:block;width:12px;height:15px}
+.h-word-text{margin:26px 0 0;padding:0}
+.h-word-text>p{text-wrap:pretty}
+.h-word-greeting{font-family:var(--serif);font-weight:400;font-size:clamp(30px,3.4vw,46px);line-height:1.15;color:var(--cream);text-wrap:balance}
+.h-word-text>.h-word-middle{max-width:62ch;margin:0 auto;font-size:17px;line-height:1.75;color:color-mix(in srgb,var(--cream) 82%,transparent)}
+.h-word-text>.h-word-greeting+.h-word-middle{margin-top:22px}
+.h-word-text>.h-word-closing{margin-top:24px;font-family:var(--serif);font-weight:400;font-size:clamp(22px,2.1vw,28px);line-height:1.4;color:var(--sage)}
+[dir="rtl"] .h-word-text>.h-word-middle{font-size:19px;line-height:1.85}
+[dir="rtl"] .h-word-text>.h-word-closing{font-size:clamp(28px,2.7vw,36px);line-height:1.5}
+.h-word-by{display:inline-flex;align-items:center;gap:14px;margin-top:36px;text-align:start}
+.h-word-by img{flex:none;width:60px;height:60px;border:2px solid var(--sage);border-radius:50%;object-fit:cover;object-position:50% 26%}
+.h-word-by p{display:grid;gap:3px;margin:0}
+.h-word-by b{font-family:var(--serif);font-weight:400;font-size:25px;line-height:1.1;color:var(--cream)}
+.h-word-by small{font-size:12.5px;font-weight:600;letter-spacing:.03em;color:color-mix(in srgb,var(--cream) 72%,transparent)}
+[dir="rtl"] .h-word-by b{font-size:28px}
+[dir="rtl"] .h-word-by small{font-size:14px;letter-spacing:0}
+@media(max-width:700px){
+  .h-word{padding:68px 22px 74px}
+  .h-word::before{width:62vw;bottom:-40px}
+  .h-word::after{width:46vw;top:-30px}
+  .h-word-text{margin-top:20px}
+  .h-word-greeting{font-size:clamp(27px,7.8vw,32px)}
+  .h-word-text>.h-word-middle{font-size:15.5px;line-height:1.7}
+  .h-word-text>.h-word-closing{margin-top:20px;font-size:20px}
+  [dir="rtl"] .h-word-text>.h-word-middle{font-size:17px}
+  [dir="rtl"] .h-word-text>.h-word-closing{font-size:26px}
+  .h-word-by{margin-top:30px}
+  .h-word-by img{width:54px;height:54px}
+}
+
+/* Coaching and the courses, under her word: the leaf's shape, two opposite corners rounded. */
+.h-word+.c-offers{border-start-start-radius:160px}
+@media(max-width:1024px){.h-word+.c-offers{border-start-start-radius:110px}}
+@media(max-width:700px){.h-word+.c-offers{border-start-start-radius:70px}}
+
+@media(prefers-reduced-motion:reduce){
+  .g-motion .h-hero-new-leaf svg,.h-piece.is-in{animation:none}
+  .h-hello .h-offer,.h-filters [data-filter],.h-rail-nav,.h-needs a,.h-hero-new{transition:none}
+  .h-hello .h-offer:active,.h-filters [data-filter]:active,.h-rail-nav:not(:disabled):active{transform:none}
+}

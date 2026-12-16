@@ -63,8 +63,9 @@ test("the build respects the selected presentation mode and excludes review scre
     const home = await readFile(path.join(dist, 'index.html'), 'utf8');
     assert.match(home, /Issolatej/);
     assert.match(home, /Rayda/);
-    assert.match(home, /s-category-grid/);
-    // g-about-copy is now legitimately used by the homepage's Rayda bio section, added deliberately.
+    // Since 15 December 2026 (evening) the homepage's shop shows the pieces themselves, in a row (no longer the grid
+    // of the eight families). g-about-copy is legitimately used by the homepage's Rayda bio section, added deliberately.
+    assert.match(home, /data-rail-track/);
     assert.doesNotMatch(home, /data-featured|s-product-grid|s-process/);
     assert.match(home, /data-open-selection/);
     await access(path.join(dist, 'src/catalog.js'));
@@ -104,22 +105,25 @@ test("guidance pages use Issolatej, local assets, and valid internal destination
 });
 
 
-test("the first section puts the shop first (15 December 2026); Rayda's welcome stays word for word; the leaf, guidance.css and guidance.js stay locked", async () => {
+test("the first screen is light (15 December 2026, evening); Rayda's welcome stays word for word in its own section; the leaf, guidance.css and guidance.js stay locked", async () => {
   const previous = await readFile(path.join(root,'backups/issolatej-before-products-2026-10-08/guidance-pages.mjs'),'utf8');
   const current = await readFile(path.join(root,'src/guidance-pages.mjs'),'utf8');
   const currentAr = await readFile(path.join(root,'src/guidance-pages-ar.mjs'),'utf8');
   const hero = text => text.match(/const home = `(<section class="g-hero">[\s\S]*?<\/section>)/)[1];
-  // 15 December 2026 (Aymen, with Base44's AI): a shop title on the forest, the set of four (the shop strongest, then
-  // Coaching, Formations and Avis), Rayda's welcome, then her photo and the sprig. Her welcome keeps every word she sent
-  // on 15 November.
+  // 15 December 2026, evening (Aymen: "the very first section should be less information"): the title, one line and two
+  // buttons (« Voir la boutique », « Nouveautés »), then her photo and the sprig. The set of four moved to « Bienvenue
+  // dans ma boutique » under it, and her welcome to « Le mot de Rayda », after the shop, every word she sent on
+  // 15 November kept.
   assert.ok(hero(current).includes('<h1 data-reveal><span>Des créations</span><span class="g-hero-accent">pour votre énergie.</span></h1>'));
   assert.ok(hero(currentAr).includes('<h1 data-reveal><span>إبداعات</span><span class="g-hero-accent">من أجل طاقتكم.</span></h1>'));
   for (const [text, lang] of [[current, 'fr'], [currentAr, 'ar']]) {
-    assert.ok(hero(text).includes("${heroShortcuts('" + lang + "')}<div class=\"h-hero-voice\""), lang + ': the set of four, then her welcome');
+    assert.ok(hero(text).includes("</p>${heroActions('" + lang + "')}</div><div class=\"g-hero-photo\">"), lang + ': the title, its line and the two buttons, then her photo');
     assert.ok(hero(text).endsWith(' fetchpriority="high" /></div>${heroSprig}</section>'), lang + ': her photo, then the sprig');
+    assert.doesNotMatch(hero(text), /Shortcuts|data-welcome|h-hero-voice/, lang + ': nothing more in the first screen');
+    assert.ok(text.includes("${heroSprig}</section>\n  ${homeGuide('" + lang + "')}\n  ${welcomeChapter('" + lang + "')}\n  ${shopChapter('" + lang + "', "), lang + ': then the welcome, then the shop');
   }
-  assert.ok(hero(current).includes('<p data-welcome>Bienvenue dans l’espace dédié à votre évolution.<br />Plus qu’une simple boutique, cet univers est le compagnon de votre changement… Découvrez une collection unique de produits que j’ai personnellement conçus pour répondre à vos aspirations profondes… éveiller votre potentiel… et élever vos vibrations au quotidien.<br />Osez le changement… Renouvelez votre énergie.<br />Votre voyage vers la meilleure version de vous-même commence ici.</p>'));
-  assert.ok(hero(currentAr).includes('<p data-welcome>هذا الفضاء هو رفيقك في رحلة التطور و التغيير و ذلك عبر منتجات متنوعة صممتُها لتلامس احتياجاتك الحقيقية وتفتح لك آفاقاً جديدة لرفع ذبذباتك و مساعدتك على ان تكون في نسخة أفضل… خُذ بالأسباب… جدّد طاقتك… ودع رحلة التحول الإيجابي تبدأ من هنا.</p>'));
+  assert.ok(current.includes("${wordChapter('fr', 'Bienvenue dans l’espace dédié à votre évolution.<br />Plus qu’une simple boutique, cet univers est le compagnon de votre changement… Découvrez une collection unique de produits que j’ai personnellement conçus pour répondre à vos aspirations profondes… éveiller votre potentiel… et élever vos vibrations au quotidien.<br />Osez le changement… Renouvelez votre énergie.<br />Votre voyage vers la meilleure version de vous-même commence ici.', brand)}"));
+  assert.ok(currentAr.includes("${wordChapter('ar', 'هذا الفضاء هو رفيقك في رحلة التطور و التغيير و ذلك عبر منتجات متنوعة صممتُها لتلامس احتياجاتك الحقيقية وتفتح لك آفاقاً جديدة لرفع ذبذباتك و مساعدتك على ان تكون في نسخة أفضل… خُذ بالأسباب… جدّد طاقتك… ودع رحلة التحول الإيجابي تبدأ من هنا.', brand)}"));
   assert.equal(current.match(/const leaf = ([^;]+);/)[1], previous.match(/const leaf = ([^;]+);/)[1]);
   // CSS may grow with new sections, but every original rule must stay byte-identical and only be appended to, never edited in place.
   const previousCss = await readFile(path.join(root,'backups/issolatej-before-products-2026-10-08/guidance.css'),'utf8');
@@ -128,35 +132,47 @@ test("the first section puts the shop first (15 December 2026); Rayda's welcome 
   assert.equal(await readFile(path.join(root,'src/guidance.js'),'utf8'),await readFile(path.join(root,'backups/issolatej-before-products-2026-10-08/guidance.js'),'utf8'));
 });
 
-test("homepage carries the full brand narrative with illustrated categories and real product photos in the shop", async () => {
+test("homepage carries the full brand narrative: a welcome, the shop's pieces in a row, Rayda's word, then the chapters (15 December 2026, evening)", async () => {
   const home = await readFile(path.join(root,'dist/index.html'),'utf8');
   const main = home.match(/<main[^>]*>([\s\S]*?)<\/main>/)[1];
   // The hero, then five chapters, each about one thing (24 November 2026, night): the shop, coaching and courses,
-  // Rayda and her method, the clients' words, how to order. A bar of chips points at each of them, in order.
+  // Rayda and her method, the clients' words, how to order. A bar of chips points at each of them, in order. Since
+  // 15 December 2026 (evening) « Bienvenue dans ma boutique » comes before the shop and « Le mot de Rayda » after it.
   const chapters = ['boutique','coaching','rayda','avis','commander'];
   for (const [page, words] of [[main, ['Je suis Raida Ghrab, chercheuse en sciences énergétiques','Une lecture unique à chaque personne','Des traditions anciennes, pensées pour aujourd’hui','Composer pour vous, pas pour tout le monde.','Livraison en Tunisie pour 7 TND, paiement à la livraison ou par Wafa Cash.']],
     [(await readFile(path.join(root,'dist/ar/index.html'),'utf8')).match(/<main[^>]*>([\s\S]*?)<\/main>/)[1], ['رايدا الغراب باحثة في علوم الطاقة','قراءة فريدة لكل شخص','تقاليد قديمة، بروح اليوم','نُركّب من أجلكم، لا من أجل الجميع.','التوصيل في تونس بـ7 د.ت، والدفع عند الاستلام أو عبر وفا كاش.']]]) {
-    assert.equal((page.match(/<section /g)||[]).length,6);
+    assert.deepEqual([...page.matchAll(/<section class="([a-z-]+)[^"]*" id="([a-z]+)"/g)].map(m=>m[2]),['bienvenue','boutique','mot','coaching','rayda','avis','commander']);
+    assert.equal((page.match(/<section /g)||[]).length,8);
     assert.deepEqual([...page.matchAll(/<section class="[^"]*h-chapter[^"]*" id="([a-z]+)"/g)].map(m=>m[1]),chapters);
     assert.deepEqual([...page.matchAll(/class="h-chip" href="#([a-z]+)"/g)].map(m=>m[1]),chapters);
-    // The shop's two ways in, under the homepage's older addresses: the eight groups (#creations), the three paths (#chemins).
-    assert.equal((page.match(/class="s-category[" ]/g)||[]).length,8);
-    assert.match(page,/id="creations" role="tabpanel"/);
-    assert.match(page,/id="chemins" role="tabpanel"/);
-    assert.equal((page.match(/class="g-path"/g)||[]).length,3);
+    // The shop: every piece in a row (the new ones first and marked), the eight families and the new pieces as filters,
+    // then the three needs; the homepage's older addresses (#creations, #chemins) and « Nouveautés » (#nouveautes) land there.
+    const pieces = [...page.matchAll(/<li class="h-piece" data-piece data-groups="([a-z -]*)"( data-new)?><article class="s-card" data-product-card="([a-z0-9-]+)"/g)];
+    assert.deepEqual(pieces.map(m=>m[3]).sort(),Array.from(catalog.products,p=>p.id).sort());
+    assert.deepEqual(pieces.filter(m=>m[2]).map(m=>m[3]),['billet-cash','livre-tajalliyati-2027','bouteille-amour']);
+    assert.deepEqual(pieces.slice(0,3).map(m=>m[3]),['billet-cash','livre-tajalliyati-2027','bouteille-amour'],'the new pieces come first');
+    assert.deepEqual([...page.matchAll(/data-filter="([a-z-]+)"/g)].map(m=>m[1]),['all','new','bracelets','colliers','porte-cles','portefeuilles','objets-dores','bouteilles','voiture','livres']);
+    for (const id of ['creations','chemins','nouveautes','bienvenue','mot']) assert.match(page,new RegExp('id="'+id+'"'),id);
+    assert.equal((page.match(/<a href="\/(ar\/)?parcours\/[a-z]+\/">/g)||[]).length,3);
+    assert.match(page,/data-show-new/);
     // All fifteen messages, each with its screenshot button; Rayda's words, the two pillars and the delivery terms kept.
     assert.equal((page.match(/class="h-review" data-review/g)||[]).length,15);
     assert.equal((page.match(/class="g-capture-link"/g)||[]).length,15);
     for (const text of words) assert.ok(page.includes(text),text);
-    assert.doesNotMatch(page,/assets\/products\//);
   }
+  // Rayda's word, every line of it, in its own section after the shop.
+  const word = main.slice(main.indexOf('<section class="h-word" id="mot"'), main.indexOf('<section class="c-offers'));
+  for (const line of ['Bienvenue dans l’espace dédié à votre évolution.','Plus qu’une simple boutique, cet univers est le compagnon de votre changement… Découvrez une collection unique de produits que j’ai personnellement conçus pour répondre à vos aspirations profondes… éveiller votre potentiel… et élever vos vibrations au quotidien.','Osez le changement… Renouvelez votre énergie.<br />Votre voyage vers la meilleure version de vous-même commence ici.']) assert.ok(word.includes(line),line);
+  const wordAr = (await readFile(path.join(root,'dist/ar/index.html'),'utf8')).match(/<section class="h-word" id="mot"[\s\S]*?<\/section>/)[0];
+  assert.ok(wordAr.includes('<p class="h-word-middle">هذا الفضاء هو رفيقك في رحلة التطور و التغيير و ذلك عبر منتجات متنوعة صممتُها لتلامس احتياجاتك الحقيقية وتفتح لك آفاقاً جديدة لرفع ذبذباتك و مساعدتك على ان تكون في نسخة أفضل…</p><p class="h-word-closing">خُذ بالأسباب… جدّد طاقتك… ودع رحلة التحول الإيجابي تبدأ من هنا.</p>'));
   // Only the homepage loads its chapters' style and script.
   assert.match(home,/<link rel="stylesheet" href="\/home\.css" \/>/);
   assert.match(home,/<script defer src="\/src\/home\.js"><\/script>/);
   assert.doesNotMatch(await readFile(path.join(root,'dist/a-propos/index.html'),'utf8'),/home\.css|src\/home\.js/);
-  // One family photo per group (21 November 2026): every piece of the group side by side.
+  // One family photo per group (21 November 2026): every piece of the group side by side. On the homepage each family's
+  // filter carries its photo, in its small copy.
   for (const name of ['bracelets','colliers','porte-cles','portefeuilles','objets-dores','bouteilles','voiture','livres']) {
-    assert.ok(home.includes('/assets/categories/groupe-'+name+'.webp'), name);
+    assert.ok(home.includes('/assets/categories/240/groupe-'+name+'.webp'), name);
     await access(path.join(root,'dist/assets/categories','groupe-'+name+'.webp'));
     await access(path.join(root,'dist/assets/categories/240','groupe-'+name+'.webp'));
   }
@@ -567,10 +583,19 @@ test("the learning accessories are prepared from the birth date: 100 TND for the
   // Her own French text (15 November), in place of the translation the page had before.
   for (const text of ['Cette collection s’appuie sur les fréquences des pierres précieuses', 'je veille sur l’aspect énergétique de chaque pièce', 'les Beaux Noms d’Allah (Al-Asma Al-Husna) et le Saint Coran.']) assert.ok(fr.includes(text), text);
   // Since 21 November 2026 the accessories sit in the Bracelets and Colliers groups (and their own collection page);
-  // the home page and the Boutique show the eight groups, ending with the car pendants and the book.
+  // the Boutique shows the eight groups, ending with the car pendants and the book. On the home pages (since
+  // 15 December 2026, evening) the eight groups are the filters of the shop's row, in the same order, and the
+  // accessories show under both Bracelets and Colliers.
   for (const file of ['dist/index.html', 'dist/collections/all/index.html', 'dist/ar/index.html', 'dist/ar/boutique/index.html']) {
     const html = await readFile(path.join(root, file), 'utf8');
     assert.doesNotMatch(html, /s-category-wide|excellence-scolaire/, file);
+    if (/dist\/(ar\/)?index\.html$/.test(file)) {
+      const groups = [...html.matchAll(/data-filter="([a-z-]+)"/g)].map((m) => m[1]).slice(2);
+      assert.equal(groups.length, 8, file);
+      assert.deepEqual(groups.slice(6), ['voiture', 'livres'], file);
+      assert.match(html, /<li class="h-piece" data-piece data-groups="bracelets colliers"><article class="s-card" data-product-card="accessoires-apprentissage"/, file);
+      continue;
+    }
     const cards = [...html.matchAll(/<a class="s-category" href="([^"]+)"/g)].map((m) => m[1]);
     assert.equal(cards.length, 8, file);
     assert.match(cards[6], /\/collections\/voiture\/$/, file);
@@ -588,23 +613,26 @@ test("paths: the home page and the Boutique open with Rayda's collections, each 
     assert.ok(pathsAr[p.slug]?.name && pathsAr[p.slug].summary && pathsAr[p.slug].description, p.slug);
   }
   if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
-  // At the top of the Boutique, before the product types. On the home pages (since 24 November 2026, night) they are
-  // the first chapter's second way in, "Par besoin", beside the product types ("Par famille").
+  // At the top of the Boutique, before the product types. On the home pages (since 15 December 2026, evening) they are
+  // the shop chapter's « Ou par besoin », under the row of pieces.
   for (const [file, prefix] of [['dist/index.html', ''], ['dist/collections/all/index.html', ''], ['dist/ar/index.html', '/ar'], ['dist/ar/boutique/index.html', '/ar']]) {
     const main = (await readFile(path.join(root, file), 'utf8')).match(/<main[^>]*>([\s\S]*?)<\/main>/)[1];
     if (file.endsWith('dist/index.html') || file.endsWith('ar/index.html')) {
       const shop = main.indexOf('<section class="s-home-categories h-chapter h-shop" id="boutique"');
-      assert.ok(shop > -1 && shop < main.indexOf('<div class="h-panel h-panel-paths" id="chemins"'), file);
+      const needs = main.indexOf('<div class="h-needs" id="chemins">');
+      assert.ok(shop > -1 && shop < main.indexOf('data-rail-track') && main.indexOf('data-rail-track') < needs, file);
+      const doors = [...main.slice(needs).matchAll(/<li><a href="([^"]+)">/g)].slice(0, 3).map((m) => m[1]);
+      assert.deepEqual(doors, [...catalog.paths.map((p) => prefix + '/parcours/' + p.slug + '/')], file);
     } else {
       const at = main.indexOf('<section class="g-paths" id="chemins"');
       assert.ok(at > -1 && at < main.indexOf('class="s-category-grid"'), file);
+      const doors = [...main.matchAll(/<a class="g-path" href="([^"]+)">/g)].map((m) => m[1]);
+      assert.deepEqual(doors, [...catalog.paths.map((p) => prefix + '/parcours/' + p.slug + '/')], file);
     }
-    const doors = [...main.matchAll(/<a class="g-path" href="([^"]+)">/g)].map((m) => m[1]);
-    assert.deepEqual(doors, [...catalog.paths.map((p) => prefix + '/parcours/' + p.slug + '/')], file);
   }
   const home = await readFile(path.join(root, 'dist/index.html'), 'utf8');
-  // "/#chemins" (and "/ar/#chemins") opens the home page at the paths, for links Rayda shares (src/home.js opens that tab).
-  assert.ok(home.indexOf('id="chemins" role="tabpanel"') > home.indexOf('<section class="g-hero">'));
+  // "/#chemins" (and "/ar/#chemins") opens the home page at the paths, for links Rayda shares.
+  assert.ok(home.indexOf('id="chemins"') > home.indexOf('<section class="g-hero">'));
   // Each path's page holds exactly its pieces, in French and in Arabic, and links to the other paths.
   for (const p of catalog.paths) {
     for (const prefix of ['', 'ar/']) {
@@ -810,12 +838,19 @@ test("eight groups that show every piece, one photo of each group's pieces toget
   assert.ok(!catalog.collections.find((c) => c.slug === 'objets-dores').productIds.includes('carte-million-dollar'));
   if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
   const page = (file) => readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
-  // Each card names its group and says what is inside; the photos are labelled as scenes made from Rayda's photos.
+  // Each card names its group and says what is inside (on the Boutique; on the homepage since 15 December 2026, evening,
+  // each group is a filter of the shop's row, with its photo and its name); the photos are labelled as scenes made from
+  // Rayda's photos.
+  const shop = await page('collections/all');
+  for (const g of shopGroups) assert.ok(shop.includes(`<h3>${g.name}</h3><p>${g.inside}</p>`), g.slug);
+  const shopAr = await page('ar/boutique');
+  for (const g of shopGroups) assert.ok(shopAr.includes(`<h3>${g.nameAr}</h3><p>${g.insideAr}</p>`), g.slug);
   const home = await page('');
-  for (const g of shopGroups) assert.ok(home.includes(`<h3>${g.name}</h3><p>${g.inside}</p>`), g.slug);
-  assert.match(home, /Les photos sont des mises en scène créées à partir des photos de Rayda\./);
   const homeAr = await page('ar');
-  for (const g of shopGroups) assert.ok(homeAr.includes(`<h3>${g.nameAr}</h3><p>${g.insideAr}</p>`), g.slug);
+  for (const [html, name] of [[home, 'name'], [homeAr, 'nameAr']]) {
+    for (const g of shopGroups) assert.ok(html.includes(`data-filter="${g.slug}" aria-pressed="false"><img src="/assets/categories/240/groupe-${g.slug}.webp" alt="" width="240" height="240" loading="lazy" decoding="async" /><span>${g[name]}</span>`), g.slug);
+  }
+  assert.match(home, /Les photos sont des mises en scène créées à partir des photos de Rayda\./);
   assert.match(homeAr, /الصور مشاهد مُعَدّة انطلاقًا من صور رايدا\./);
   // The same header on every kind of page: each control has a visible word, Boutique opens the eight groups with
   // their photos, and the phone menu starts with the same eight groups.
@@ -1097,13 +1132,15 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
   assert.ok(calm.includes('.h-guide.is-ready.is-stuck{transform:none;visibility:visible;'));
   assert.doesNotMatch(calm.replace(/\/\*[\s\S]*?\*\//g, ''), /font-family|font\s*:/, 'sizes only, the same typefaces');
   const homeJs = await readFile(path.join(root, 'src/home.js'), 'utf8');
-  const { heroWelcomeScript } = await import('../src/home-chapters.mjs');
-  assert.ok(heroWelcomeScript.includes("more.textContent = rtl ? 'اقرؤوا كلمة رايدا كاملة' : 'Lire tout le mot de Rayda';"));
+  // Her welcome left the first screen on 15 December 2026 (evening) for « Le mot de Rayda », shown whole: no script
+  // folds it any more.
+  assert.doesNotMatch(await readFile(path.join(root, 'src/home-chapters.mjs'), 'utf8'), /heroWelcomeScript|Lire tout le mot de Rayda/);
   assert.ok(homeJs.includes("guide.classList.add('is-ready');"));
-  // The set of four in the first section (15 December 2026): the shop first, then Coaching, Formations and Avis, each
-  // drawn as a leaf in the site's leaf style, in both languages. WhatsApp is no longer there (it stays in the ordering
-  // chapter and the footer). And the sprig on her photo's frame.
-  const { heroShortcuts, heroSprig } = await import('../src/home-chapters.mjs');
+  // The set of four (15 December 2026): the shop first, then Coaching, Formations and Avis, each drawn as a leaf in the
+  // site's leaf style, in both languages; since that evening in « Bienvenue dans ma boutique », under the first screen.
+  // WhatsApp is no longer there (it left the site that day). And the sprig on her photo's frame.
+  const { siteShortcuts: heroShortcuts, heroSprig, welcomeChapter } = await import('../src/home-chapters.mjs');
+  assert.ok(welcomeChapter('fr').endsWith(heroShortcuts('fr') + '</section>') && welcomeChapter('ar').endsWith(heroShortcuts('ar') + '</section>'));
   const links = (html) => [...html.matchAll(/<a class="h-offer h-offer-[a-z]+" href="([^"]+)" style="--i:\d">[\s\S]*?<b class="h-offer-name">([^<]+)<\/b>/g)].map((m) => m[1] + ' ' + m[2]);
   assert.deepEqual(links(heroShortcuts('fr')), ['/collections/all/ Boutique', '/coaching/ Coaching', '/formations/ Formations', '/vos-mots/ Avis']);
   assert.deepEqual(links(heroShortcuts('ar')), ['/ar/boutique/ المتجر', '/ar/coaching/ الكوتشينغ', '/ar/formations/ الدورات', '/ar/vos-mots/ الآراء']);
@@ -1149,7 +1186,10 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
     const html = await readFile(path.join(root, file), 'utf8');
     assert.ok(html.includes('<div class="g-botanical" aria-hidden="true"><svg viewBox="0 0 420 610" fill="none" aria-hidden="true">'), file + ': the still drawing is in the page; the script brings it to life');
     assert.ok(html.includes("d.classList.add('lf-intro')"), file);
-    assert.match(html, /<p class="h-hero-lead"[^>]*>[^<]*<\/p><nav class="h-offers" [^>]*>[\s\S]*?<\/nav><div class="h-hero-voice"[\s\S]*?<\/div><\/div><div class="g-hero-photo">/, file + ': the set of four under the title, then her welcome');
+    // Since 15 December 2026 (evening): the title, its line and the two buttons, then her photo; the set of four in the
+    // section under the first screen.
+    assert.match(html, /<p class="h-hero-lead"[^>]*>[^<]*<\/p><div class="h-hero-actions" [^>]*><a class="g-button h-hero-shop" href="[^"]+">[^<]+<span aria-hidden="true">↗<\/span><\/a><a class="h-hero-new" href="#nouveautes" data-show-new aria-label="[^"]+">[\s\S]*?<\/a><\/div><\/div><div class="g-hero-photo">/, file + ': the title, then the two buttons');
+    assert.match(html, /<section class="h-hello" id="bienvenue"[^>]*>[\s\S]*?<nav class="h-offers" /, file + ': the set of four in the welcome');
   }
 });
 
@@ -1188,13 +1228,15 @@ test("the first screen, checked against the design skills: there from the first 
   // There from the first frame: no hiding and fading back in on the first screen (the leaf curtain is its opening).
   assert.ok(block.includes('.g-motion .g-hero [data-reveal]{opacity:1}'));
   assert.ok(block.includes('.g-motion .g-hero [data-reveal].is-revealed,.g-hero [data-reveal].is-revealed{animation:none}'));
-  // Her welcome takes its three parts while the page is read, right after the first screen, in both languages.
-  const { heroWelcomeScript } = await import('../src/home-chapters.mjs');
-  assert.ok(heroWelcomeScript.startsWith('<script>(function setWelcome() {') && heroWelcomeScript.endsWith('})();</script>'));
-  assert.equal(heroWelcomeScript.indexOf('</script>'), heroWelcomeScript.length - '</script>'.length, 'one script, closed once');
+  // Her welcome takes its three parts when the page is built (since 15 December 2026, evening, in « Le mot de Rayda »,
+  // under the shop; it used to be shaped by a small script right after the first screen), in both languages.
+  const { wordChapter } = await import('../src/home-chapters.mjs');
+  const parts = wordChapter('fr', 'Un.<br />Deux.<br />Trois.<br />Quatre.', 'Issolatej');
+  assert.ok(parts.includes('<blockquote class="h-word-text"><p class="h-word-greeting">Un.</p><p class="h-word-middle">Deux.</p><p class="h-word-closing">Trois.<br />Quatre.</p></blockquote>'));
+  assert.ok(wordChapter('ar', 'أول… خُذ آخر.', 'Issolatej').includes('<p class="h-word-middle">أول…</p><p class="h-word-closing">خُذ آخر.</p>'));
   for (const [file, lang] of [['src/guidance-pages.mjs', 'fr'], ['src/guidance-pages-ar.mjs', 'ar']]) {
     const page = await readFile(path.join(root, file), 'utf8');
-    assert.ok(page.includes("${heroSprig}</section>${heroWelcomeScript}\n  ${homeGuide('" + lang + "')}"), file);
+    assert.ok(page.includes("${heroSprig}</section>\n  ${homeGuide('" + lang + "')}"), file);
   }
   // "Lire tout le mot de Rayda": a 44 px target, only as wide as its words; opened, the rest eases in; the keyboard's
   // focus drawn in light green; no last word alone on a line; "Bientôt" readable; the sprig rests out of sight.
@@ -1401,4 +1443,50 @@ test("the stone keyring carries her BaZi accessories text, and the Arbre de Vie 
   for (const file of ['', 'ar', 'ar/boutique', 'collections/all', 'collections/porte-cles', 'ar/collections/porte-cles']) {
     assert.doesNotMatch(await page(file), /data-product-card="porte-cles-arbre-vie"|href="\/(ar\/)?products\/porte-cles-arbre-vie\/"/, file || 'home');
   }
+});
+
+test("the homepage in a visitor's order and a bar at the bottom of phones (15 December 2026, evening)", async () => {
+  // The bar: on every page but a product's, the coaching booking, the checkout and the coaching payment (they have their
+  // own buttons at the bottom), in both languages; Accueil, Boutique,
+  // Coaching, the basket (commerce.js opens it and counts it) and Menu; the page you are on marked.
+  const { tabBar, tabBarHidden } = await import('../src/tab-bar.mjs');
+  for (const page of ['products/billet-cash', 'checkout', 'coaching', 'coaching/paiement']) assert.ok(tabBarHidden(page) && tabBar('fr', page) === '' && tabBar('ar', page) === '', page);
+  for (const page of ['', 'boutique', 'collections/all', 'parcours/amour', 'coaching/confirmation', 'formations', 'contact', 'vos-mots', 'a-propos']) assert.ok(!tabBarHidden(page), page);
+  const links = html => [...html.matchAll(/<a class="g-tab" href="([^"]+)"( aria-current="page")?>[\s\S]*?<span>([^<]+)<\/span><\/a>/g)].map(m => m[1] + ' ' + m[3] + (m[2] ? ' *' : ''));
+  assert.deepEqual(links(tabBar('fr', '')), ['/ Accueil *', '/collections/all/ Boutique', '/coaching/ Coaching']);
+  assert.deepEqual(links(tabBar('fr', 'parcours/amour')), ['/ Accueil', '/collections/all/ Boutique *', '/coaching/ Coaching']);
+  assert.deepEqual(links(tabBar('ar', 'coaching/confirmation')), ['/ar/ الرئيسية', '/ar/boutique/ المتجر', '/ar/coaching/ الكوتشينغ *']);
+  for (const lang of ['fr', 'ar']) {
+    const bar = tabBar(lang, 'contact');
+    assert.match(bar, /<button class="g-tab" type="button" data-open-selection aria-label="[^"]+">[\s\S]*?<b class="g-tab-count" data-selection-count hidden>0<\/b><\/button>/);
+    assert.match(bar, /<button class="g-tab" type="button" data-tab-menu aria-controls="g-menu" aria-expanded="false" aria-label="[^"]+">/);
+    assert.ok(bar.startsWith('<nav class="g-tabbar" aria-label="') && bar.endsWith('</button></nav>'));
+  }
+  // Both stylesheets use the brand's colour variables and the site's typefaces only; the homepage's loads on the
+  // homepage alone, the bar's on every page, both before standout.css.
+  for (const file of ['flow.css', 'tabbar.css']) {
+    const css = (await readFile(path.join(root, file), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgb\(|font\s*:/i, file);
+    assert.deepEqual([...new Set([...css.matchAll(/font-family:([^;}]+)/g)].map(m => m[1]))].filter(f => !/^var\(--(serif|sans)\)$/.test(f)), [], file);
+  }
+  if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
+  const page = file => readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
+  for (const [file, bar] of [['', true], ['collections/all', true], ['coaching/confirmation', true], ['contact', true], ['products/billet-cash', false], ['coaching', false], ['checkout', false], ['coaching/paiement', false], ['ar', true], ['ar/boutique', true], ['ar/products/billet-cash', false], ['ar/checkout', false]]) {
+    const html = await page(file);
+    assert.equal(html.includes('<nav class="g-tabbar"'), bar, file);
+    assert.equal(/<body data-page="[^"]*" class="g-tabbed">/.test(html), bar, file);
+    assert.ok(html.includes('<link rel="stylesheet" href="/tabbar.css" /><link rel="stylesheet" href="/standout.css" />') && html.includes('<script defer src="/src/tabbar.js"></script>'), file);
+    assert.equal(html.includes('href="/flow.css"'), file === '' || file === 'ar', file);
+  }
+  await access(path.join(root, 'dist/flow.css'));
+  await access(path.join(root, 'dist/tabbar.css'));
+  await access(path.join(root, 'dist/src/tabbar.js'));
+  // The first screen's « Nouveautés » says how many new pieces there are, and they are marked in the shop's row.
+  const { newArrivals } = await import('../src/home-chapters.mjs');
+  for (const id of newArrivals) assert.ok(catalog.products.some(p => p.id === id), id);
+  const home = await page('');
+  assert.ok(home.includes(`aria-label="Nouveautés : ${newArrivals.length} nouvelles pièces"`));
+  assert.ok(home.includes(`<b class="h-hero-new-count">${newArrivals.length}</b>`));
+  assert.equal((home.match(/<span class="h-piece-new">/g) || []).length, newArrivals.length);
+  assert.equal(((await page('ar')).match(/<span class="h-piece-new">/g) || []).length, newArrivals.length);
 });

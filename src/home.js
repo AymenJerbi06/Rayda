@@ -1,11 +1,12 @@
 // The homepage's chapters (24 November 2026, night), the script half of home.css:
 // - the bar of chapters: it sticks under the hero, steps down when the site's header slides in, lights the chapter
 //   on screen with a small leaf, and its chips bring a chapter to the top of the screen;
-// - the shop's two ways in (by family, by need), as tabs;
+// - the shop's pieces in a row, with the families as filters (since 15 December 2026, evening; until then the shop
+//   had two ways in, by family and by need, as tabs);
 // - the clients' messages, one at a time: swipe, the arrows, or the keyboard;
 // - since 9 December 2026, a calmer first screen: the bar of chapters only once the first screen has scrolled away,
-//   and one wind for the first screen's leaves (her welcome is set in its three parts by src/home-chapters.mjs).
-// Plain script. Without it the page still reads top to bottom, with both ways into the shop shown.
+//   and one wind for the leaves of the first screen and of the set of four under it.
+// Plain script. Without it the page still reads top to bottom, with every piece of the shop in its row.
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -22,15 +23,12 @@
     window.scrollTo({ top: Math.max(0, window.scrollY + top - offset), behavior: behavior() });
   }
 
-  /* ---------------- Rayda's welcome, in three parts (9 December 2026) ---------------- */
-  // Since the night of 9 December this is done by a small script right after the first screen in the page
-  // (heroWelcomeScript, src/home-chapters.mjs), before anything shows, so the first screen never changes shape.
-
   /* ---------------- One wind for the first screen's leaves (9 December 2026) ---------------- */
   // The living leaf (src/leaf.js) tells the first screen when it takes a gust ('lf:gust'). The sprig on Rayda's photo
   // rustles a moment later, then the leaf icons one after another, as if the same wind crossed the section. Hovering
   // an icon stirs the living leaf, so the wind goes round. With reduced motion the living leaf does not run, so no
-  // gust comes, and home.css stops these animations anyway.
+  // gust comes, and home.css stops these animations anyway. Since 15 December 2026 the icons are in « Bienvenue dans ma
+  // boutique », under the first screen; the same wind still reaches them.
   var heroSection = document.querySelector('.g-hero');
   if (heroSection) {
     // Phones: the first screen fills the screen under the header; home.css needs where it starts (--hero-top).
@@ -44,7 +42,7 @@
     window.addEventListener('resize', placeHero, { passive: true });
 
     var sprig = heroSection.querySelector('.h-sprig');
-    var offersRow = heroSection.querySelector('.h-offers');
+    var offersRow = document.querySelector('.h-offers');
     var timers = new Map();
     var rustle = function (element, delay, length) {
       if (!element) return;
@@ -77,7 +75,7 @@
 
   /* ---------------- The bar of chapters ---------------- */
   if (guide) {
-    // The first screen itself, not the bar's neighbour: the small welcome script now sits between them.
+    // The first screen itself.
     var hero = heroSection || guide.previousElementSibling;
     // Since 9 December 2026 the bar waits until the first screen has scrolled away, then slides in at the top
     // (home.css, .is-ready); the first screen stays calm. Without this script it stays where it was, under the hero.
@@ -147,47 +145,86 @@
     update();
   }
 
-  /* ---------------- The shop: by family or by need ---------------- */
-  var tablist = document.querySelector('[data-shop-tabs]');
-  if (tablist) {
-    var tabs = Array.prototype.slice.call(tablist.querySelectorAll('[role="tab"]'));
-    var panels = tabs.map(function (tab) { return document.getElementById(tab.getAttribute('aria-controls')); });
-    var select = function (index, options) {
+  /* ---------------- The shop's pieces, in a row (15 December 2026, evening) ---------------- */
+  // The families above the row are filters: a family shows only its pieces, « Nouveautés » only the new ones and « Tout »
+  // all of them; the row goes back to its start and says how many pieces it shows. On computers two arrows move the row
+  // by about a screenful (the arrow at an end rests). « Nouveautés » in the first screen, or an address ending in
+  // #nouveautes, opens the row on the new pieces. The older addresses /#creations and /#chemins land on the shop and on
+  // its three needs.
+  var rail = document.querySelector('[data-rail]');
+  if (rail) {
+    var railTrack = rail.querySelector('[data-rail-track]');
+    var pieces = Array.prototype.slice.call(railTrack.querySelectorAll('[data-piece]'));
+    var filterBar = document.querySelector('[data-rail-filters]');
+    var filterButtons = filterBar ? Array.prototype.slice.call(filterBar.querySelectorAll('[data-filter]')) : [];
+    var railCount = rail.querySelector('[data-rail-count]');
+    var railPrev = rail.querySelector('[data-rail-prev]');
+    var railNext = rail.querySelector('[data-rail-next]');
+    var countWords = function (n) {
+      return rtl ? (n === 1 ? 'قطعة واحدة للاكتشاف' : n + ' قطعة للاكتشاف') : n + (n === 1 ? ' pièce à découvrir' : ' pièces à découvrir');
+    };
+    var railTick = false;
+    var railEdges = function () {
+      railTick = false;
+      var max = railTrack.scrollWidth - railTrack.clientWidth, at = Math.abs(railTrack.scrollLeft);
+      railTrack.classList.toggle('more-start', max > 2 && at > 2);
+      railTrack.classList.toggle('more-end', max > 2 && at < max - 2);
+      railPrev.disabled = at <= 2;
+      railNext.disabled = at >= max - 2;
+    };
+    var pick = function (filter, options) {
       options = options || {};
-      tabs.forEach(function (tab, i) {
-        var on = i === index;
-        tab.setAttribute('aria-selected', on ? 'true' : 'false');
-        tab.tabIndex = on ? 0 : -1;
-        panels[i].hidden = !on;
-        panels[i].classList.remove('is-in');
-        if (on && options.animate && !reduce.matches) { void panels[i].offsetWidth; panels[i].classList.add('is-in'); }
+      var shown = 0;
+      filterButtons.forEach(function (button) { button.setAttribute('aria-pressed', String(button.getAttribute('data-filter') === filter)); });
+      pieces.forEach(function (piece) {
+        var on = filter === 'all' || (filter === 'new' ? piece.hasAttribute('data-new') : (' ' + piece.getAttribute('data-groups') + ' ').indexOf(' ' + filter + ' ') > -1);
+        piece.hidden = !on;
+        piece.classList.remove('is-in');
+        if (on) {
+          shown++;
+          if (options.animate && !reduce.matches) { void piece.offsetWidth; piece.classList.add('is-in'); }
+        }
       });
-      tablist.setAttribute('data-active', String(index));
-      if (options.focus) tabs[index].focus();
+      railTrack.scrollLeft = 0;
+      if (railCount) railCount.textContent = countWords(shown);
+      railEdges();
+      // On phones the filters run wider than the screen: the chosen one comes into view.
+      var chosen = filterButtons.filter(function (button) { return button.getAttribute('data-filter') === filter; })[0];
+      if (chosen && filterBar.scrollWidth > filterBar.clientWidth + 2) {
+        var box = chosen.getBoundingClientRect(), frame = filterBar.getBoundingClientRect();
+        filterBar.scrollTo({ left: filterBar.scrollLeft + (box.left + box.width / 2) - (frame.left + frame.width / 2), behavior: options.animate ? behavior() : 'auto' });
+      }
     };
-    tabs.forEach(function (tab, i) {
-      tab.addEventListener('click', function () { select(i, { animate: true }); });
-      tab.addEventListener('keydown', function (event) {
-        var step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1 }[event.key];
-        var target = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : step ? (i + step + tabs.length) % tabs.length : -1;
-        if (target < 0) return;
+    filterButtons.forEach(function (button) {
+      button.addEventListener('click', function () { pick(button.getAttribute('data-filter'), { animate: true }); });
+    });
+    var move = function (direction) {
+      railTrack.scrollBy({ left: Math.max(railTrack.clientWidth * .86, 200) * direction * (rtl ? -1 : 1), behavior: behavior() });
+    };
+    railPrev.hidden = false;
+    railNext.hidden = false;
+    railPrev.addEventListener('click', function () { move(-1); });
+    railNext.addEventListener('click', function () { move(1); });
+    railTrack.addEventListener('scroll', function () {
+      if (!railTick) { railTick = true; window.requestAnimationFrame(railEdges); }
+    }, { passive: true });
+    window.addEventListener('resize', railEdges);
+    if (filterBar) filterBar.hidden = false;
+
+    // The new pieces, from the first screen's « Nouveautés » or an address ending in #nouveautes.
+    var showNew = function (animate) {
+      pick('new', { animate: animate });
+      window.requestAnimationFrame(function () { bringUnderGuide(filterBar || rail, 18); });
+    };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-show-new]'), function (link) {
+      link.addEventListener('click', function (event) {
         event.preventDefault();
-        select(target, { animate: true, focus: true });
+        if (history.replaceState) history.replaceState(null, '', '#nouveautes');
+        showNew(true);
       });
     });
-    // /#chemins and /#creations, the homepage's older addresses, still open the right way in.
-    var fromHash = function () {
-      for (var i = 0; i < panels.length; i++) if (panels[i] && '#' + panels[i].id === location.hash) return i;
-      return -1;
-    };
-    tablist.hidden = false;
-    var start = fromHash();
-    select(start > -1 ? start : 0);
-    if (start > -1) window.requestAnimationFrame(function () { bringUnderGuide(tablist); });
-    window.addEventListener('hashchange', function () {
-      var index = fromHash();
-      if (index > -1) { select(index, { animate: true }); bringUnderGuide(tablist); }
-    });
+    if (location.hash === '#nouveautes') showNew(false); else pick('all');
+    window.addEventListener('hashchange', function () { if (location.hash === '#nouveautes') showNew(true); });
   }
 
   /* ---------------- The clients' messages, one at a time ---------------- */
