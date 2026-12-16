@@ -6,7 +6,11 @@
 
 /* Product pages: a cream buy area with the leaf behind it, Rayda's description on forest, related pieces on beige. */
 .s-product{background:var(--cream)}
-.s-pdp{--pdp-side:max(var(--gutter),calc((100vw - 1440px)/2));position:relative;isolation:isolate}
+/* z-index (15 December 2026, night): the phone's buy bar is fixed inside this section, so it can only be as high as the
+   section; without one, the pieces and the footer that follow were drawn over it near the end of the page. */
+.s-pdp{--pdp-side:max(var(--gutter),calc((100vw - 1440px)/2));position:relative;isolation:isolate;z-index:3}
+/* and the footer's last lines scroll clear of it on phones */
+@media(max-width:700px){body:has(.s-mobile-buybar) .g-footer{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
 .s-pdp::before{content:"";position:absolute;z-index:-1;pointer-events:none;top:70px;right:0;width:min(470px,42vw);aspect-ratio:420/610;background:var(--leaf-cream) no-repeat center/contain}
 [dir="rtl"] .s-pdp::before{right:auto;left:0;transform:scaleX(-1)}
 .s-pdp:has(>.s-story){padding-bottom:0}

@@ -176,3 +176,18 @@ Aymen, after seeing the pictures (« you did a great job overall »): he still d
   1. The files as they were are in `backups/before-ux-shop-first-2026-12-15/`. Copy them back over `src/` and `test/`, delete `flow.css`, `tabbar.css`, `src/tab-bar.mjs` and `src/tabbar.js`, and take the four new names out of `src/build-guidance.mjs` and `scripts/check-syntax.mjs`.
   2. Or, since all of this is its own branch: `git checkout main` (and `git branch -D ux-shop-first` to drop it).
 - Then run `node build.mjs`, then `git checkout -- index.html`, then `npm test`.
+
+## Coaching in one session, and the phone's buy bar (15 December 2026, night)
+
+- **Coaching:** Aymen: « The coaching is 1 hour and a half, and it's 100 dinars per session. » One session now, 1 h 30 at
+  100 TND (`SESSION` in `src/coaching-core.js`); settings saved before, which list 30 minutes and 1 hour, take it
+  instead (`currentSessions`), on the server, the page and the admin. The coaching page (its first lines show the price
+  Rayda sets), the booking's first step, the homepage's door, the offers, the banner, Rayda's messages and the e-mails
+  say 1 h 30 (« ساعة ونصف »). The admin's panel is « Séance et tarif ». Functions rebuilt.
+- **The buy bar on phones:** near the end of a product page, the pieces of « Dans le même esprit » and the footer's last
+  lines were drawn over the bar, so it looked see-through. The bar is fixed inside the product section, which keeps its
+  own layer (for the leaf behind it): that section now sits above what follows (`z-index:3` on `.s-pdp`, `layers.css`),
+  and the footer leaves room for the bar on phones.
+- Checks: 52/52, backend 28/28, functions 50/50, QA on the homepages, the coaching pages and two product pages at five
+  widths, and the bar probed at eight points down two product pages.
+- To undo: `git revert` the two commits. Backups: `backups/before-coaching-90-2026-12-15/`, `backups/before-buybar-2026-12-15/`.
