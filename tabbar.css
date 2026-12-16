@@ -23,8 +23,26 @@
    - the glass has a light along its top edge and a shade along its bottom one, so it reads as a pane with a thickness;
    - each icon of the header can be hit a little above and below its round, there are four tabs and four icons, and
      the bar at the bottom and the basket at the top are where phone apps keep them.
-   Phones only: tablets and computers keep their header. The brand's colours and typefaces only. To undo: UX_UPDATE.md. */
+   Phones only: tablets and computers keep their header layout. The brand's colours and typefaces only. To undo:
+   UX_UPDATE.md.
+   Tablets and computers, that night: the header's controls lose their outlines and the Boutique button its light-green
+   fill that turned white when pointed at. The language, the networks and the basket are plain words with their sage
+   icon, lit by a faint tint when pointed at; Boutique is a small leaf of sage tint, the same shape as the site's
+   buttons, never white. */
 .g-tabbar,.g-avis-link{display:none}
+@media(min-width:701px){
+  .g-header .g-header-actions{gap:2px}
+  .g-header .g-header-actions>:is(.g-lang-switch,.s-selection-toggle,.g-menu-toggle),.g-header .g-header-actions .g-social-toggle{border-color:transparent;border-radius:12px;background:transparent;color:var(--cream);-webkit-tap-highlight-color:transparent}
+  @media(hover:hover) and (pointer:fine){.g-header .g-header-actions>:is(.g-lang-switch,.s-selection-toggle,.g-menu-toggle):hover,.g-header .g-header-actions .g-social-toggle:hover{border-color:transparent;background:color-mix(in srgb,var(--cream) 9%,transparent);color:var(--cream)}}
+  .g-header .g-header-actions .g-social-toggle[aria-expanded="true"],.g-header .g-header-actions>.g-menu-toggle[aria-expanded="true"]{border-color:transparent;background:color-mix(in srgb,var(--cream) 11%,transparent);color:var(--cream)}
+  .g-header .g-header-actions>.s-selection-toggle [data-selection-count]{background:var(--sage);color:var(--forest)}
+  .g-header .g-header-actions>.s-selection-toggle [data-count="0"]{background:color-mix(in srgb,var(--cream) 14%,transparent);color:var(--cream)}
+  .g-header .g-header-actions>.g-shop-toggle{margin-inline-start:8px;padding-inline:16px 12px;border:0;border-radius:6px;border-start-start-radius:18px;border-end-end-radius:18px;background:color-mix(in srgb,var(--sage) 17%,transparent);color:var(--cream);-webkit-tap-highlight-color:transparent;transition:background-color .2s ease,border-start-start-radius .45s var(--ease-out,ease-out),border-start-end-radius .45s var(--ease-out,ease-out),border-end-start-radius .45s var(--ease-out,ease-out),border-end-end-radius .45s var(--ease-out,ease-out),transform .4s var(--ease-spring,cubic-bezier(.3,1.5,.5,1))}
+  .g-header .g-header-actions>.g-shop-toggle svg{color:var(--sage)}
+  @media(hover:hover) and (pointer:fine){.g-header .g-header-actions>.g-shop-toggle:hover{background:color-mix(in srgb,var(--sage) 27%,transparent);color:var(--cream);border-start-start-radius:6px;border-end-end-radius:6px;border-start-end-radius:18px;border-end-start-radius:18px}}
+  .g-header .g-header-actions>.g-shop-toggle[aria-expanded="true"]{background:color-mix(in srgb,var(--sage) 30%,transparent);color:var(--cream)}
+  .g-header .g-header-actions>.g-shop-toggle:active{transform:scale(.95,.9);transition-duration:.2s,.45s,.45s,.45s,.45s,70ms}
+}
 @media(max-width:700px){
   /* The phone's header */
   .g-header .g-header-actions{display:flex;align-items:center;gap:1px;margin-inline-start:auto;padding:3px;border:1px solid color-mix(in srgb,var(--cream) 16%,transparent);border-radius:999px;background:color-mix(in srgb,var(--cream) 6%,transparent)}

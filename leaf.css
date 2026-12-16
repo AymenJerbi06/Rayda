@@ -75,6 +75,7 @@ html.lf-intro .lf-curtain .lf-leaf{opacity:0;animation:lf-open 360ms var(--lf-sp
    opens, then sways in a light breeze with a gust now and then, and answers the visitor (pointer, tap, scroll).
    It brightens a little while it is stirred: --lf-glow goes from 0 to 1. The hover sway of motion.css is not needed. */
 .g-hero-text .g-botanical.lf-alive{opacity:calc(.07 + var(--lf-glow,0) * .055)}
+.h-front .g-botanical.lf-alive{opacity:calc(.07 + var(--lf-glow,0) * .055)}
 .g-botanical svg.lf-live{animation:none!important}
 .lf-live{--lf-grow:1150ms}
 .lf-live.lf-grow .lf-stem{animation-delay:var(--lf-delay,0ms)}

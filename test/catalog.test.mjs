@@ -109,18 +109,19 @@ test("the first screen is light (15 December 2026, evening); Rayda's welcome sta
   const previous = await readFile(path.join(root,'backups/issolatej-before-products-2026-10-08/guidance-pages.mjs'),'utf8');
   const current = await readFile(path.join(root,'src/guidance-pages.mjs'),'utf8');
   const currentAr = await readFile(path.join(root,'src/guidance-pages-ar.mjs'),'utf8');
-  const hero = text => text.match(/const home = `(<section class="g-hero">[\s\S]*?<\/section>)/)[1];
-  // 15 December 2026, evening (Aymen: "the very first section should be less information"): the title, one line and two
-  // buttons (« Voir la boutique », « Nouveautés »), then her photo and the sprig. The set of four moved to « Bienvenue
-  // dans ma boutique » under it, and her welcome to « Le mot de Rayda », after the shop, every word she sent on
-  // 15 November kept.
-  assert.ok(hero(current).includes('<h1 data-reveal><span>Des créations</span><span class="g-hero-accent">pour votre énergie.</span></h1>'));
-  assert.ok(hero(currentAr).includes('<h1 data-reveal><span>إبداعات</span><span class="g-hero-accent">من أجل طاقتكم.</span></h1>'));
+  const hero = text => text.match(/const home = `(<section class="h-front"[\s\S]*?<\/section>)/)[1];
+  // 15 December 2026, evening (Aymen: "the very first section should be less information"): the title, one line and
+  // « Voir la boutique », then her photo. The set of four moved to « Bienvenue dans ma boutique » under it, and her
+  // welcome to « Le mot de Rayda », after the shop, every word she sent on 15 November kept. That night (« organise it
+  // better, on phones first »): her photo in a leaf-shaped plate, the new pieces on it, the living leaf behind the words.
+  assert.ok(hero(current).includes('<h1 id="h-front-title"><span>Des créations</span><span class="h-front-accent">pour votre énergie.</span></h1>'));
+  assert.ok(hero(currentAr).includes('<h1 id="h-front-title"><span>إبداعات</span><span class="h-front-accent">من أجل طاقتكم.</span></h1>'));
   for (const [text, lang] of [[current, 'fr'], [currentAr, 'ar']]) {
-    assert.ok(hero(text).includes("</p>${heroActions('" + lang + "')}</div><div class=\"g-hero-photo\">"), lang + ': the title, its line and the two buttons, then her photo');
-    assert.ok(hero(text).endsWith(' fetchpriority="high" /></div>${heroSprig}</section>'), lang + ': her photo, then the sprig');
-    assert.doesNotMatch(hero(text), /Shortcuts|data-welcome|h-hero-voice/, lang + ': nothing more in the first screen');
-    assert.ok(text.includes("${heroSprig}</section>\n  ${homeGuide('" + lang + "')}\n  ${welcomeChapter('" + lang + "')}\n  ${shopChapter('" + lang + "', "), lang + ': then the welcome, then the shop');
+    assert.ok(hero(text).includes('<div class="g-botanical h-front-leaf" aria-hidden="true">${leaf}</div>'), lang + ': the living leaf behind the words');
+    assert.ok(hero(text).includes("</p>${heroActions('" + lang + "')}</div><div class=\"h-portrait\"><div class=\"h-portrait-plate\"><img src=\"${picture}\""), lang + ': the title, its line and the button, then her photo');
+    assert.ok(hero(text).endsWith(" fetchpriority=\"high\" /></div>${newCard('" + lang + "', shopProducts(catalog))}</div></section>"), lang + ': her photo, then the new pieces on it');
+    assert.doesNotMatch(hero(text), /Shortcuts|data-welcome|h-hero-voice|heroSprig/, lang + ': nothing more in the first screen');
+    assert.ok(text.includes("</div></section>\n  ${homeGuide('" + lang + "')}\n  ${welcomeChapter('" + lang + "')}\n  ${shopChapter('" + lang + "', "), lang + ': then the welcome, then the shop');
   }
   assert.ok(current.includes("${wordChapter('fr', 'Bienvenue dans l’espace dédié à votre évolution.<br />Plus qu’une simple boutique, cet univers est le compagnon de votre changement… Découvrez une collection unique de produits que j’ai personnellement conçus pour répondre à vos aspirations profondes… éveiller votre potentiel… et élever vos vibrations au quotidien.<br />Osez le changement… Renouvelez votre énergie.<br />Votre voyage vers la meilleure version de vous-même commence ici.', brand)}"));
   assert.ok(currentAr.includes("${wordChapter('ar', 'هذا الفضاء هو رفيقك في رحلة التطور و التغيير و ذلك عبر منتجات متنوعة صممتُها لتلامس احتياجاتك الحقيقية وتفتح لك آفاقاً جديدة لرفع ذبذباتك و مساعدتك على ان تكون في نسخة أفضل… خُذ بالأسباب… جدّد طاقتك… ودع رحلة التحول الإيجابي تبدأ من هنا.', brand)}"));
@@ -410,11 +411,17 @@ test("the language switch on French pages reads عر in Arabic letters, in the s
 test("the homepage keeps Rayda's own photo as it is and styles only its frame", async () => {
   for (const page of ['index.html', 'ar/index.html']) {
     const html = await readFile(path.join(root, 'dist', page), 'utf8');
-    assert.match(html, /<div class="g-hero-photo"><img src="\/assets\/brand\/rayda\.jpg"/, page);
+    // Since 15 December 2026 (night) her photo sits in the first screen's leaf-shaped plate.
+    assert.match(html, /<div class="h-portrait-plate"><img src="\/assets\/brand\/rayda\.jpg"/, page);
   }
   const css = (await readFile(path.join(root, 'layers.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
   assert.match(css, /\.g-hero-photo\{[^}]*border-inline-start:16px solid var\(--cream\);margin-inline-start:-16px/);
   assert.doesNotMatch(css, /\.g-hero-photo img/);
+  // The plate only frames and moves the photo: no filter changes her picture.
+  const flow = (await readFile(path.join(root, 'flow.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const plateImage = flow.match(/\.h-portrait-plate img\{([^}]*)\}/)[1];
+  assert.match(plateImage, /object-fit:cover/);
+  assert.doesNotMatch(plateImage, /filter/);
 });
 
 test("product photos keep their size and crop: the main photo is shown whole and only its corners are rounded", async () => {
@@ -1109,6 +1116,8 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
   assert.match(js, /visibilitychange/);
   assert.match(js, /root\.classList\.remove\('lf-arrive', 'lf-intro'\)/);
   assert.match(css, /\.g-hero-text \.g-botanical\.lf-alive\{opacity:calc\(\.07 \+ var\(--lf-glow,0\) \* \.055\)\}/);
+  assert.match(css, /\.h-front \.g-botanical\.lf-alive\{opacity:calc\(\.07 \+ var\(--lf-glow,0\) \* \.055\)\}/);
+  assert.match(js, /document\.querySelector\('\.h-front \.g-botanical, \.g-hero-text \.g-botanical'\)/);
   // The first screen (home.css, homepage only): a size smaller, and on phones Rayda's photo beside the title, so the
   // text and her photo are seen together on every screen. The hero's own markup is the locked one (test above).
   const home = await readFile(path.join(root, 'home.css'), 'utf8');
@@ -1187,11 +1196,12 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
   if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
   for (const file of ['dist/index.html', 'dist/ar/index.html']) {
     const html = await readFile(path.join(root, file), 'utf8');
-    assert.ok(html.includes('<div class="g-botanical" aria-hidden="true"><svg viewBox="0 0 420 610" fill="none" aria-hidden="true">'), file + ': the still drawing is in the page; the script brings it to life');
+    assert.ok(html.includes('<div class="g-botanical h-front-leaf" aria-hidden="true"><svg viewBox="0 0 420 610" fill="none" aria-hidden="true">'), file + ': the still drawing is in the page; the script brings it to life');
     assert.ok(html.includes("d.classList.add('lf-intro')"), file);
-    // Since 15 December 2026 (evening): the title, its line and the two buttons, then her photo; the set of four in the
-    // section under the first screen.
-    assert.match(html, /<p class="h-hero-lead"[^>]*>[^<]*<\/p><div class="h-hero-actions" [^>]*><a class="g-button h-hero-shop" href="[^"]+">[^<]+<span aria-hidden="true">↗<\/span><\/a><a class="h-hero-new" href="#nouveautes" data-show-new aria-label="[^"]+">[\s\S]*?<\/a><\/div><\/div><div class="g-hero-photo">/, file + ': the title, then the two buttons');
+    // Since 15 December 2026 (evening): the title, its line and the button, then her photo; the set of four in the
+    // section under the first screen. That night: the new pieces on her photo, their three photos fanned.
+    assert.match(html, /<p class="h-front-lead">[^<]*<\/p><div class="h-front-actions"><a class="g-button h-hero-shop" href="[^"]+">[^<]+<span aria-hidden="true">↗<\/span><\/a><\/div><\/div><div class="h-portrait">/, file + ': the title, then the button');
+    assert.match(html, /<a class="h-new-card" href="#nouveautes" data-show-new aria-label="[^"]+"><span class="h-new-thumbs" aria-hidden="true">(<img src="\/assets\/products\/organized\/480\/[^"]+" alt="" width="96" height="96" decoding="async" style="--i:\d" \/>){3}<\/span>/, file + ': the three new pieces on her photo');
     assert.match(html, /<section class="h-hello" id="bienvenue"[^>]*>[\s\S]*?<nav class="h-offers" /, file + ': the set of four in the welcome');
   }
 });
@@ -1239,7 +1249,9 @@ test("the first screen, checked against the design skills: there from the first 
   assert.ok(wordChapter('ar', 'أول… خُذ آخر.', 'Issolatej').includes('<p class="h-word-middle">أول…</p><p class="h-word-closing">خُذ آخر.</p>'));
   for (const [file, lang] of [['src/guidance-pages.mjs', 'fr'], ['src/guidance-pages-ar.mjs', 'ar']]) {
     const page = await readFile(path.join(root, file), 'utf8');
-    assert.ok(page.includes("${heroSprig}</section>\n  ${homeGuide('" + lang + "')}"), file);
+    assert.ok(page.includes("shopProducts(catalog))}</div></section>\n  ${homeGuide('" + lang + "')}"), file);
+    // Since 15 December 2026 (night) the first screen has nothing that waits to be revealed: it is there from the start.
+    assert.doesNotMatch(page.match(/const home = `(<section class="h-front"[\s\S]*?<\/section>)/)[1], /data-reveal/, file);
   }
   // "Lire tout le mot de Rayda": a 44 px target, only as wide as its words; opened, the rest eases in; the keyboard's
   // focus drawn in light green; no last word alone on a line; "Bientôt" readable; the sprig rests out of sight.
@@ -1401,10 +1413,21 @@ test("what matters stands out the same way on every page: one main button, one s
   const css = (await readFile(path.join(root, 'standout.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(css, /font-family|font\s*:/, 'the same typefaces');
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgb\(/i, 'only the brand’s colour variables');
-  assert.ok(css.includes('.g-button{--btn-shadow:var(--sage);'), 'the main action: forest with a sage shadow');
-  assert.ok(css.includes('.s-mobile-buybar) .g-button{--btn-shadow:var(--cream);border-color:var(--sage);background:var(--sage);color:var(--forest)}'), 'on the forest: sage with a cream shadow');
-  assert.ok(css.includes('.s-choice input:checked+span{border-color:var(--forest);background:var(--forest);color:var(--cream);'), 'the chosen option');
-  assert.ok(css.includes('.g-hero>.g-hero-photo{border-start-end-radius:var(--soft-r);border-end-end-radius:var(--soft-r);border-end-start-radius:var(--soft-r)}'), 'her photo on phones: no sharp corner');
+  // That night (Aymen: no « highlight » under the buttons, nothing turning light green then white): a leaf, with no
+  // block of colour under it, its arrow in a small round; sage with forest letters on the forest sections.
+  assert.ok(css.includes('.g-button{--btn-bg:var(--forest);--btn-ink:var(--cream);'), 'the main action: a forest leaf');
+  assert.match(css, /\.g-button\{[^}]*border-start-start-radius:var\(--leaf-r\);border-end-end-radius:var\(--leaf-r\);/, 'two opposite corners rounded');
+  assert.doesNotMatch(css, /--btn-shadow|\d+px \* var\(--dx\)\) \d+px 0/, 'no hard block of colour under any button or choice');
+  assert.ok(css.includes('.s-mobile-buybar) .g-button{--btn-bg:var(--sage);--btn-ink:var(--forest);'), 'on the forest: a sage leaf');
+  assert.doesNotMatch(css, /background:var\(--(paper|cream)\)/, 'nothing turns white or cream when pointed at');
+  // Hover only with a mouse: once the @media(hover:hover) and (pointer:fine) blocks, the touch screens' block (which
+  // keeps a tapped button in its own colours, over older rules) and the reduced-motion resets are set aside, no :hover
+  // is left (a finger leaves nothing lit behind it).
+  assert.ok(css.includes('@media(hover:none){\n  html body .g-button.g-button:hover{border-color:transparent;background:var(--btn-bg);color:var(--btn-ink);'), 'a tapped button keeps its colours on a phone');
+  const without = (text, head) => { let out = text, i; while ((i = out.indexOf(head)) >= 0) { let depth = 0, j = out.indexOf('{', i); for (; j < out.length; j++) { if (out[j] === '{') depth++; else if (out[j] === '}' && --depth === 0) break; } out = out.slice(0, i) + out.slice(j + 1); } return out; };
+  assert.doesNotMatch(without(without(without(css, '@media(hover:hover) and (pointer:fine)'), '@media(hover:none)'), '@media(prefers-reduced-motion:reduce)'), /:hover/, 'hover only with a mouse');
+  assert.ok(css.includes('.s-choice input:checked+span{border-color:var(--forest);background:var(--forest);color:var(--cream);box-shadow:none}'), 'the chosen option: forest, nothing under it');
+  assert.ok(css.includes(':is(.h-needs a,.h-filters [data-filter],.h-chip,.s-collections a,.s-feature-filters button):not([aria-pressed="true"]):not([aria-current]):not(.is-active){border-color:transparent;background:color-mix(in srgb,var(--forest) 7%,transparent);'), 'chips are tints, never white');
   assert.match(css, /@media\(prefers-reduced-motion:reduce\)/);
   if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
   for (const file of ['index.html', 'ar/index.html', 'products/collier-cle/index.html', 'ar/products/collier-cle/index.html', 'checkout/index.html', 'coaching/index.html', 'contact/index.html']) {
@@ -1494,12 +1517,41 @@ test("the homepage in a visitor's order and a bar at the bottom of phones (15 De
   await access(path.join(root, 'dist/flow.css'));
   await access(path.join(root, 'dist/tabbar.css'));
   await access(path.join(root, 'dist/src/tabbar.js'));
-  // The first screen's « Nouveautés » says how many new pieces there are, and they are marked in the shop's row.
+  // The first screen's « Nouveautés » (since that night, on her photo) says how many new pieces there are and shows
+  // their photos, and they are marked in the shop's row.
   const { newArrivals } = await import('../src/home-chapters.mjs');
   for (const id of newArrivals) assert.ok(catalog.products.some(p => p.id === id), id);
   const home = await page('');
   assert.ok(home.includes(`aria-label="Nouveautés : ${newArrivals.length} nouvelles pièces"`));
-  assert.ok(home.includes(`<b class="h-hero-new-count">${newArrivals.length}</b>`));
+  assert.ok(home.includes(`<span class="h-new-words"><b>Nouveautés</b><small>${newArrivals.length} nouvelles pièces</small></span>`));
+  assert.ok((await page('ar')).includes('<span class="h-new-words"><b>جديد المتجر</b><small>3 قطع جديدة</small></span>'));
+  for (const id of newArrivals) {
+    const product = catalog.products.find(p => p.id === id);
+    assert.ok(home.includes('<img src="' + product.images[product.coverImageIndex || 0].src.replace('/organized/', '/organized/480/') + '" alt="" width="96" height="96"'), id + ': its photo on the card');
+  }
   assert.equal((home.match(/<span class="h-piece-new">/g) || []).length, newArrivals.length);
   assert.equal(((await page('ar')).match(/<span class="h-piece-new">/g) || []).length, newArrivals.length);
+});
+
+test("« Qui est Rayda ? » is a story in five parts you move through with a button, every word of hers kept (15 December 2026, night)", async () => {
+  // Aymen: « a section where you keep pressing a button to keep reading, so the reader is never bored ».
+  const { raydaStory } = await import('../src/home-chapters.mjs');
+  for (const [file, lang] of [['src/guidance-pages.mjs', 'fr'], ['src/guidance-pages-ar.mjs', 'ar']]) {
+    const shell = await readFile(path.join(root, file), 'utf8');
+    assert.ok(shell.includes("${raydaStory('" + lang + "', { eyebrow: "), file);
+    assert.doesNotMatch(shell, /class="g-about h-chapter h-rayda"/, file + ': the old section of paragraphs is gone');
+  }
+  const story = raydaStory('fr', { eyebrow: 'E', title: 'T', quote: 'Q', mission: 'M', methodTitle: 'MT', methodText: 'MX', pillars: [['P1', 'X1', '<svg></svg>'], ['P2', 'X2', '<svg></svg>']], aboutHref: '/a-propos/', aboutLabel: 'A', picture: '/p.jpg', alt: 'alt' });
+  assert.equal((story.match(/<li class="h-story-step" data-story-step /g) || []).length, 5, 'five parts');
+  assert.equal((story.match(/<button type="button" class="h-story-leaf" data-story-go="\d"/g) || []).length, 5, 'five leaves on the stem');
+  assert.ok(story.includes('<blockquote>Q</blockquote>') && story.includes('>M</p>') && story.includes('<h3>MT</h3>') && story.includes('<h3>P1</h3>') && story.includes('<h3>P2</h3>'));
+  assert.ok(story.includes('data-story-stem hidden') && story.includes('data-story-nav hidden'), 'without scripts, the parts simply follow one another');
+  assert.ok(story.includes('<button type="button" class="g-button h-story-next" data-story-next>Suivant <span aria-hidden="true">↗</span></button>'));
+  if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
+  const fr = await readFile(path.join(root, 'dist/index.html'), 'utf8');
+  for (const text of ['Passionnée par le savoir et fondatrice de la marque I$$OLATEJ depuis 2017… l’une de mes missions de vie est de vous aider à développer la meilleure version de vous-même.', 'Composer pour vous, pas pour tout le monde.', 'Chaque création Issolatej part d’un échange, pas d’un catalogue.', 'Une lecture unique à chaque personne', 'Des traditions anciennes, pensées pour aujourd’hui', 'Reiki, récitations coraniques, lecture énergétique', '<a class="g-button" href="/a-propos/">Découvrir son parcours <span aria-hidden="true">↗</span></a>']) assert.ok(fr.includes(text), text);
+  const ar = await readFile(path.join(root, 'dist/ar/index.html'), 'utf8');
+  for (const text of ['شغوفة بالمعرفة و صاحبة براند I$$OLATEJ منذ سنة 2017… من بين رسائلي في الحياة مساعدتك على تطوير نسختك.', 'نُركّب من أجلكم، لا من أجل الجميع.', 'قراءة فريدة لكل شخص', 'تقاليد قديمة، بروح اليوم', 'اكتشفوا مسارها']) assert.ok(ar.includes(text), text);
+  const js = await readFile(path.join(root, 'src/home.js'), 'utf8');
+  for (const piece of ["story.querySelector('[data-story-next]')", "storyShow(storyAt + 1)", "touchend", "ArrowRight", "IntersectionObserver"]) assert.ok(js.includes(piece), piece);
 });

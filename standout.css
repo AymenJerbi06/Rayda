@@ -1,37 +1,75 @@
 /* ---------- What matters stands out, the same way on every page (15 December 2026) ----------
    Aymen, after his meeting with Rayda: on a product page the buy button was « just a button »; the buttons, the
    options and the important things did not stand out; and on phones her photo mixed a big round corner, soft ones and
-   sharp ones. One way for each, on every page and at every width, loaded last:
-   - The main action is forest with cream letters and a hard sage shadow under it (the user's house trait). On the
-     forest sections it turns sage with forest letters and a cream shadow. Pointing lifts it; pressing sinks it onto its
-     shadow. It was green with sage letters on computers and forest on phones, and on some forest sections green on
-     forest, which hardly showed.
-   - A second action is an outline in forest, with no shadow.
-   - Choices (a length, a colour, a format, how to pay) are taller, clearly outlined, and the chosen one is forest
-     with the same sage shadow as the main action.
+   sharp ones. One way for each, on every page and at every width, loaded last.
+   That night he did not like how the buttons were « highlighted »: a hard block of colour under them, and buttons that
+   turned light green, then white, when pointed at or tapped. So, since that night:
+   - The main action is a leaf: two opposite corners rounded, the other two almost square, with no block of colour
+     under it, and its arrow in a small round at its end. Forest with cream letters on the creams; sage with forest
+     letters on the forest. Pointed at with a mouse, the leaf turns (its round corners change sides), its colour deepens
+     a little and the arrow leaves and comes back; pressed, it squashes and springs back. It never turns white, and a
+     finger leaves nothing lit behind it.
+   - A second action is the same leaf, tinted, with no outline.
+   - Choices (a length, a colour, a format, how to pay) stay outlined, on a tint instead of white; the chosen one is
+     forest with the site's small leaf, with no block of colour under it.
+   - Chips (the families, the needs, the chapters, the Boutique's collections) are tints, never white, with no
+     outline; the chosen one is forest.
    - Photos keep one large rounded corner, their signature, and the other corners are soft: never a sharp corner
      inside the page (a corner at the screen's edge stays square).
-   Only the brand's colours and the same typefaces. To undo: take this file's <link> out of the two page shells
-   (src/guidance-pages.mjs and src/guidance-pages-ar.mjs) and out of build-guidance.mjs's list. */
-:root{--dx:1;--soft-r:clamp(16px,2.6vw,24px)}
+   Only the brand's colours and the same typefaces. To undo: UX_UPDATE.md. */
+:root{--dx:1;--soft-r:clamp(16px,2.6vw,24px);--arrow-mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17 17 7M9 7h8v8'/%3E%3C/svg%3E")}
 [dir="rtl"]{--dx:-1}
 
-/* The main action */
-.g-button{--btn-shadow:var(--sage);min-height:52px;padding:13px 26px;border:2px solid var(--forest);border-radius:12px;background:var(--forest);color:var(--cream);font-weight:700;box-shadow:calc(4px * var(--dx)) 4px 0 var(--btn-shadow);transition:transform .16s ease,box-shadow .16s ease,background-color .16s ease,color .16s ease,border-color .16s ease}
-.g-button:hover{border-color:var(--green);background:var(--green);color:var(--cream);transform:translate(calc(-1px * var(--dx)),-1px);box-shadow:calc(6px * var(--dx)) 6px 0 var(--btn-shadow)}
-.g-button:active{transform:translate(calc(3px * var(--dx)),3px);box-shadow:calc(1px * var(--dx)) 1px 0 var(--btn-shadow);transition-duration:60ms}
+/* The main action: a leaf */
+.g-button{--btn-bg:var(--forest);--btn-ink:var(--cream);--btn-over:var(--green);--btn-glow:color-mix(in srgb,var(--cream) 14%,transparent);--btn-drop:color-mix(in srgb,var(--forest) 70%,transparent);--chip:color-mix(in srgb,var(--cream) 16%,transparent);--chip-ink:var(--cream);--chip-over:var(--cream);--chip-ink-over:var(--forest);--leaf-r:22px;--leaf-r2:7px;position:relative;gap:14px;min-height:54px;padding:8px 26px;border:0;border-radius:var(--leaf-r2);border-start-start-radius:var(--leaf-r);border-end-end-radius:var(--leaf-r);background:var(--btn-bg);color:var(--btn-ink);font-weight:700;box-shadow:inset 0 1px 0 var(--btn-glow),0 12px 24px -16px var(--btn-drop);-webkit-tap-highlight-color:transparent;transition:background-color .2s ease,color .2s ease,box-shadow .2s ease,transform .45s var(--ease-spring,cubic-bezier(.3,1.5,.5,1)),border-start-start-radius .5s var(--ease-out,ease-out),border-start-end-radius .5s var(--ease-out,ease-out),border-end-start-radius .5s var(--ease-out,ease-out),border-end-end-radius .5s var(--ease-out,ease-out)}
+.g-button:has(>span[aria-hidden]:last-child){padding-inline-end:8px}
+/* Its arrow, in a small round at its end (the same arrow as the pieces' cards) */
+.g-button>span[aria-hidden]:last-child{position:relative;display:inline-grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:var(--chip);color:transparent;font-size:0;line-height:0;overflow:hidden;transform:none;animation:none;transition:background-color .2s ease}
+.g-button>span[aria-hidden]:last-child::before{content:"";position:absolute;inset:0;width:15px;height:15px;margin:auto;background:var(--chip-ink);-webkit-mask:var(--arrow-mark) center/contain no-repeat;mask:var(--arrow-mark) center/contain no-repeat;transition:background-color .2s ease}
+[dir="rtl"] .g-button>span[aria-hidden]:last-child::before{scale:-1 1}
+@keyframes g-arrow-go{0%{translate:0 0;opacity:1}38%{translate:calc(var(--dx,1) * 15px) -15px;opacity:0}39%{translate:calc(var(--dx,1) * -15px) 15px;opacity:0}100%{translate:0 0;opacity:1}}
+@media(hover:hover) and (pointer:fine){
+  .g-button:hover{background:var(--btn-over);color:var(--btn-ink);border-start-start-radius:var(--leaf-r2);border-end-end-radius:var(--leaf-r2);border-start-end-radius:var(--leaf-r);border-end-start-radius:var(--leaf-r);box-shadow:inset 0 1px 0 var(--btn-glow),0 16px 28px -16px var(--btn-drop);transform:none}
+  .g-button:hover>span[aria-hidden]:last-child{background:var(--chip-over);animation:none}
+  .g-button:hover>span[aria-hidden]:last-child::before{background:var(--chip-ink-over);animation:g-arrow-go .52s var(--ease-in-out,ease-in-out)}
+}
+.g-button:active:not(:disabled){transform:scale(.97,.93);box-shadow:inset 0 1px 0 var(--btn-glow);transition-duration:.2s,.2s,.2s,70ms,.5s,.5s,.5s,.5s;transition-timing-function:ease,ease,ease,var(--ease-out,ease-out)}
 .g-button:focus-visible{outline:3px solid var(--sage);outline-offset:4px}
-.g-button:disabled,.g-button[aria-disabled="true"]{border-color:transparent;background:color-mix(in srgb,var(--forest) 42%,var(--cream));color:var(--paper);box-shadow:none;transform:none;cursor:not-allowed}
+.g-button:disabled,.g-button[aria-disabled="true"]{background:color-mix(in srgb,var(--forest) 42%,var(--cream));color:var(--paper);box-shadow:none;transform:none;cursor:not-allowed}
 /* On the forest sections */
-:is(.g-about,.g-work-detail,.g-work-reverse,.g-menu,.g-footer,.c-offer,.c-banner,.c-notify,.s-mobile-buybar) .g-button{--btn-shadow:var(--cream);border-color:var(--sage);background:var(--sage);color:var(--forest)}
-:is(.g-about,.g-work-detail,.g-work-reverse,.g-menu,.g-footer,.c-offer,.c-banner,.c-notify,.s-mobile-buybar) .g-button:hover{border-color:var(--cream);background:var(--cream);color:var(--forest)}
-:is(.g-about,.g-work-detail,.g-work-reverse,.g-menu,.g-footer,.c-offer,.c-banner,.c-notify,.s-mobile-buybar) .g-button:focus-visible{outline-color:var(--cream)}
+:is(.h-front,.h-rayda,.h-word,.g-about,.g-work-detail,.g-work-reverse,.g-menu,.g-footer,.c-offer,.c-banner,.c-notify,.s-mobile-buybar) .g-button{--btn-bg:var(--sage);--btn-ink:var(--forest);--btn-over:color-mix(in srgb,var(--sage) 82%,var(--cream));--btn-glow:color-mix(in srgb,var(--paper) 45%,transparent);--btn-drop:color-mix(in srgb,var(--forest) 95%,transparent);--chip:color-mix(in srgb,var(--forest) 13%,transparent);--chip-ink:var(--forest);--chip-over:var(--forest);--chip-ink-over:var(--sage);border-color:transparent;background:var(--btn-bg);color:var(--btn-ink)}
+@media(hover:hover) and (pointer:fine){:is(.h-front,.h-rayda,.h-word,.g-about,.g-work-detail,.g-work-reverse,.g-menu,.g-footer,.c-offer,.c-banner,.c-notify,.s-mobile-buybar) .g-button:hover{border-color:transparent;background:var(--btn-over);color:var(--btn-ink)}}
+:is(.h-front,.h-rayda,.h-word,.g-about,.g-work-detail,.g-work-reverse,.g-menu,.g-footer,.c-offer,.c-banner,.c-notify,.s-mobile-buybar) .g-button:focus-visible{outline-color:var(--cream)}
+/* Phones keep « hover » on whatever was just tapped, so older rules lit a tapped button green, or white on the forest
+   sections. There, a button keeps its own colours after the tap; pressing still squashes it. */
+@media(hover:none){
+  html body .g-button.g-button:hover{border-color:transparent;background:var(--btn-bg);color:var(--btn-ink);box-shadow:inset 0 1px 0 var(--btn-glow),0 12px 24px -16px var(--btn-drop);transform:none}
+  html body .g-button.g-button:hover>span[aria-hidden]:last-child{background:var(--chip);animation:none}
+  html body .g-button.g-button:hover>span[aria-hidden]:last-child::before{background:var(--chip-ink);animation:none}
+  html body .g-button.g-button:active:not(:disabled){transform:scale(.97,.93)}
+  html body .s-add-secondary.s-add-secondary:hover{border-color:transparent;background:color-mix(in srgb,var(--forest) 9%,transparent);color:var(--forest)}
+  html body .s-add-secondary.s-add-secondary:active{transform:scale(.97,.93)}
+  html body .g-text-link.g-text-link:hover{background:color-mix(in srgb,currentColor 9%,transparent)}
+}
 /* The header's small buttons stay as they are: the header is for finding one's way. */
 .g-header .g-button{box-shadow:none;transform:none}
 
-/* A second action */
-.s-add-secondary{min-height:52px;border:2px solid var(--forest);border-radius:12px;background:transparent;color:var(--forest);font-weight:700}
-.s-add-secondary:hover{border-color:var(--forest);background:color-mix(in srgb,var(--sage) 38%,transparent);color:var(--forest);transform:none}
+/* A second action: the same leaf, tinted */
+.s-add-secondary{min-height:52px;border:0;border-radius:7px;border-start-start-radius:22px;border-end-end-radius:22px;background:color-mix(in srgb,var(--forest) 9%,transparent);color:var(--forest);font-weight:700;-webkit-tap-highlight-color:transparent;transition:background-color .2s ease,transform .45s var(--ease-spring,cubic-bezier(.3,1.5,.5,1))}
+@media(hover:hover) and (pointer:fine){.s-add-secondary:hover{background:color-mix(in srgb,var(--forest) 15%,transparent);color:var(--forest);transform:none}}
+.s-add-secondary:active{background:color-mix(in srgb,var(--forest) 15%,transparent);transform:scale(.97,.93);transition-duration:.2s,70ms}
+
+/* Second links (« Découvrir les formations », « Demander conseil », « Écrire à Rayda »…): the same leaf, tinted with
+   their own colour, with no outline */
+.g-text-link{border:0;border-radius:6px;border-start-start-radius:18px;border-end-end-radius:18px;background:color-mix(in srgb,currentColor 9%,transparent);-webkit-tap-highlight-color:transparent}
+@media(hover:hover) and (pointer:fine){.g-text-link:hover{background:color-mix(in srgb,currentColor 15%,transparent)}}
+.h-ask{border:0;border-radius:6px;border-start-start-radius:18px;border-end-end-radius:18px;background:color-mix(in srgb,var(--forest) 8%,transparent);-webkit-tap-highlight-color:transparent}
+@media(hover:hover) and (pointer:fine){.h-ask:hover{background:color-mix(in srgb,var(--forest) 14%,transparent)}}
+
+/* Chips: tints, never white, no outline; the chosen one is forest */
+:is(.h-needs a,.h-filters [data-filter],.h-chip,.s-collections a,.s-feature-filters button):not([aria-pressed="true"]):not([aria-current]):not(.is-active){border-color:transparent;background:color-mix(in srgb,var(--forest) 7%,transparent);box-shadow:none}
+@media(hover:hover) and (pointer:fine){:is(.h-needs a,.h-filters [data-filter],.h-chip,.s-collections a,.s-feature-filters button):not([aria-pressed="true"]):not([aria-current]):not(.is-active):hover{border-color:transparent;background:color-mix(in srgb,var(--forest) 13%,transparent);color:var(--forest)}}
+:is(.h-needs a,.h-filters [data-filter],.h-chip,.s-collections a,.s-feature-filters button){-webkit-tap-highlight-color:transparent}
 
 /* The product page: the price, the choices and the buy button come first */
 .s-pdp .s-price,.s-product-copy .s-price{color:var(--forest)}
@@ -41,19 +79,16 @@
 .s-choices legend{margin-bottom:12px;font-size:13.5px;font-weight:700;color:var(--forest);letter-spacing:.02em}
 [dir="rtl"] .s-choices legend{font-size:15px;letter-spacing:0}
 .s-choice-list{gap:10px}
-.s-choice span{min-height:48px;padding:11px 20px;border-width:1.5px;border-color:color-mix(in srgb,var(--forest) 40%,transparent);background:var(--petal);color:var(--forest);font-size:14px;font-weight:600}
-.s-choice:hover span{border-color:var(--forest);background:var(--paper)}
-.s-choice input:checked+span{border-color:var(--forest);background:var(--forest);color:var(--cream);box-shadow:calc(3px * var(--dx)) 3px 0 var(--sage)}
+.s-choice span{min-height:48px;padding:11px 20px;border-width:1.5px;border-color:color-mix(in srgb,var(--forest) 34%,transparent);background:color-mix(in srgb,var(--forest) 4%,transparent);color:var(--forest);font-size:14px;font-weight:600}
+@media(hover:hover) and (pointer:fine){.s-choice:hover span{border-color:var(--forest);background:color-mix(in srgb,var(--forest) 9%,transparent)}}
+.s-choice input:checked+span{border-color:var(--forest);background:var(--forest);color:var(--cream);box-shadow:none}
 .s-choice input:focus-visible+span{outline:3px solid var(--sage);outline-offset:3px}
-.s-pay-option input:checked+span{box-shadow:calc(3px * var(--dx)) 3px 0 var(--sage)}
+.s-pay-option input:checked+span{box-shadow:none}
 /* The bar at the bottom of a phone's product page */
 .s-mobile-buybar strong{font-size:19px}
-.s-mobile-buybar .g-button{min-height:50px;padding-inline:18px;box-shadow:calc(3px * var(--dx)) 3px 0 var(--btn-shadow)}
+.s-mobile-buybar .g-button{min-height:50px;padding-inline:18px}
 
 /* Photos: one large corner, the others soft */
-@media(max-width:900px){
-  .g-hero>.g-hero-photo{border-start-end-radius:var(--soft-r);border-end-end-radius:var(--soft-r);border-end-start-radius:var(--soft-r)}
-}
 @media(max-width:700px){
   .g-about-photo{border-top-left-radius:var(--soft-r)}
   .g-work-image{border-radius:90px var(--soft-r) var(--soft-r)}
@@ -63,6 +98,7 @@
 }
 
 @media(prefers-reduced-motion:reduce){
-  .g-button,.s-add-secondary{transition:none}
-  .g-button:hover,.g-button:active{transform:none}
+  .g-button,.s-add-secondary,.g-button>span[aria-hidden]:last-child,.g-button>span[aria-hidden]:last-child::before{transition:none}
+  .g-button:hover,.g-button:active,.s-add-secondary:active{transform:none}
+  .g-button:hover>span[aria-hidden]:last-child::before{animation:none}
 }

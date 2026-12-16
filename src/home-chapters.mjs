@@ -8,7 +8,7 @@
 // boutique » and « Nouveautés »); « Bienvenue dans ma boutique » with the four parts of the site; the shop itself, its
 // pieces in a row you swipe, with the families as filters and the new pieces marked; « Le mot de Rayda », every word
 // kept, in its own calm section; then the chapters as they were (flow.css, src/home.js).
-import { escapeHtml as esc, deliveryLabel, deliveryLabelAr } from './commerce-core.js';
+import { escapeHtml as esc, deliveryLabel, deliveryLabelAr, thumbSrc } from './commerce-core.js';
 import { shopGroups, groupImage, pathIcon } from './shop-pages.mjs';
 
 const arrow = '<span aria-hidden="true">↗</span>';
@@ -22,7 +22,7 @@ export const H = {
   fr: {
     guide: 'Sur cette page',
     chips: ['Boutique', 'Coaching', 'Rayda', 'Avis', 'Commander'],
-    hero: { shop: 'Voir la boutique', shopHref: '/collections/all/', news: 'Nouveautés', newsLabel: n => 'Nouveautés : ' + (n === 1 ? 'une nouvelle pièce' : n + ' nouvelles pièces') },
+    hero: { shop: 'Voir la boutique', shopHref: '/collections/all/', news: 'Nouveautés', newsLabel: n => 'Nouveautés : ' + (n === 1 ? 'une nouvelle pièce' : n + ' nouvelles pièces'), newsMore: n => n === 1 ? 'une nouvelle pièce' : n + ' nouvelles pièces' },
     hello: {
       title: 'Bienvenue <br />dans ma boutique.',
       lede: 'Ici, vous trouverez mes créations, préparées par mes soins et livrées en Tunisie, mes séances de coaching, et bientôt mes formations en vidéo.'
@@ -40,6 +40,10 @@ export const H = {
     },
     word: { label: 'Le mot de Rayda', name: 'Rayda', role: brand => `Fondatrice d’${brand}` },
     rayda: { eyebrow: 'RAYDA ET SA MÉTHODE' },
+    story: {
+      label: 'Son histoire, en cinq temps', steps: ['Rayda', 'Sa mission', 'Sa méthode', 'Votre carte BaZi', 'Ses traditions'],
+      prev: 'Retour', next: 'Suivant', of: 'sur', go: (i, n, name) => `Partie ${i} sur ${n} : ${name}`, upNext: 'Ensuite :', shop: 'Voir ses créations', shopHref: '/collections/all/'
+    },
     reviews: {
       eyebrow: 'AVIS DES CLIENTES',
       title: 'Vos mots, <br />sa plus belle récompense.',
@@ -66,7 +70,7 @@ export const H = {
   ar: {
     guide: 'في هذه الصفحة',
     chips: ['المتجر', 'الكوتشينغ', 'رايدا', 'الآراء', 'الطلب'],
-    hero: { shop: 'تصفّحوا المتجر', shopHref: '/ar/boutique/', news: 'جديد المتجر', newsLabel: n => 'جديد المتجر: ' + (n === 1 ? 'قطعة جديدة' : n === 2 ? 'قطعتان جديدتان' : n <= 10 ? n + ' قطع جديدة' : n + ' قطعة جديدة') },
+    hero: { shop: 'تصفّحوا المتجر', shopHref: '/ar/boutique/', news: 'جديد المتجر', newsLabel: n => 'جديد المتجر: ' + (n === 1 ? 'قطعة جديدة' : n === 2 ? 'قطعتان جديدتان' : n <= 10 ? n + ' قطع جديدة' : n + ' قطعة جديدة'), newsMore: n => n === 1 ? 'قطعة جديدة' : n === 2 ? 'قطعتان جديدتان' : n <= 10 ? n + ' قطع جديدة' : n + ' قطعة جديدة' },
     hello: {
       title: 'مرحبًا بكم <br />في متجري.',
       lede: 'هنا تجدون إبداعاتي التي أحضّرها بنفسي وتُوصَل إليكم في تونس، وجلسات الكوتشينغ، وقريبًا دوراتي بالفيديو.'
@@ -84,6 +88,10 @@ export const H = {
     },
     word: { label: 'كلمة رايدا', name: 'رايدا', role: brand => `مؤسسة ${brand}` },
     rayda: { eyebrow: 'رايدا ومقاربتها' },
+    story: {
+      label: 'قصتها في خمس محطات', steps: ['رايدا', 'رسالتها', 'مقاربتها', 'خريطتكم BaZi', 'تقاليدها'],
+      prev: 'السابق', next: 'التالي', of: 'من', go: (i, n, name) => `المحطة ${i} من ${n}: ${name}`, upNext: 'بعدها:', shop: 'اكتشفوا إبداعاتها', shopHref: '/ar/boutique/'
+    },
     reviews: {
       eyebrow: 'آراء الزبائن',
       title: 'كلماتكم، <br />أجمل مكافأة.',
@@ -162,8 +170,16 @@ export const heroSprig = `<div class="h-sprig" aria-hidden="true"><svg viewBox="
 // Love (21 November). When Rayda adds a piece, put its id at the front and take the oldest off.
 export const newArrivals = ['billet-cash', 'livre-tajalliyati-2027', 'bouteille-amour'];
 export function heroActions(lang) {
+  const h = H[lang].hero;
+  return `<div class="h-front-actions"><a class="g-button h-hero-shop" href="${h.shopHref}">${h.shop} ${arrow}</a></div>`;
+}
+
+// The new pieces, on her photo (15 December 2026, night): a pane of the bar's glass with the three new pieces' photos
+// fanned like cards, « Nouveautés » and their number. It opens the shop's row on them (src/home.js, [data-show-new]).
+export function newCard(lang, products) {
   const h = H[lang].hero, n = newArrivals.length;
-  return `<div class="h-hero-actions" data-reveal style="--delay:250ms"><a class="g-button h-hero-shop" href="${h.shopHref}">${h.shop} ${arrow}</a><a class="h-hero-new" href="#nouveautes" data-show-new aria-label="${h.newsLabel(n)}"><span class="h-hero-new-leaf">${leafMark}</span><span>${h.news}</span><b class="h-hero-new-count">${n}</b></a></div>`;
+  const pieces = newArrivals.map(id => products.find(p => p.id === id)).filter(Boolean);
+  return `<a class="h-new-card" href="#nouveautes" data-show-new aria-label="${h.newsLabel(n)}"><span class="h-new-thumbs" aria-hidden="true">${pieces.map((p, i) => `<img src="${thumbSrc(p.images[p.coverImageIndex || 0].src)}" alt="" width="96" height="96" decoding="async" style="--i:${i}" />`).join('')}</span><span class="h-new-words"><b>${h.news}</b><small>${h.newsMore(n)}</small></span><span class="h-new-go" aria-hidden="true"></span></a>`;
 }
 
 // « Bienvenue dans ma boutique » (15 December 2026, evening): the first thing met while scrolling, what the site
@@ -187,6 +203,27 @@ export function wordChapter(lang, words, brand) {
     if (cut > 0) { closing = [middle.slice(cut).trim()]; middle = middle.slice(0, cut).trim(); }
   }
   return `<section class="h-word" id="mot" aria-labelledby="h-word-title"><div class="h-word-inner" data-reveal="up"><h2 class="h-word-label" id="h-word-title"><span class="h-word-leaf">${leafMark}</span>${w.label}</h2><blockquote class="h-word-text">${greeting ? `<p class="h-word-greeting">${greeting}</p>` : ''}<p class="h-word-middle">${middle}</p>${closing.length ? `<p class="h-word-closing">${closing.join('<br />')}</p>` : ''}</blockquote><div class="h-word-by"><img src="/assets/brand/rayda.jpg" alt="" width="1080" height="1080" loading="lazy" decoding="async" /><p><b>${w.name}</b><small>${w.role(brand)}</small></p></div></div></section>`;
+}
+
+// « Qui est Rayda ? » as a story you move through (15 December 2026, night). Aymen: « not questions; a section where
+// you keep pressing a button to keep reading, so the reader is never bored, always given something new ». Her words,
+// every one kept, in five short parts: who she is (her own sentence), her mission (her own words, with the year she
+// founded the brand drawn large), her method, the BaZi reading and the traditions she draws on. Five leaves on a stem
+// show where you are and take you to any part; « Suivant » brings the next one, sliding in from its side, its lines
+// one after another (src/home.js, flow.css). The last part ends on her story's page and on the shop. Without scripts,
+// or for screen readers that read on, the five parts simply follow one another.
+// `s` carries her texts from the page shells, word for word: eyebrow, title, quote, mission, methodTitle, methodText,
+// pillars ([title, text, icon]), aboutHref, aboutLabel, picture, alt.
+export function raydaStory(lang, s) {
+  const w = H[lang].story, n = 5;
+  const parts = [
+    `<blockquote>${s.quote}</blockquote>`,
+    `<p class="h-story-year" aria-hidden="true">2017</p><p class="h-story-text">${s.mission}</p>`,
+    `<h3>${s.methodTitle}</h3><p class="h-story-text">${s.methodText}</p>`,
+    `<span class="h-story-icon">${s.pillars[0][2]}</span><h3>${s.pillars[0][0]}</h3><p class="h-story-text">${s.pillars[0][1]}</p>`,
+    `<span class="h-story-icon">${s.pillars[1][2]}</span><h3>${s.pillars[1][0]}</h3><p class="h-story-text">${s.pillars[1][1]}</p>`
+  ];
+  return `<section class="h-chapter h-rayda h-story" id="rayda" aria-labelledby="h-rayda-title"><div class="h-story-inner"><div class="h-story-side"><p class="g-eyebrow">${s.eyebrow}</p><h2 id="h-rayda-title">${s.title}</h2><div class="h-story-portrait"><img src="${s.picture}" width="1080" height="1080" alt="${s.alt}" loading="lazy" decoding="async" /></div></div><div class="h-story-card" data-story><div class="h-story-stem" data-story-stem hidden><span class="h-story-grown" aria-hidden="true"></span>${parts.map((_, i) => `<button type="button" class="h-story-leaf" data-story-go="${i}" aria-label="${w.go(i + 1, n, w.steps[i])}"${i === 0 ? ' aria-current="step"' : ''}>${leafMark}</button>`).join('')}</div><ol class="h-story-steps" aria-label="${w.label}" aria-live="polite">${parts.map((body, i) => `<li class="h-story-step" data-story-step id="h-story-${lang}-${i}"><p class="h-story-kicker"><b>${i + 1}</b> ${w.steps[i]}</p>${body}</li>`).join('')}</ol><p class="h-story-upnext" data-story-upnext hidden>${w.upNext} <b>${w.steps[1]}</b></p><div class="h-story-nav" data-story-nav hidden><button type="button" class="h-story-prev" data-story-prev>${w.prev}</button><p class="h-story-count" aria-hidden="true"><bdi dir="ltr"><b data-story-count>1</b> / ${n}</bdi></p><button type="button" class="g-button h-story-next" data-story-next>${w.next} ${arrow}</button></div><div class="h-story-end" data-story-end><a class="g-button" href="${s.aboutHref}">${s.aboutLabel} ${arrow}</a><a class="h-story-shop" href="${w.shopHref}">${w.shop}</a></div></div></div></section>`;
 }
 
 // The bar of chapters. It sits under the hero, then sticks to the top while the chapters scroll by.

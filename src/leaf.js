@@ -114,8 +114,8 @@
   // apart by src/leaf-art.mjs; only its parts turn. It rests while the first screen is out of sight or the tab is
   // hidden, and visitors who prefer reduced motion keep the still drawing.
   function liveLeaf() {
-    var holder = document.querySelector('.g-hero-text .g-botanical');
-    var hero = holder && holder.closest('.g-hero');
+    var holder = document.querySelector('.h-front .g-botanical, .g-hero-text .g-botanical');
+    var hero = holder && holder.closest('.h-front, .g-hero');
     var still = holder && holder.querySelector('svg');
     if (!hero || !still || !template || reduce.matches || !window.requestAnimationFrame || !('IntersectionObserver' in window)) return;
     var ns = 'http://www.w3.org/2000/svg';
@@ -356,7 +356,7 @@
       wake();
     }
     // The two buttons under the welcome text, and the row of what the site offers, stir it too.
-    [].forEach.call(hero.querySelectorAll('.g-actions a, .h-offers a'), function (link) {
+    [].forEach.call(hero.querySelectorAll('.g-actions a, .h-offers a, .h-front-actions a, .h-new-card'), function (link) {
       link.addEventListener('pointerenter', function () { gust(.5); wake(); });
       link.addEventListener('focus', function () { gust(.4); wake(); });
     });

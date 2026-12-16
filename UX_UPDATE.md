@@ -86,6 +86,42 @@ Aymen: "don't forget these concepts, so the website feels more interactive, bett
 | Jakob's law | The tab bar at the bottom and the basket at the top right, where phone apps keep them. The tab of the page you are on goes back to the top. |
 | Frequency of use | Boutique sits under the thumb. The new pieces come first in the row. |
 
+## Later that night: the buttons, the first screen, « Qui est Rayda ? »
+
+Aymen, after seeing the pictures (« you did a great job overall »): he still did not like how the buttons were highlighted, « a light green, then a white background on it »; the first screen could be organised better, on phones first (Rayda's audience is on phones) and on computers too, the photo, the text, the buttons and the icons going together; and « Qui est Rayda ? » should not be paragraphs to read through but « a section where you keep pressing a button to keep reading », so the reader is always given something new (like the step-by-step guide on EDDFA's site, but with no questions).
+
+- **The buttons, on every page.** The hard block of colour under them is gone, and so are the hover colours that turned buttons light green, then white or cream. A tap on a phone left that colour on the button, because phones keep « hover » on what was tapped.
+  - A main button is now a leaf: two opposite corners rounded, the other two almost square. Its arrow sits in a small round at its end, the same arrow as on the pieces' cards. It is forest with cream letters on the creams, and sage with forest letters on the forest.
+  - Pressed, it squashes and keeps its colour.
+  - With a mouse, the leaf turns (its round corners change sides), its colour deepens a little, and the arrow leaves and comes back. It never turns white.
+  - Second actions (« Ajouter au panier », « Découvrir les formations », « Écrire à Rayda »…) are the same leaf, tinted, with no outline.
+  - Chips (the shop's families, « Ou par besoin », the chapters, the Boutique's collections) are tints, never white, with no outline. The chosen one is forest.
+  - Product choices stay outlined, on a tint; the chosen one is forest with the leaf, with nothing under it.
+- **The header on tablets and computers.** No more outlined pills. The language, the networks and the basket are plain words with their sage icon. Boutique is a small sage-tinted leaf, never white, and now comes after the basket.
+- **The first screen, phones first.**
+  - Her photo sits in a leaf-shaped plate, the same shape as the button, across the top on phones and beside the words on computers.
+  - The new pieces sit on her photo, on a pane of the bar's glass: their three photos fanned like cards, « Nouveautés » and « 3 nouvelles pièces ». When the page opens they are dealt one after another. With a mouse they fan out, and a tap opens the shop on them.
+  - Under the photo: the eyebrow, the title, the line, and one button, « Voir la boutique » (« Nouveautés » moved onto the photo).
+  - The living leaf stays behind the words.
+  - While the page scrolls, her photo drifts a little slower than its frame.
+  - The sprig drawn over the old arch is gone. Her photo itself is untouched.
+- **« Qui est Rayda ? » as a story in five parts.** Every word of hers is kept: her sentence; her mission, with the year she founded the brand (2017) drawn large; her method; the BaZi reading; her traditions.
+  - One part at a time on a card. « Suivant » never moves, so the thumb can keep pressing, and a line says what comes next.
+  - Each part slides in from its side, its lines one after another.
+  - Five leaves on a stem show where you are and open as you go. A tap on a leaf goes to its part.
+  - « Retour », a swipe across the card or the arrow keys move through it too.
+  - At the last part, « Découvrir son parcours » and « Voir ses créations » take the buttons' place.
+  - Her photo is a small round beside the title on phones, and a leaf-shaped plate on computers.
+  - Without scripts, the five parts simply follow one another.
+- **What it touched:** `standout.css` (the buttons, chips and choices, on every page), `tabbar.css` (the computer header), `flow.css` (the first screen, the story), `src/home-chapters.mjs` (`heroActions`, `newCard`, `raydaStory` and their words), both page shells (the first screen's markup and the story, her words passed word for word), `src/home.js` (the photo's drift, the story), `src/leaf.js` and `leaf.css` (the living leaf in the new first screen), `test/catalog.test.mjs` (tests 7, 24, 43, 45, 49 and 51 updated, one new test for the story).
+- **Checked:**
+  - the catalogue tests (52, one new), backend 28, functions 50, syntax and catalogue checks;
+  - the QA script on 11 pages at 375, 390, 768, 1024 and 1440 px;
+  - the 28 phone checks, the 31 motion checks, and 33 new ones for this round: the photo as a leaf, the new pieces on it and their link to the shop, a pressed button keeping its colour, the five parts one at a time with « Suivant » staying put, « Retour », the leaves, a swipe, the arrow keys, the last part's links and focus, Arabic, without scripts, with less motion, the computer header, the photo's drift, and the hover that never turns white;
+  - every part that comes in on scroll comes in, on 9 pages in both languages;
+  - looked at on phones, a tablet and computers, in French and in Arabic.
+- **To undo only this round:** copy back the files in `backups/before-buttons-front-story-2026-12-15/`, or `git revert` its commit on the branch.
+
 ## Files
 
 - `src/home-chapters.mjs`

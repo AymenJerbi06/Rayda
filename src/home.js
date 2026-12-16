@@ -29,7 +29,7 @@
   // an icon stirs the living leaf, so the wind goes round. With reduced motion the living leaf does not run, so no
   // gust comes, and home.css stops these animations anyway. Since 15 December 2026 the icons are in « Bienvenue dans ma
   // boutique », under the first screen; the same wind still reaches them.
-  var heroSection = document.querySelector('.g-hero');
+  var heroSection = document.querySelector('.h-front, .g-hero');
   if (heroSection) {
     // Phones: the first screen fills the screen under the header; home.css needs where it starts (--hero-top).
     // Read from the layout (offsetTop), so the opening animation or a scroll never changes it.
@@ -40,6 +40,22 @@
     placeHero();
     window.addEventListener('load', placeHero);
     window.addEventListener('resize', placeHero, { passive: true });
+
+    // Her portrait drifts a little slower than the page while it scrolls by (15 December 2026, night): the photo
+    // seems to sit behind its frame, with some depth. Not for visitors who prefer less motion.
+    var plateImage = heroSection.querySelector('.h-portrait-plate img');
+    if (plateImage && !reduce.matches) {
+      var drifting = false;
+      var drift = function () {
+        drifting = false;
+        var box = plateImage.parentNode.getBoundingClientRect();
+        if (box.bottom < 0 || box.top > window.innerHeight) return;
+        var at = Math.max(-1, Math.min(1, (box.top + box.height / 2 - window.innerHeight / 2) / window.innerHeight));
+        plateImage.style.setProperty('--drift', (at * -22).toFixed(1) + 'px');
+      };
+      window.addEventListener('scroll', function () { if (!drifting) { drifting = true; window.requestAnimationFrame(drift); } }, { passive: true });
+      drift();
+    }
 
     var sprig = heroSection.querySelector('.h-sprig');
     var offersRow = document.querySelector('.h-offers');
@@ -305,6 +321,103 @@
     });
     if (location.hash === '#nouveautes') showNew(false); else pick('all');
     window.addEventListener('hashchange', function () { if (location.hash === '#nouveautes') showNew(true); });
+  }
+
+  /* ---------------- « Qui est Rayda ? », a story in five parts (15 December 2026, night) ---------------- */
+  // One part at a time on the card. « Suivant » (always in the same place, so the thumb can keep pressing), « Retour »,
+  // the five leaves on the stem, a swipe across the card, or the arrow keys move through her story. The new part
+  // slides in from the side it comes from, its lines one after another, and its leaf opens; the stem grows to it. A
+  // line says what comes next. At the last part, her story's page and the shop take the buttons' place. The first time
+  // the card comes into view, its first part arrives the same way. Without this script the five parts follow one
+  // another (flow.css).
+  var story = document.querySelector('[data-story]');
+  if (story) {
+    var storySteps = Array.prototype.slice.call(story.querySelectorAll('[data-story-step]'));
+    var storyLeaves = Array.prototype.slice.call(story.querySelectorAll('[data-story-go]'));
+    var storyStem = story.querySelector('[data-story-stem]');
+    var storyNav = story.querySelector('[data-story-nav]');
+    var storyPrev = story.querySelector('[data-story-prev]');
+    var storyNext = story.querySelector('[data-story-next]');
+    var storyCount = story.querySelector('[data-story-count]');
+    var storyUpNext = story.querySelector('[data-story-upnext]');
+    var storyEnd = story.querySelector('[data-story-end]');
+    var storyNames = storyLeaves.map(function (leaf, i) { var kicker = storySteps[i] && storySteps[i].querySelector('.h-story-kicker'); return kicker ? kicker.textContent.replace(/^\s*\d+\s*/, '') : ''; });
+    var storyAt = 0, storySeen = 0;
+    var replay = function (element, name) {
+      if (reduce.matches || !element) return;
+      element.classList.remove(name);
+      void element.offsetWidth;
+      element.classList.add(name);
+    };
+    var storyShow = function (index, quiet) {
+      index = Math.max(0, Math.min(storySteps.length - 1, index));
+      var way = index >= storyAt ? 1 : -1, last = storySteps.length - 1;
+      var hadFocus = document.activeElement === storyNext;
+      storyAt = index;
+      storySeen = Math.max(storySeen, index);
+      story.style.setProperty('--way', String(way));
+      story.style.setProperty('--p', String(index / last));
+      storySteps.forEach(function (step, i) {
+        step.classList.toggle('is-current', i === index);
+        if (i !== index) step.classList.remove('is-entering');
+      });
+      storyLeaves.forEach(function (leaf, i) {
+        leaf.classList.toggle('is-seen', i <= storySeen);
+        if (i === index) leaf.setAttribute('aria-current', 'step'); else leaf.removeAttribute('aria-current');
+      });
+      if (storyCount) storyCount.textContent = String(index + 1);
+      storyPrev.disabled = index === 0;
+      storyNext.hidden = index === last;
+      story.classList.toggle('is-last', index === last);
+      if (storyUpNext) {
+        var upNextName = storyUpNext.querySelector('b');
+        if (upNextName && index < last) upNextName.textContent = storyNames[index + 1];
+      }
+      if (!quiet) {
+        replay(storySteps[index], 'is-entering');
+        replay(storyLeaves[index], 'is-opening');
+      }
+      // « Suivant » goes away at the last part: the focus goes to her story's page, the first of the two links.
+      if (index === last && hadFocus && storyEnd) {
+        var first = storyEnd.querySelector('a');
+        if (first) first.focus({ preventScroll: true });
+      }
+    };
+    story.classList.add('is-live');
+    storyStem.hidden = false;
+    storyNav.hidden = false;
+    if (storyUpNext) storyUpNext.hidden = false;
+    storyNext.addEventListener('click', function () { storyShow(storyAt + 1); });
+    storyPrev.addEventListener('click', function () { storyShow(storyAt - 1); });
+    storyLeaves.forEach(function (leaf, i) { leaf.addEventListener('click', function () { if (i !== storyAt) storyShow(i); }); });
+    // A swipe across the card, as on a phone's photos (the page still scrolls up and down).
+    var swipeFrom = null;
+    story.addEventListener('touchstart', function (event) {
+      var touch = event.touches[0];
+      swipeFrom = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+    }, { passive: true });
+    story.addEventListener('touchend', function (event) {
+      if (!swipeFrom) return;
+      var touch = event.changedTouches[0], dx = touch.clientX - swipeFrom.x, dy = touch.clientY - swipeFrom.y;
+      swipeFrom = null;
+      if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      storyShow(storyAt + ((dx < 0) !== rtl ? 1 : -1));
+    }, { passive: true });
+    story.addEventListener('keydown', function (event) {
+      if ((event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') || (event.target.closest && event.target.closest('a'))) return;
+      event.preventDefault();
+      storyShow(storyAt + ((event.key === 'ArrowRight') !== rtl ? 1 : -1));
+    });
+    storyShow(0, true);
+    // Staging: the first time the card comes into view, its first part arrives.
+    if ('IntersectionObserver' in window && !reduce.matches) {
+      var storyWatch = new IntersectionObserver(function (entries) {
+        if (!entries[0].isIntersecting) return;
+        storyWatch.disconnect();
+        if (storyAt === 0) { replay(storySteps[0], 'is-entering'); replay(storyLeaves[0], 'is-opening'); }
+      }, { threshold: 0.35 });
+      storyWatch.observe(story);
+    }
   }
 
   /* ---------------- The clients' messages, one at a time ---------------- */
