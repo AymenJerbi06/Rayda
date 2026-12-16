@@ -1637,3 +1637,44 @@ test("the glass bar on computers too, a little larger (15 December 2026, night)"
   for (const file of ['dist/index.html', 'dist/collections/all/index.html', 'dist/ar/index.html']) assert.ok((await readFile(path.join(root, file), 'utf8')).includes('class="g-tabbar'), file);
   assert.doesNotMatch(await readFile(path.join(root, 'dist/products/bracelet-bazi/index.html'), 'utf8'), /class="g-tabbar/);
 });
+
+test("the product page on computers: one order to read, a card to buy that follows, and a bar once it is out of sight (15 December 2026, night)", async () => {
+  // Aymen: on a computer the product page was « a mess », with no button that follows: « this is the product, this is
+  // what it does, this is what it will provide you with, this is the price, add to cart, buy, and insist on it ».
+  const page = file => readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
+  for (const [file, cart, buy] of [['products/bracelet-bazi', 'Ajouter au panier', 'Commander'], ['ar/products/bracelet-bazi', 'أضيفوها إلى السلة', 'اطلبوا الآن'], ['products/billet-cash', 'Ajouter au panier', 'Commander'], ['products/livre-tajalliyati-2027', 'Ajouter au panier', 'Commander']]) {
+    const html = await page(file);
+    // Two groups: what one needs to decide and buy, then what one reads while looking.
+    const copy = html.slice(html.indexOf('<div class="s-product-copy">'), html.indexOf('class="s-story"') > 0 ? html.indexOf('class="s-story"') : html.indexOf('<section class="s-related"'));
+    assert.ok(copy.startsWith('<div class="s-product-copy"><div class="s-buybox"><p class="g-eyebrow">'), file);
+    const more = copy.indexOf('</div><div class="s-pdp-more">');
+    assert.ok(more > 0, file + ': the reading group');
+    const buybox = copy.slice(0, more), rest = copy.slice(more);
+    for (const piece of ['<h1>', 'class="s-pitch"', 'class="s-price" data-price', 'data-product-form', 'class="s-buy-row"', 'class="s-trust-row"']) assert.ok(buybox.includes(piece), file + ': ' + piece);
+    assert.ok(buybox.includes('class="s-benefits"') || buybox.includes('class="s-read-description"'), file + ': what the piece gives');
+    for (const piece of ['class="s-pdp-steps"', 'class="s-pdp-links"']) assert.ok(rest.includes(piece) && !buybox.includes(piece), file + ': ' + piece);
+    // The bar: the piece's photo and name, its price, « Ajouter au panier » and « Commander », inside the form.
+    const bar = html.match(/<div class="s-mobile-buybar">(.*?)<\/div><\/form>/)[1];
+    assert.match(bar, /^<span class="s-buybar-piece"><img src="\/assets\/products\/organized\/480\/[^"]+" alt="" width="100" height="100" loading="lazy" decoding="async" \/><span>[^<]+<\/span><\/span><strong data-price>[^<]+<\/strong>/, file);
+    assert.ok(bar.includes('<button type="submit" class="s-add-secondary s-buybar-cart" data-intent="cart">' + cart + '</button><button type="submit" class="g-button" data-intent="buy" >' + buy + ' <span aria-hidden="true">↗</span></button>'), file);
+    assert.ok(html.includes('<link rel="stylesheet" href="/buy.css" /><link rel="stylesheet" href="/tabbar.css" /><link rel="stylesheet" href="/standout.css" />'), file + ': its stylesheet, before the last two');
+  }
+  for (const file of ['', 'collections/all', 'coaching', 'checkout']) assert.ok(!(await page(file)).includes('href="/buy.css"'), file + ': only product pages load it');
+  const css = (await readFile(path.join(root, 'buy.css'), 'utf8'));
+  const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(bare, /#[0-9a-f]{3,8}\b|rgb\(|font\s*:/i, 'the site\'s colours, no font shorthand');
+  assert.deepEqual([...new Set([...bare.matchAll(/font-family:([^;}]+)/g)].map(m => m[1]))].filter(f => !/^var\(--(serif|sans)\)$/.test(f)), []);
+  // On computers the card follows the page and stops with its buttons in sight; the order one decides in.
+  assert.match(bare, /@media\(min-width:1025px\)\{\s*\.s-pdp \.s-product-layout\{[^}]*grid-template-areas:"gallery buy" "more buy"/);
+  assert.match(bare, /\.s-pdp \.s-buybox\{grid-area:buy;position:sticky;top:min\(96px,calc\(100vh - var\(--buybox-h,0px\) - 18px\)\)/);
+  assert.match(bare, /\.s-pdp \.s-buybox>:is\(\.s-benefits,\.s-read-description\)\{order:1\}/);
+  assert.match(bare, /\.s-pdp \.s-pdp-more \.s-story-steps\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  // The bar follows from 701 px, only while the buttons are out of sight; phones keep theirs (commerce.css).
+  assert.match(bare, /\.s-buybar-piece,\.s-buybar-cart\{display:none\}/);
+  assert.match(bare, /@media\(min-width:701px\)\{\s*\.s-pdp \.s-mobile-buybar\{display:flex;position:fixed;[^}]*visibility:hidden/);
+  assert.match(bare, /\.s-pdp \.s-mobile-buybar\.is-following\{transform:none;visibility:visible/);
+  assert.match(bare, /@media\(prefers-reduced-motion:reduce\)\{\s*\.s-pdp \.s-mobile-buybar,/);
+  const js = await readFile(path.join(root, 'src/commerce.js'), 'utf8');
+  for (const piece of ["buybar.classList.toggle('is-following', !entry.isIntersecting)", "buybox.style.setProperty('--buybox-h'"]) assert.ok(js.includes(piece), piece);
+  await access(path.join(root, 'dist/buy.css'));
+});

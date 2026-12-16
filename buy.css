@@ -1,0 +1,133 @@
+/* ---------- The product page on computers: one order to read, and a button that follows (15 December 2026, night) ----------
+   Aymen: on a computer the product page was « a mess »: its words ran down one long column beside a photo that
+   stopped half-way, and once the buttons had scrolled away nothing said « buy » any more. « This is the product, this
+   is what it does, this is what it will provide you with, this is the price, add to cart, buy, and insist on it. »
+   Since that night, on computers (from 1025 px):
+   - on the reading side, the photos, then what one reads while looking: how an order goes in three steps side by
+     side, a client's word, the details;
+   - on the other side, one card that follows the visitor down the page, in the order one decides: the piece, what it
+     is, what it gives, its price, the choices, « Commander » and « Ajouter au panier », then delivery and payment;
+   - once that card is out of sight (in Rayda's description, in the other pieces), a bar comes up from the bottom of
+     the screen with the piece's photo and name, its price and the two buttons. From 701 px, so tablets have it too.
+   The main button stays alive: now and then it swells a little, a light crosses it and its arrow leaves and comes
+   back. Loaded on product pages only, before tabbar.css; the site's colours and typefaces only. Phones are unchanged
+   (their bar keeps its price and « Commander »). To undo: UX_UPDATE.md. */
+
+/* What the bar shows only on wider screens */
+.s-buybar-piece,.s-buybar-cart{display:none}
+
+@media(min-width:1025px){
+  /* Two sides: the photos and what one reads on one, the card to buy on the other */
+  .s-pdp .s-product-layout{grid-template-columns:minmax(0,1.14fr) minmax(0,.86fr);grid-template-areas:"gallery buy" "more buy";column-gap:clamp(36px,4.4vw,70px);row-gap:34px;align-items:start}
+  .s-pdp .s-product-copy{display:contents}
+  .s-pdp .s-gallery{grid-area:gallery;position:static}
+  .s-pdp .s-pdp-more{grid-area:more;display:flex;flex-direction:column;gap:26px;min-width:0}
+
+  /* The card to buy. It follows the page; when it is taller than the screen it stops with its buttons in sight
+     (--buybox-h, its height, set by src/commerce.js). */
+  .s-pdp .s-buybox{grid-area:buy;position:sticky;top:min(96px,calc(100vh - var(--buybox-h,0px) - 18px));z-index:2;display:flex;flex-direction:column;min-width:0;padding:26px 30px 22px;border-radius:10px;border-start-start-radius:46px;border-end-end-radius:46px;background:var(--paper);box-shadow:0 34px 60px -46px color-mix(in srgb,var(--forest) 75%,transparent),0 0 0 1px color-mix(in srgb,var(--forest) 8%,transparent)}
+  .s-pdp .s-buybox>*{order:2}
+  .s-pdp .s-buybox>.g-eyebrow{order:0;margin:0 0 8px;color:var(--green)}
+  .s-pdp .s-buybox>h1{order:0;margin:0;font-size:clamp(30px,2.7vw,39px);line-height:1.08}
+  .s-pdp .s-buybox>.s-pitch{order:0;margin:10px 0 0;font-size:15.5px;line-height:1.5}
+  /* what the piece gives, said before its price */
+  .s-pdp .s-buybox>:is(.s-benefits,.s-read-description){order:1}
+  .s-pdp .s-buybox>.s-benefits{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin:16px 0 0;padding:12px 16px 13px;border:0;border-radius:6px;border-start-start-radius:20px;border-end-end-radius:20px;background:color-mix(in srgb,var(--sage) 20%,transparent)}
+  .s-pdp .s-buybox>.s-benefits::before{content:attr(aria-label);margin-bottom:2px;font-size:11px;font-weight:700;letter-spacing:.1em;line-height:1.5;text-transform:uppercase;color:var(--green)}
+  [dir="rtl"] .s-pdp .s-buybox>.s-benefits::before{font-size:14px;letter-spacing:0}
+  .s-pdp .s-buybox>.s-benefits li{align-items:center;gap:10px;font-size:14px;font-weight:600;line-height:1.35;color:var(--forest)}
+  .s-pdp .s-buybox>.s-benefits li svg{flex:none;width:21px;height:21px;color:var(--green);opacity:1;stroke-width:2.6}
+  .s-pdp .s-buybox>.s-read-description{margin:16px 0 0}
+  /* its price, large */
+  .s-pdp .s-buybox>.s-price{margin:16px 0 0;font-size:38px;font-weight:700;line-height:1.05;letter-spacing:-.01em;color:var(--forest)}
+  .s-pdp .s-buybox>.s-price-hint{margin:8px 0 0}
+  .s-pdp .s-buybox>.s-options{margin-top:14px}
+  .s-pdp .s-buybox .s-tailored{margin-bottom:14px;padding-block:12px;font-size:13.5px;line-height:1.5}
+  /* the two buttons, one over the other, the whole width of the card */
+  .s-pdp .s-buybox .s-buy-row{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:6px}
+  .s-pdp .s-buybox .s-buy-row .g-button{width:100%;min-height:60px;justify-content:space-between;padding-inline-start:28px;font-size:16px}
+  .s-pdp .s-buybox .s-buy-row .s-add-secondary{width:100%}
+  .s-pdp .s-buybox>.s-trust-row{display:grid;gap:6px;margin:16px 0 0;padding:13px 0 0;font-size:13px}
+  /* the page starts a little higher, so the buttons are in the first screen */
+  .s-pdp .s-product-layout{margin-top:18px}
+  /* the arrow back to the top keeps to the reading side, clear of the card */
+  body:has(.s-pdp) .g-top{right:auto;left:22px}
+  [dir="rtl"] body:has(.s-pdp) .g-top{left:auto;right:22px}
+
+  /* The reading side, under the photos: how an order goes, in three steps side by side */
+  .s-pdp .s-pdp-more>*{margin:0}
+  .s-pdp .s-pdp-more>.s-pdp-steps{order:-1;padding:26px 30px 28px;border-radius:8px;border-start-start-radius:46px;border-end-end-radius:46px}
+  .s-pdp .s-pdp-more .s-story-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 28px;margin-top:16px;border-top:0}
+  .s-pdp .s-pdp-more .s-story-steps li{position:relative;display:block;padding:16px 0 0;border-bottom:0;border-top:1px solid color-mix(in srgb,var(--cream) 22%,transparent)}
+  /* each step's line ends in a small arrow towards the next */
+  .s-pdp .s-pdp-more .s-story-steps li:not(:last-child)::after{content:"";position:absolute;top:-5px;inset-inline-end:-18px;width:9px;height:9px;border-top:1px solid color-mix(in srgb,var(--cream) 45%,transparent);border-inline-end:1px solid color-mix(in srgb,var(--cream) 45%,transparent);rotate:45deg}
+  [dir="rtl"] .s-pdp .s-pdp-more .s-story-steps li:not(:last-child)::after{rotate:-45deg}
+  .s-pdp .s-pdp-more .s-story-steps li>span{display:block;margin-bottom:10px;font-family:var(--serif);font-size:44px;font-weight:400;line-height:1}
+  .s-pdp .s-pdp-more .s-story-steps li p{margin:0;font-size:14px;line-height:1.6}
+  .s-pdp .s-pdp-more .s-story-steps li b{margin-bottom:5px;font-size:16px;line-height:1.35}
+}
+
+/* On a low screen (a small laptop) the card is drawn tighter, so « Commander » is still in the first screen. */
+@media(min-width:1025px) and (max-height:800px){
+  .s-pdp.s-product{padding-top:12px}
+  .s-pdp .s-product-layout{margin-top:8px}
+  .s-pdp .s-buybox{padding:20px 28px 18px}
+  .s-pdp .s-buybox>h1{font-size:clamp(28px,2.5vw,34px)}
+  .s-pdp .s-buybox>.s-pitch{margin-top:8px;font-size:14.5px}
+  .s-pdp .s-buybox>.s-benefits{gap:5px;margin-top:12px;padding:9px 14px 10px}
+  .s-pdp .s-buybox>.s-benefits li{font-size:13.5px}
+  .s-pdp .s-buybox>.s-price{margin-top:12px;font-size:32px}
+  .s-pdp .s-buybox>.s-options{margin-top:10px}
+  .s-pdp .s-buybox .s-tailored{margin-bottom:10px;padding-block:9px;font-size:13px;line-height:1.45}
+  .s-pdp .s-buybox .s-buy-row .g-button{min-height:56px}
+}
+
+/* The bar that follows, on tablets and computers (the phone's bar is in commerce.css) */
+@media(min-width:701px){
+  .s-pdp .s-mobile-buybar{display:flex;position:fixed;z-index:60;left:0;right:0;bottom:20px;width:min(960px,calc(100% - 48px));margin-inline:auto;align-items:center;gap:16px;padding:10px;padding-inline-start:12px;border:0;border-radius:12px;border-start-start-radius:36px;border-end-end-radius:36px;background:var(--forest);color:var(--paper);box-shadow:0 26px 50px -22px color-mix(in srgb,var(--forest) 88%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--cream) 15%,transparent);transform:translateY(calc(100% + 44px));visibility:hidden;transition:transform .42s var(--ease-in-out,ease-in-out),visibility 0s linear .42s}
+  /* it comes up once the buttons are out of sight (src/commerce.js), and overshoots a little as it lands */
+  .s-pdp .s-mobile-buybar.is-following{transform:none;visibility:visible;transition:transform .6s var(--ease-spring,cubic-bezier(.3,1.5,.5,1)),visibility 0s}
+  .s-pdp .s-buybar-piece{display:flex;flex:1 1 auto;align-items:center;gap:14px;min-width:0}
+  .s-pdp .s-buybar-piece img{flex:none;width:54px;height:54px;border-radius:8px;border-start-start-radius:24px;object-fit:cover;background:var(--cream-deep)}
+  .s-pdp .s-buybar-piece span{overflow:hidden;font-family:var(--serif);font-size:22px;line-height:1.2;white-space:nowrap;text-overflow:ellipsis}
+  .s-pdp .s-mobile-buybar strong{flex:none;margin-inline-end:4px;font-size:22px;white-space:nowrap}
+  .s-pdp .s-mobile-buybar .s-buybar-cart{display:inline-flex;flex:none;align-items:center;justify-content:center;min-height:52px;padding:8px 20px;background:color-mix(in srgb,var(--cream) 13%,transparent);color:var(--cream);font-size:12.5px;letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
+  [dir="rtl"] .s-pdp .s-mobile-buybar .s-buybar-cart{font-size:14.5px;letter-spacing:0}
+  .s-pdp .s-mobile-buybar .s-buybar-cart[hidden]{display:none}
+  .s-pdp .s-mobile-buybar .g-button{flex:none;min-height:52px;padding-inline-start:24px}
+  /* the arrow back to the top stands above the bar while it is there */
+  body:has(.s-mobile-buybar.is-following) .g-top{bottom:104px}
+}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+  .s-pdp .s-mobile-buybar .s-buybar-cart:hover{background:color-mix(in srgb,var(--cream) 22%,transparent);color:var(--cream)}
+}
+/* a finger leaves nothing lit behind it (standout.css keeps a tapped second button forest: here it is on the forest) */
+@media(min-width:701px) and (hover:none){
+  html body .s-pdp .s-mobile-buybar .s-add-secondary.s-add-secondary.s-buybar-cart:hover{background:color-mix(in srgb,var(--cream) 13%,transparent);color:var(--cream)}
+}
+@media(min-width:701px) and (max-width:860px){
+  .s-pdp .s-buybar-piece span{font-size:18px}
+  .s-pdp .s-mobile-buybar .s-buybar-cart{padding-inline:14px}
+}
+
+/* « Commander » stays alive on wider screens: now and then it swells a little, a light crosses it and its arrow
+   leaves and comes back. It rests while pointed at (it then answers as every button) and for visitors who ask for
+   less motion. */
+@keyframes b-buy-swell{0%,60%,100%{scale:1}66%{scale:.99 .96}76%{scale:1.014 1.04}88%{scale:.998 .992}}
+@keyframes b-buy-light{0%,62%{translate:calc(var(--dx,1) * -110%) 0;opacity:0}66%{opacity:1}90%{opacity:1}94%,100%{translate:calc(var(--dx,1) * 440%) 0;opacity:0}}
+@keyframes b-buy-arrow{0%,70%{translate:0 0;opacity:1}80%{translate:calc(var(--dx,1) * 15px) -15px;opacity:0}80.1%{translate:calc(var(--dx,1) * -15px) 15px;opacity:0}93%,100%{translate:0 0;opacity:1}}
+@media(min-width:701px){
+  .s-pdp .s-buy-row .s-add{overflow:hidden}
+  .s-pdp .s-buy-row .s-add::after{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:28%;background:linear-gradient(100deg,transparent,color-mix(in srgb,var(--paper) 30%,transparent) 50%,transparent);opacity:0;pointer-events:none}
+  .g-motion .s-pdp .s-buy-row .s-add:not(:disabled){animation:b-buy-swell 5.4s var(--ease-in-out,ease-in-out) 2.2s infinite}
+  .g-motion .s-pdp .s-buy-row .s-add:not(:disabled)::after{animation:b-buy-light 5.4s linear 2.2s infinite}
+  .g-motion .s-pdp .s-buy-row .s-add:not(:disabled)>span[aria-hidden]:last-child::before{animation:b-buy-arrow 5.4s var(--ease-in-out,ease-in-out) 2.2s infinite}
+}
+@media(min-width:701px) and (hover:hover) and (pointer:fine){
+  .g-motion .s-pdp .s-buy-row .s-add:hover,.g-motion .s-pdp .s-buy-row .s-add:hover::after{animation:none}
+  .g-motion .s-pdp .s-buy-row .s-add:hover>span[aria-hidden]:last-child::before{animation:g-arrow-go .52s var(--ease-in-out,ease-in-out)}
+}
+@media(prefers-reduced-motion:reduce){
+  .s-pdp .s-mobile-buybar,.s-pdp .s-mobile-buybar.is-following{transition:none}
+  .g-motion .s-pdp .s-buy-row .s-add:not(:disabled),.g-motion .s-pdp .s-buy-row .s-add:not(:disabled)::after,.g-motion .s-pdp .s-buy-row .s-add:not(:disabled)>span[aria-hidden]:last-child::before{animation:none}
+}

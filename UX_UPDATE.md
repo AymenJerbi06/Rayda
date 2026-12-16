@@ -216,3 +216,33 @@ branch `leaf-portrait` only, waiting for his word.
   phone checks, the motion checks, and the button above the bar at 16 phone sizes.
 - Backups: `backups/before-leaf-photo-2026-12-15/`.
 - To undo: stay on `main` (or delete the branch). If it is merged later: `git revert` its commits.
+
+## Preview, not on main: the product page on computers, a language switch, a button that stays alive (15–16 December, night)
+
+Aymen, after the whole-leaf photo:
+- He first asked for a phone first screen that is green only, with a bouncing « scroll » cue, then dropped both: « just
+  keep the animation for the button that says voir la boutique ». So the first screen is as in the whole-leaf round,
+  and its button gathers itself, swells, catches a light and sends its arrow off and back every 4.6 s (`flow.css`, 1c).
+  The small leaves sway in a layer of their own (a gust used to start their sway again after its wait, so they stood
+  still most of the time), and the branch sways with them.
+- « The icon of switching the languages isn't clear enough »: the switch shows both languages side by side, « FR » and
+  « عر », the one being read lit by a sage pill; pressed, the pill glides to the other while the page changes
+  (`tabbar.css`, `src/header.js`). In the phone's capsule, the computer's header and the menu.
+- On a computer the product page was « a mess », with no button that follows: « this is the product, this is what it
+  does, this is what it will provide you with, this is the price, add to cart, buy, and insist on it ». New stylesheet
+  `buy.css` (product pages only, before `tabbar.css`), and two groups in the page's words (`src/shop-pages.mjs`,
+  `src/shop-pages-ar.mjs`): `.s-buybox` and `.s-pdp-more`.
+  - From 1025 px: the photos and what one reads on one side (how an order goes in three steps side by side, a client's
+    word, the details); on the other, one card that follows the page: the piece, what it is, what it gives (said before
+    its price), its price, the choices, « Commander » and « Ajouter au panier », delivery and payment. A card taller
+    than the screen stops with its buttons in sight (`--buybox-h`, `src/commerce.js`); on a low screen it is drawn
+    tighter so « Commander » is in the first screen (checked at 1280 × 720, 1366 × 768, 1440 × 900, 1920 × 1080).
+  - From 701 px: once the buttons are out of sight, a bar comes up from the bottom with the piece's photo and name,
+    its price, « Ajouter au panier » and « Commander » (the phone's bar, extended; phones keep theirs as it was).
+  - « Commander » stays alive there too (a swell, a light, its arrow), and rests when pointed at.
+- Checks: 55/55 tests (one new for the product page), backend 28/28, functions 50/50, QA on six product pages and the
+  homepages at five widths, the bar's two buttons tried (basket opens, « Commander » reaches the checkout), the header
+  from 320 px in both languages, the 28 phone checks.
+- Backups: `backups/before-desktop-product-2026-12-15/`.
+- To undo the product page: remove the `buy.css` link from the two page shells and its name from
+  `src/build-guidance.mjs`; the two groups are plain blocks without it. Or `git revert` the commit.

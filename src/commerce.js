@@ -240,8 +240,19 @@ if (productRoot) {
   // The pinned mobile buy bar only appears once the main buy buttons have scrolled out of view.
   const buybar = productRoot.querySelector('.s-mobile-buybar');
   const mainBuy = productRoot.querySelector('.s-buy-row') || productRoot.querySelector('.s-add');
+  // Since 15 December 2026 (night) the bar follows on tablets and computers too (buy.css shows it there while it is
+  // « following »), with the piece's photo and name and « Ajouter au panier ».
   if (buybar && mainBuy && 'IntersectionObserver' in window) {
-    new IntersectionObserver(([entry]) => buybar.classList.toggle('is-tucked', entry.isIntersecting)).observe(mainBuy);
+    new IntersectionObserver(([entry]) => {
+      buybar.classList.toggle('is-tucked', entry.isIntersecting);
+      buybar.classList.toggle('is-following', !entry.isIntersecting);
+    }).observe(mainBuy);
+  }
+  // On computers the card to buy follows the page (buy.css); when it is taller than the screen it stops with its
+  // buttons in sight, which needs its height.
+  const buybox = productRoot.querySelector('.s-buybox');
+  if (buybox && 'ResizeObserver' in window) {
+    new ResizeObserver(() => buybox.style.setProperty('--buybox-h', Math.round(buybox.offsetHeight) + 'px')).observe(buybox);
   }
   zoom.addEventListener('keydown', event => {
     if (event.key==='ArrowLeft'||event.key==='ArrowRight') { event.preventDefault();showImage(imageIndex+(event.key==='ArrowLeft'?-1:1)); }
