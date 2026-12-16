@@ -26,7 +26,7 @@ export const H = {
     hero: { shop: 'Voir la boutique', shopHref: '/collections/all/', news: 'Nouveautés', newsLabel: n => 'Nouveautés : ' + (n === 1 ? 'une nouvelle pièce' : n + ' nouvelles pièces'), newsMore: n => n === 1 ? 'une nouvelle pièce' : n + ' nouvelles pièces' },
     hello: {
       title: 'Bienvenue <br />dans ma boutique.',
-      lede: 'Ici, vous trouverez mes créations, préparées par mes soins et livrées en Tunisie, mes séances de coaching, et bientôt mes formations en vidéo.'
+      lede: 'Ici, vous trouverez une boutique riche et variée, avec des produits énergétiques qui vous aident à obtenir la valeur que vous recherchez… Vous y trouverez aussi les séances de coaching… et bientôt, de nouveaux services et de nouveaux contenus.'
     },
     shop: {
       eyebrow: 'LA BOUTIQUE',
@@ -74,7 +74,7 @@ export const H = {
     hero: { shop: 'تصفّحوا المتجر', shopHref: '/ar/boutique/', news: 'جديد المتجر', newsLabel: n => 'جديد المتجر: ' + (n === 1 ? 'قطعة جديدة' : n === 2 ? 'قطعتان جديدتان' : n <= 10 ? n + ' قطع جديدة' : n + ' قطعة جديدة'), newsMore: n => n === 1 ? 'قطعة جديدة' : n === 2 ? 'قطعتان جديدتان' : n <= 10 ? n + ' قطع جديدة' : n + ' قطعة جديدة' },
     hello: {
       title: 'مرحبًا بكم <br />في متجري.',
-      lede: 'هنا تجدون إبداعاتي التي أحضّرها بنفسي وتُوصَل إليكم في تونس، وجلسات الكوتشينغ، وقريبًا دوراتي بالفيديو.'
+      lede: 'هنا تجدون متجرا ثريا متنوعا يوفر لكم منتجات طاقية تساعدكم على الحصول على القيمة التي تبحثون عنها ..و تجدون أيضا حصص الكوتشينغ …و قريبا تتوفر خدمات و إفادات جديدة'
     },
     shop: {
       eyebrow: 'المتجر',
@@ -143,13 +143,13 @@ const shortcuts = {
   fr: { label: 'Explorer le site', items: [
     ['shop', 'Boutique', 'Toutes les créations de Rayda.', '/collections/all/'],
     ['coaching', 'Coaching', 'Séances de 1 h 30.', '/coaching/'],
-    ['courses', 'Formations', 'Bientôt : des cours en vidéo.', '/formations/'],
+    ['courses', 'Formations', 'Bientôt : un ensemble de formations.', '/formations/'],
     ['words', 'Avis', 'Les messages des clientes.', '/vos-mots/']
   ] },
   ar: { label: 'استكشاف الموقع', items: [
     ['shop', 'المتجر', 'كل إبداعات رايدا.', '/ar/boutique/'],
     ['coaching', 'الكوتشينغ', 'جلسات مدتها ساعة ونصف.', '/ar/coaching/'],
-    ['courses', 'الدورات', 'قريبًا: دورات بالفيديو.', '/ar/formations/'],
+    ['courses', 'الدورات', 'قريبا: مجموعة من الدورات', '/ar/formations/'],
     ['words', 'الآراء', 'رسائل الزبائن.', '/ar/vos-mots/']
   ] }
 };

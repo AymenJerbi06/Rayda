@@ -634,7 +634,7 @@ if (messageForm) {
     failed: 'لم تُرسل الرسالة. أعد المحاولة بعد قليل.'
   } : {
     piece: name => 'Bonjour Rayda, je souhaite en savoir plus sur : ' + name + '.',
-    formations: 'Bonjour Rayda, merci de me prévenir quand vos formations en vidéo seront disponibles.',
+    formations: 'Bonjour Rayda, merci de me prévenir quand vos formations seront disponibles.',
     required: 'Merci de renseigner ce champ.',
     reach: 'Laissez un téléphone ou un e-mail pour que Rayda puisse vous répondre.',
     phone: 'Ce numéro semble incomplet : 8 chiffres au moins.',

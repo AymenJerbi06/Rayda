@@ -112,7 +112,7 @@ await check('delivery: 7 TND for a printed book, nothing for a PDF; a PDF needs 
   assert.equal((await shop.quote(db, catalog, { items: [book] })).delivery, 7);
   const pdf = Object.assign({}, book, { format: 'PDF' });
   const q = await shop.quote(db, catalog, { items: [pdf] });
-  assert.equal(q.delivery, 0); assert.equal(q.total.unknown, true); // PDF price still to confirm
+  assert.equal(q.delivery, 0); assert.equal(q.total.unknown, false); assert.equal(q.total.min, 50); // the PDF is 50 TND (Rayda, 16 December 2026)
   const r = await shop.createOrder(db, catalog, { items: [pdf], client: { name: 'A', phone: '20123456' } }, NOW);
   assert.ok(r.problems.some(p => p.reason === 'email'));
 });

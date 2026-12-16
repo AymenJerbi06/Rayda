@@ -58,8 +58,8 @@ const W = {
     payEyebrow: 'VOTRE DEMANDE', payTitle: 'Réservez votre séance.',
     doneEyebrow: 'VOTRE SÉANCE',
     formations: {
-      eyebrow: 'FORMATIONS EN VIDÉO', title: 'Apprendre à votre rythme, <br /><em>avec Rayda.</em>',
-      lede: 'Rayda prépare des formations en vidéo pour avancer sur vos objectifs, chez vous et quand vous le voulez. Elles arrivent bientôt sur ce site.',
+      eyebrow: 'FORMATIONS', title: 'Apprendre à votre rythme, <br /><em>avec Rayda.</em>',
+      lede: 'Rayda prépare un ensemble de formations pour avancer sur vos objectifs, chez vous et quand vous le voulez. Elles arrivent bientôt sur ce site.',
       soon: 'Bientôt disponible', soonShort: 'Bientôt',
       playerEyebrow: 'APERÇU DE L’ESPACE DE FORMATION', playerNote: 'Voici à quoi ressemblera une formation : la vidéo, puis ses chapitres.',
       play: 'Lecture bientôt disponible', chapters: 'Programme en préparation', chapter: 'Chapitre',
@@ -70,11 +70,11 @@ const W = {
       result: 'Les formations accompagnent une démarche personnelle : elles ne garantissent aucun résultat, financier ou autre.'
     },
     offers: {
-      eyebrow: 'COACHING &amp; FORMATIONS', title: 'Avec Rayda, <br />en séance ou en vidéo.',
+      eyebrow: 'COACHING &amp; FORMATIONS', title: 'Avec Rayda, <br />en séance ou en formation.',
       coachEyebrow: 'SÉANCES DE COACHING', coachTitle: 'Réservez un moment avec Rayda.',
       coachText: 'Une heure et demie, à un moment libre de son agenda. La séance est à vous dès que Rayda confirme votre paiement Wafa Cash.',
       coachCta: 'Voir l’agenda', soonEyebrow: 'FORMATIONS · BIENTÔT', soonTitle: 'Apprendre à votre rythme.',
-      soonText: 'Des formations en vidéo pour avancer sur vos objectifs, chez vous.', soonCta: 'Découvrir les formations'
+      soonText: 'Un ensemble de formations pour avancer sur vos objectifs, chez vous.', soonCta: 'Découvrir les formations'
     },
     banner: { text: 'Vous préférez un temps rien que pour vous ? Réservez une séance de coaching d’une heure et demie.', cta: 'Réserver une séance' }
   },
@@ -119,8 +119,8 @@ const W = {
     payEyebrow: 'طلبكم', payTitle: 'احجزوا جلستكم.',
     doneEyebrow: 'جلستكم',
     formations: {
-      eyebrow: 'دورات بالفيديو', title: 'تعلّموا على إيقاعكم، <br /><em>مع رايدا.</em>',
-      lede: 'تحضّر رايدا دورات بالفيديو لتتقدّموا نحو أهدافكم، من بيوتكم وفي الوقت الذي يناسبكم. ستتوفّر قريبًا على هذا الموقع.',
+      eyebrow: 'الدورات', title: 'تعلّموا على إيقاعكم، <br /><em>مع رايدا.</em>',
+      lede: 'تحضّر رايدا مجموعة من الدورات لتتقدّموا نحو أهدافكم، من بيوتكم وفي الوقت الذي يناسبكم. ستتوفّر قريبًا على هذا الموقع.',
       soon: 'قريبًا', soonShort: 'قريبًا',
       playerEyebrow: 'معاينة فضاء الدورات', playerNote: 'هكذا ستبدو الدورة: الفيديو، ثم فصولها.',
       play: 'المشاهدة متاحة قريبًا', chapters: 'البرنامج قيد التحضير', chapter: 'الفصل',
@@ -135,7 +135,7 @@ const W = {
       coachEyebrow: 'جلسات الكوتشينغ', coachTitle: 'احجزوا وقتًا مع رايدا.',
       coachText: 'ساعة ونصف، في وقت متاح من أجندتها. تصبح الجلسة لكم بمجرد أن تؤكّد رايدا دفعكم عبر وفا كاش.',
       coachCta: 'شاهدوا الأجندة', soonEyebrow: 'الدورات · قريبًا', soonTitle: 'تعلّموا على إيقاعكم.',
-      soonText: 'دورات بالفيديو لتتقدّموا نحو أهدافكم، من بيوتكم.', soonCta: 'اكتشفوا الدورات'
+      soonText: 'مجموعة من الدورات لتتقدّموا نحو أهدافكم، من بيوتكم.', soonCta: 'اكتشفوا الدورات'
     },
     banner: { text: 'تفضّلون وقتًا خاصًا بكم؟ احجزوا جلسة كوتشينغ مدتها ساعة ونصف.', cta: 'احجزوا جلسة' }
   }
@@ -210,6 +210,6 @@ export function coachingBanner(lang) {
 }
 
 export const coachingTitles = {
-  fr: { book: 'Réserver une séance de coaching', pay: 'Votre demande de séance', done: 'Votre séance', formations: 'Formations en vidéo' },
-  ar: { book: 'احجزوا جلسة كوتشينغ', pay: 'طلب جلستكم', done: 'جلستكم', formations: 'دورات بالفيديو' }
+  fr: { book: 'Réserver une séance de coaching', pay: 'Votre demande de séance', done: 'Votre séance', formations: 'Formations' },
+  ar: { book: 'احجزوا جلسة كوتشينغ', pay: 'طلب جلستكم', done: 'جلستكم', formations: 'الدورات' }
 };

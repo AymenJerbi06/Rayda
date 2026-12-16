@@ -54,7 +54,7 @@ const tailoredTextAr = p => p.id === 'accessoires-apprentissage'
   ? '<b>تُحضَّر لكم أنتم.</b> تختارون القطعة، وتحضّر رايدا أحجارها انطلاقًا من تاريخ ميلادكم: يمكن أن تختلف الأحجار من حيث العدد والنوع والشكل والحجم.'
   : '<b>تُحضَّر لك أنت.</b> ' + (p.id === 'portefeuille-hafidha'
     ? 'يتم اختيار لون حافظتك بحسب تاريخ ميلادك وأهدافك.'
-    : 'يتم إعداد ' + ({ 'collier-bazi': 'القلادة', 'bracelet-bazi': 'السوار', 'porte-cles-pierre': 'الميدالية' }[p.id] || 'القطعة') + ' بحسب تاريخ ميلادك، وبناءً على هذا يقع اختيار الأحجار التي تتناسب مع خريطتك الطاقية.');
+    : 'يتم إعداد ' + ({ 'collier-bazi': 'القلادة', 'bracelet-bazi': 'السوار', 'porte-cles-pierre': 'حامل المفاتيح' }[p.id] || 'القطعة') + ' بحسب تاريخ ميلادك، وبناءً على هذا يقع اختيار الأحجار التي تتناسب مع خريطتك الطاقية.');
 export function productPageAr(p, catalog) {
   const m = mergeAr(p);
   const story = productTexts[p.id]?.ar;

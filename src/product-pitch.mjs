@@ -19,8 +19,9 @@ export const productPitch = {
     ar: 'سوار لتفعيل طاقة الحب و شحن الهالة بذبذبات الحب و تنظيف شاكرا القلب من مشاعر الحزن.'
   },
   'porte-cles-pierre': {
-    fr: 'Un porte-clés à pierre pendante, avec un anneau doré et une breloque en forme de clé.',
-    ar: 'ميدالية بحجر معلّق وحلقة ذهبية وبريلوك على شكل مفتاح.'
+    // Rayda's own sentence for it (16 December 2026); the French is its translation.
+    fr: 'Un porte-clés dont le modèle change selon la carte énergétique, avec un ensemble de pierres précieuses nettoyées et chargées selon l’objectif de la personne.',
+    ar: 'هو حامل مفاتيح يختلف موديله باختلاف الخريطة الطاقية و فيه مجموعة من الأحجار الكريمة التي يتم تنظيفها و شحنها بحسب هدف الشخص'
   },
   'portefeuille-hafidha': {
     fr: 'Un portefeuille en cuir naturel, dont la couleur est choisie selon votre carte BaZi.',

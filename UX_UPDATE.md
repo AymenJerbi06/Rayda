@@ -362,3 +362,14 @@ Rayda, on Messenger, after seeing the site:
 - **The photo:** in the two page files, put `${picture}` with `width="1080" height="1080"` back in the first screen's `<img>` (in place of `${leafPicture}` and 622 by 864), and in `flow.css` put `.h-portrait-plate img{object-position:62% 30%}` back in place of the leaf block's framing rule, `transform:scale(1.07)` back in the reduced-motion block, and delete the phone rule `.h-new-card{top:68.8%;bottom:auto}`.
 - **The bottle:** add `'bouteille-amour'` back at the end of `newArrivals`.
 - Or `git revert` the commit.
+
+## Rayda's texts (16 December 2026, evening)
+
+Rayda's messages, sent by Aymen with her annotated captures. Her Arabic is on the site word for word; the French pages carry its translation.
+- **First screen:** the line under the button is hers: « هذه منتجات طاقية مختلفة و كتب تمّ إعدادها بحب لتضيف لحياتكم القيمة التي تبحثون عنها ». Her capture cut the ends of two lines: « مختلفة » and « بحب » are read from what shows, **to confirm with her**.
+- **Welcome:** « هنا تجدون متجرا ثريا متنوعا يوفر لكم منتجات طاقية … و قريبا تتوفر خدمات و إفادات جديدة ».
+- **Courses:** no more « video » (she may offer audio lectures): the card says « قريبا: مجموعة من الدورات », and the Formations page, the offers and the contact line say courses only.
+- **The stone keyring is « حامل مفاتيح بازي » / « Porte-clés BaZi »**, with her sentence as its description. Its two bullet points that were not hers are gone; it carries the three lines of the other BaZi pieces, which she approved.
+- **« Tajalliyati 2027 » as a PDF: 50 TND**, sent by e-mail once the Wafa Cash payment is confirmed (`formatPrices` in `src/catalog.js`; the server's copy rebuilt with `scripts/build-functions.mjs`).
+- Checks: 61/61, backend 28/28, functions 50/50, lint, syntax; phone captures in both languages; first screen at 16 phone sizes; QA on 11 pages; 28 phone checks.
+- Backups: `backups/before-rayda-texts-2026-12-16/`. Undo: `git revert` the commit.

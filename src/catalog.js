@@ -98,13 +98,14 @@
       missing: ["Disponibilité"]
     }),
     make({
-      id: "porte-cles-pierre", name: "Porte-clés Pierre", eyebrow: "Accessoire · selon la carte BaZi", type: "accessory", collections: ["porte-cles"],
-      price: amount(200), availability: "made-to-order", custom: true, featured: false, lifestyle: "Porte-clés Pierre tenu en main avec des clés, devant une porte d’entrée",
-      aiPhotos: [["hand", "Porte-clés Pierre en labradorite tenu en main"], ["flatlay", "Porte-clés Pierre posé à plat sur du lin crème"], ["tote", "Porte-clés Pierre accroché à un sac en toile"], ["macro", "Gros plan sur la labradorite du porte-clés"]],
+      id: "porte-cles-pierre", name: "Porte-clés BaZi", eyebrow: "Accessoire · selon la carte BaZi", type: "accessory", collections: ["porte-cles"],
+      price: amount(200), availability: "made-to-order", custom: true, featured: false, lifestyle: "Porte-clés BaZi tenu en main avec des clés, devant une porte d’entrée",
+      aiPhotos: [["hand", "Porte-clés BaZi en labradorite tenu en main"], ["flatlay", "Porte-clés BaZi posé à plat sur du lin crème"], ["tote", "Porte-clés BaZi accroché à un sac en toile"], ["macro", "Gros plan sur la labradorite du porte-clés"]],
       description: "Parce que chaque personne a une carte énergétique différente… une empreinte énergétique unique… une alchimie qui lui est propre, les accessoires BaZi — une création à laquelle je suis parvenue après des années d’expérience dans le domaine des pierres et des sciences de l’énergie — sont des pièces conçues de façon personnelle à partir de votre carte BaZi : on y analyse la composition de vos éléments, et ceux qui ont besoin d’être soutenus ou équilibrés, puis on choisit les composants de l’accessoire en fonction de ces données.",
       benefits: [
-        { icon: "protection", label: "Pensé comme un petit porte-bonheur à garder sur soi" },
-        { icon: "personalization", label: "Pierre naturelle, pièce unique" }
+        { icon: "personalization", label: "Une composition unique, propre à votre carte énergétique" },
+        { icon: "calm", label: "Préparé pour atteindre l’équilibre énergétique" },
+        { icon: "clarity", label: "L’objectif que vous souhaitez atteindre est pris en compte" }
       ],
       details: ["Le modèle peut différer de la photo : il dépend de la carte BaZi de la personne", "Longueur : environ 11 cm"],
       priceNote: "Tarif : 200 TND.",
@@ -234,10 +235,10 @@
         { icon: "abundance", label: "Pour activer la loi de l’attraction, pas à pas" },
         { icon: "confidence", label: "Pour devenir votre version la plus forte en 2027" }
       ],
-      details: ["Un livre pour toute l’année 2027 : des pages pour l’année, puis chaque mois, de janvier à décembre", "Des exercices et des espaces pour écrire, dont un tableau de vision pour 2027", "Livre imprimé : 60 TND, plus la livraison en Tunisie", "PDF : envoyé par e-mail après le paiement ; tarif à confirmer"],
-      options: { format: ["Livre imprimé", "PDF"] }, formatPrices: { "PDF": null },
-      priceNote: "Livre imprimé : 60 TND, plus la livraison. PDF : tarif à confirmer, envoyé par e-mail après le paiement.",
-      missing: ["Prix du PDF", "Format et reliure du livre imprimé", "Disponibilité"]
+      details: ["Un livre pour toute l’année 2027 : des pages pour l’année, puis chaque mois, de janvier à décembre", "Des exercices et des espaces pour écrire, dont un tableau de vision pour 2027", "Livre imprimé : 60 TND, plus la livraison en Tunisie", "PDF : 50 TND, envoyé par e-mail une fois le paiement par Wafa Cash confirmé"],
+      options: { format: ["Livre imprimé", "PDF"] }, formatPrices: { "PDF": 50 },
+      priceNote: "Livre imprimé : 60 TND, plus la livraison. PDF : 50 TND, envoyé par e-mail une fois le paiement par Wafa Cash confirmé.",
+      missing: ["Format et reliure du livre imprimé", "Disponibilité"]
     }),
     // Rayda's book, sent on 15 November in three editions (primary, middle and high school, baccalaureate), at 35, 42
     // and 45 TND ("35د الابتدائي", "42 الإعدادي و الثانوي", "45 الباكالوريا"). Her own text for the baccalaureate

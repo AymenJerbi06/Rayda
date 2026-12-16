@@ -1050,7 +1050,7 @@ test("books come as a printed book or a PDF: the PDF is sent by email after paym
   assert.equal(priceLabel(excellence, 'Primaire', 'PDF'), 'Tarif à confirmer');
   assert.equal(priceLabelAr(excellence, 'Primaire', 'PDF'), 'السعر يُؤكَّد لاحقًا');
   assert.equal(priceLabel(tajalliyati, '', 'Livre imprimé'), '60 TND');
-  assert.equal(priceLabel(tajalliyati, '', 'PDF'), 'Tarif à confirmer');
+  assert.equal(priceLabel(tajalliyati, '', 'PDF'), '50 TND'); // Rayda, 16 December: the PDF is 50 dinars
   // A book saved in a cart before formats existed is the printed book; other pieces have no format.
   const [old, wrong, other] = normalizeSelection([{ productId: 'livre-excellence', quantity: 1, variant: 'Primaire' }, { productId: 'livre-tajalliyati-2027', format: 'Kindle' }, { productId: 'cle-de-vie' }], catalog.products);
   assert.equal(old.format, 'Livre imprimé'); assert.equal(wrong.format, 'Livre imprimé'); assert.equal(other.format, '');
@@ -1063,7 +1063,7 @@ test("books come as a printed book or a PDF: the PDF is sent by email after paym
   assert.equal(selectionTotalWithDelivery([pdf], catalog.products), 'Tarifs à confirmer');
   assert.equal(selectionTotalWithDelivery([printed, pdf], catalog.products), '67 TND + tarifs à confirmer');
   assert.equal(selectionTotalWithDeliveryAr([pdf], catalog.products), 'الأسعار تُؤكَّد لاحقًا');
-  assert.equal(selectionTotalWithDelivery([{ ...printed, format: 'PDF' }], catalog.products), 'Tarifs à confirmer');
+  assert.equal(selectionTotalWithDelivery([{ ...printed, format: 'PDF' }], catalog.products), '50 TND');
   if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
   const page = (file) => readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
   for (const [file, legend, printedLabel, pdfLabel] of [['products/livre-excellence', 'Format', 'Livre imprimé', 'PDF par e-mail'], ['products/livre-tajalliyati-2027', 'Format', 'Livre imprimé', 'PDF par e-mail'], ['ar/products/livre-excellence', 'النسخة', 'كتاب ورقي', 'PDF عبر البريد الإلكتروني'], ['ar/products/livre-tajalliyati-2027', 'النسخة', 'كتاب ورقي', 'PDF عبر البريد الإلكتروني']]) {
@@ -1191,7 +1191,7 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
   assert.deepEqual(links(heroShortcuts('ar')), ['/ar/boutique/ المتجر', '/ar/coaching/ الكوتشينغ', '/ar/formations/ الدورات', '/ar/vos-mots/ الآراء']);
   assert.ok(heroShortcuts('fr').startsWith('<nav class="h-offers" ') && heroShortcuts('fr').includes('<a class="h-offer h-offer-shop" href="/collections/all/" style="--i:0">'), 'the shop comes first');
   assert.equal((heroShortcuts('fr').match(/<svg viewBox="[\d ]+" fill="currentColor" aria-hidden="true">/g) || []).length, 4);
-  assert.ok(heroShortcuts('fr').includes('Bientôt : des cours en vidéo.') && heroShortcuts('ar').includes('قريبًا: دورات بالفيديو.'), 'the courses say they are coming soon');
+  assert.ok(heroShortcuts('fr').includes('Bientôt : un ensemble de formations.') && heroShortcuts('ar').includes('قريبا: مجموعة من الدورات'), 'the courses say they are coming soon');
   assert.doesNotMatch(heroShortcuts('fr') + heroShortcuts('ar'), /wa\.me|WhatsApp|واتساب/, 'no WhatsApp in the first section');
   assert.equal((heroShortcuts('fr').match(/class="lv-(leaf|body)/g) || []).length, 6);
   // Aymen's notes that night: cream only behind the set of four; her welcome back on the forest, so the first section
@@ -1412,7 +1412,7 @@ test("WhatsApp leaves the site: no number anywhere, and the contact page sends t
   assert.ok(js.includes("call('shop', Object.assign({ form: await token }, message)"));
   // With the form's token, asked for when the page opens (Base44's third security scan, 15 December).
   assert.ok(js.includes("call('shop', { action: 'form', purpose: 'message' })"));
-  assert.ok(js.includes("'Bonjour Rayda, merci de me prévenir quand vos formations en vidéo seront disponibles.'"));
+  assert.ok(js.includes("'Bonjour Rayda, merci de me prévenir quand vos formations seront disponibles.'"));
   assert.ok(js.includes("'Bonjour Rayda, je souhaite en savoir plus sur : ' + name + '.'"));
 });
 
