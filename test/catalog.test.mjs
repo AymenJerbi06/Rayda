@@ -1758,3 +1758,29 @@ test("the bar draws itself in while the page goes down, and comes back whole (16
   const js = await readFile(path.join(root, 'src/tabbar.js'), 'utf8');
   for (const piece of ["bar.classList.toggle('is-compact', on)", "if (travelled > 28) compact(true);", "else if (travelled < -14) compact(false);", "if (y <= 24 || held || document.body.classList.contains('g-menu-open')) { travelled = 0; compact(false); return; }", "if (event.target.matches(':focus-visible')) compact(false);", "window.addEventListener('scroll', follow, { passive: true });"]) assert.ok(js.includes(piece), piece);
 });
+test("the checkout shows one step at a time, as the story of Rayda does (16 December 2026)", async () => {
+  // Aymen: « make the buying experience … as smooth as possible, and learn from the section » that introduces Rayda.
+  const js = await readFile(path.join(root, 'src/commerce.js'), 'utf8');
+  const guide = js.slice(js.indexOf('// ---- The form, one step at a time'), js.indexOf('// The contact page (15 December 2026)'));
+  assert.ok(guide.length > 3000);
+  for (const piece of [
+    "const order = ['you', 'delivery', 'piece', 'pay'];",
+    "const applies = group => group === 'you' || group === 'pay' || boxes(group).some(el => !el.hidden);", // a group the basket does not need is not a step
+    "const wrong = fieldsOf(here).find(el => !el.checkValidity());", // « Continuer » checks its step only
+    "if (here !== list[list.length - 1]) { event.preventDefault(); proceed(); }", // Enter continues
+    "selectionForm.addEventListener('invalid', event => {", // sending recalls the step of a field that refuses
+    "nav.querySelector('[data-guide-next]').after(submit);", // « Confirmer » where « Continuer » was
+    "<b data-checkout-grand-total></b>", // the amount in sight on the last step
+    "selectionForm.classList.add('is-guided');"
+  ]) assert.ok(guide.includes(piece), piece);
+  for (const words of ['Continuer', 'Retour', 'Ensuite :', 'Total à régler', 'متابعة', 'رجوع', 'بعدها:', 'المبلغ الإجمالي']) assert.ok(guide.includes(words), words);
+  const css = await readFile(path.join(root, 'commerce.css'), 'utf8');
+  const block = css.slice(css.indexOf('/* ---------- The checkout, one step at a time')).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(block, /\.s-checkout-form\.is-guided>\[data-guide\]:not\(\.is-here\)\{display:none\}/, 'without the script the whole form shows');
+  assert.doesNotMatch(block, /#[0-9a-f]{3,8}\b|rgb\(|font-family|font\s*:/i, 'the site\'s colours and typefaces');
+  assert.match(block, /@media\(prefers-reduced-motion:reduce\)\{[^}]*\}\s*\.s-checkout-form\.is-stepping>\[data-guide\]\.is-here,\.s-checkout-form \.is-refused\{animation:none\}/);
+  // The form's fields and their order did not change: the same names reach the shop function.
+  const html = await readFile(path.join(root, 'dist/checkout/index.html'), 'utf8');
+  assert.deepEqual([...html.slice(html.indexOf('data-selection-form')).matchAll(/<(?:input|textarea)[^>]* name="([^"]+)"/g)].map((m) => m[1]).filter((name, i, all) => all.indexOf(name) === i), ['name', 'phone', 'phoneConfirm', 'email', 'address', 'city', 'postalCode', 'birthDate', 'goals', 'studentName', 'studentBirthDate', 'payment', 'promoCode']);
+  for (const page of ['checkout/index.html', 'ar/checkout/index.html']) assert.match(await readFile(path.join(root, 'dist', page), 'utf8'), /<button class="g-button" type="submit">[^<]+ <span aria-hidden="true">↗<\/span><\/button>/, page);
+});

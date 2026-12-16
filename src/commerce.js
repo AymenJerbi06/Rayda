@@ -491,6 +491,130 @@ if (selectionForm) {
     result.focus({ preventScroll: true });
     result.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'center' });
   });
+
+  // ---- The form, one step at a time (16 December 2026) ----
+  // Aymen: « make the buying experience … as smooth as possible, and learn from the section » that introduces Rayda,
+  // the story one reads by pressing a button. The form's groups (you, the delivery, what the piece needs, the payment)
+  // now show one at a time, the same way: a stem of leaves says where one is, « Continuer » keeps its place and the line
+  // under it names what comes next, « Retour » goes back, and a leaf already passed can be pressed to change an answer.
+  // « Continuer » checks the fields of its step only; Enter in a field continues too. A group the basket does not need
+  // (no address for a PDF, no birth date for a ready piece) is not a step. Without this script, or with an older
+  // browser, the whole form shows as before (commerce.css, .is-guided).
+  if ('MutationObserver' in window && selectionForm.querySelector('h2') && submit) {
+    const G = isAr
+      ? { you: 'أنتم', delivery: 'التوصيل', piece: 'قطعتكم', book: 'الكتاب', pay: 'الدفع', next: 'متابعة', back: 'رجوع', then: 'بعدها:', total: 'المبلغ الإجمالي', steps: 'مراحل الطلب' }
+      : { you: 'Vous', delivery: 'Livraison', piece: 'Votre pièce', book: 'Le livre', pay: 'Paiement', next: 'Continuer', back: 'Retour', then: 'Ensuite :', total: 'Total à régler', steps: 'Étapes de la commande' };
+    const order = ['you', 'delivery', 'piece', 'pay'];
+    const groupOf = el => el.matches('h2,.g-form-result') ? '' : el.matches('[data-delivery-fields]') ? 'delivery' : el.matches('[data-personal-fields],[data-student-fields]') ? 'piece' : el.matches('[data-payment-fields],.s-promo,[data-order-error]') ? 'pay' : 'you';
+    const kids = [...selectionForm.children].filter(el => el !== submit);
+    kids.forEach(el => { const group = groupOf(el); if (group) el.dataset.guide = group; });
+    const boxes = group => kids.filter(el => el.dataset.guide === group);
+    const applies = group => group === 'you' || group === 'pay' || boxes(group).some(el => !el.hidden);
+    const steps = () => order.filter(applies);
+    const nameOf = group => group === 'piece' && boxes('piece').every(el => el.hidden || el.matches('[data-student-fields]')) ? G.book : G[group];
+    const fieldsOf = group => boxes(group).flatMap(el => el.matches('input,select,textarea') ? [el] : [...el.querySelectorAll('input,select,textarea')]).filter(el => !el.disabled && !el.closest('[hidden]'));
+
+    const stem = document.createElement('ol');
+    stem.className = 's-guide-stem';
+    stem.setAttribute('aria-label', G.steps);
+    selectionForm.querySelector('h2').after(stem);
+    const nav = document.createElement('div');
+    nav.className = 's-guide-nav';
+    nav.innerHTML = '<button type="button" class="s-guide-back" data-guide-back>' + G.back + '</button><button type="button" class="g-button s-guide-next" data-guide-next>' + G.next + ' <span aria-hidden="true">↗</span></button><p class="s-guide-then" data-guide-then aria-hidden="true"></p><p class="s-guide-total" data-guide-total hidden>' + G.total + ' <b data-checkout-grand-total></b></p>';
+    submit.before(nav);
+    // « Confirmer ma commande » takes the place of « Continuer » on the last step.
+    nav.querySelector('[data-guide-next]').after(submit);
+    const back = nav.querySelector('[data-guide-back]'), next = nav.querySelector('[data-guide-next]'), then = nav.querySelector('[data-guide-then]'), total = nav.querySelector('[data-guide-total]');
+    // The amount is in sight when one confirms (the basket's own total is further up the page).
+    total.querySelector('b').textContent = document.querySelector('[data-checkout-grand-total]')?.textContent || '';
+
+    let here = 'you';
+    // The steps already reached: their leaves can be pressed to go back to them, or forward again.
+    const reached = new Set(['you']);
+    const paint = way => {
+      const list = steps();
+      if (!list.includes(here)) here = list.find(group => order.indexOf(group) > order.indexOf(here)) || list[list.length - 1];
+      const at = list.indexOf(here), last = at === list.length - 1;
+      kids.forEach(el => { if (el.dataset.guide) el.classList.toggle('is-here', el.dataset.guide === here); });
+      stem.style.setProperty('--p', list.length > 1 ? String(at / (list.length - 1)) : '0');
+      stem.innerHTML = list.map((group, i) => '<li><button type="button" class="s-guide-leaf' + (i < at ? ' is-done' : '') + '" data-guide-go="' + group + '"' + (i === at ? ' aria-current="step"' : '') + (i > at && !reached.has(group) ? ' disabled' : '') + '><span class="s-guide-mark" aria-hidden="true"></span><span class="s-guide-name">' + nameOf(group) + '</span></button></li>').join('');
+      back.hidden = at === 0;
+      next.hidden = last;
+      submit.hidden = !last;
+      then.innerHTML = last ? '' : G.then + ' <b>' + nameOf(list[at + 1]) + '</b>';
+      then.hidden = last;
+      total.hidden = !last;
+      nav.classList.toggle('is-last', last);
+      selectionForm.dataset.step = here;
+      if (way && !reducedMotion.matches) {
+        selectionForm.style.setProperty('--way', String(way));
+        selectionForm.classList.remove('is-stepping');
+        void selectionForm.offsetWidth; // so the step's arrival plays again
+        selectionForm.classList.add('is-stepping');
+      }
+    };
+    const go = (group, way, focus) => {
+      here = group;
+      reached.add(group);
+      paint(way);
+      // The form's top comes back into view if the last step was taller.
+      const top = selectionForm.getBoundingClientRect().top;
+      if (top < 0) window.scrollTo({ top: window.pageYOffset + top - 12, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+      if (!focus) return;
+      // Going forward, the first empty field takes the focus, so one can type at once (not the payment's optional code).
+      const empty = way > 0 && here !== 'pay' && fieldsOf(here).find(el => el.matches('input:not([type="radio"]):not([type="checkbox"]):not([type="date"]),textarea') && !el.value);
+      const title = boxes(here).map(el => el.matches('.s-form-step') ? el : el.querySelector('.s-form-step')).find(Boolean);
+      const target = empty || title;
+      if (!target) return;
+      if (target === title) title.tabIndex = -1;
+      target.focus({ preventScroll: true });
+    };
+    // A field that refuses: the browser says why, and the field shakes its head once.
+    const refuse = el => {
+      el.reportValidity();
+      const holder = el.closest('label') || el;
+      holder.classList.remove('is-refused');
+      void holder.offsetWidth;
+      holder.classList.add('is-refused');
+    };
+    const proceed = () => {
+      checkPhones();
+      const wrong = fieldsOf(here).find(el => !el.checkValidity());
+      if (wrong) { refuse(wrong); return; }
+      const list = steps();
+      go(list[Math.min(list.indexOf(here) + 1, list.length - 1)], 1, true);
+    };
+    next.addEventListener('click', proceed);
+    back.addEventListener('click', () => { const list = steps(); go(list[Math.max(list.indexOf(here) - 1, 0)], -1, true); });
+    stem.addEventListener('click', event => {
+      const leaf = event.target.closest('[data-guide-go]');
+      if (!leaf || leaf.disabled || leaf.dataset.guideGo === here) return;
+      go(leaf.dataset.guideGo, order.indexOf(leaf.dataset.guideGo) > order.indexOf(here) ? 1 : -1, true);
+    });
+    // Enter in a field continues (the keyboard's own key on a phone); on the last step it sends the order, as before.
+    selectionForm.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing || !selectionForm.classList.contains('is-guided')) return;
+      if (!event.target.matches('input:not([type="radio"]):not([type="checkbox"])') || event.target.name === 'promoCode') return;
+      const list = steps();
+      if (here !== list[list.length - 1]) { event.preventDefault(); proceed(); }
+    });
+    // Sending checks the whole form: a field that refuses in a step that is not showing brings that step back.
+    let recalled = false;
+    selectionForm.addEventListener('invalid', event => {
+      const group = event.target.closest('[data-guide]')?.dataset.guide;
+      if (!group || group === here || recalled || !selectionForm.classList.contains('is-guided')) return;
+      recalled = true;
+      event.preventDefault();
+      go(group, -1, false);
+      setTimeout(() => { recalled = false; refuse(event.target); }, 60);
+    }, true);
+    // The basket can change on this page (a piece removed): the steps follow what it still needs.
+    // (Only the groups the basket shows or hides are watched: the step's own buttons change too, and must not call back.)
+    const watcher = new MutationObserver(() => paint(0));
+    boxes('delivery').concat(boxes('piece')).forEach(el => watcher.observe(el, { attributes: true, attributeFilter: ['hidden'] }));
+    selectionForm.classList.add('is-guided');
+    paint(0);
+  }
 }
 
 // The contact page (15 December 2026): Rayda's number is no longer on the site, so the message goes to her through the

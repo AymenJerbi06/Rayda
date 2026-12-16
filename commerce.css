@@ -312,3 +312,57 @@ body.s-dialog-open{overflow:hidden}.s-selection,.s-lightbox{color:var(--ink);bac
 .s-wafa b{color:var(--forest)}
 .g-form-result [data-result-wafa]{margin-top:10px;line-height:1.6}
 @media(max-width:560px){.s-pay-options{grid-template-columns:1fr}}
+
+/* ---------- The checkout, one step at a time (16 December 2026) ----------
+   Aymen: « make the buying experience … as smooth as possible, and learn from the section » that introduces Rayda.
+   The form's groups show one at a time (src/commerce.js sets .is-guided): a stem of leaves says where one is, the
+   button to continue keeps its place, a line under it names what comes next. A step arrives from the side one is
+   going to; a field that refuses shakes its head once. The site's colours and typefaces only. Without the script the
+   whole form shows, as before. */
+.s-checkout-form.is-guided>[data-guide]:not(.is-here){display:none}
+.s-guide-stem{position:relative;display:flex;justify-content:space-between;gap:4px;margin:14px 0 20px;padding:0;list-style:none}
+.s-guide-stem::before,.s-guide-stem::after{content:"";position:absolute;top:21px;inset-inline:26px;height:2px;border-radius:2px;background:color-mix(in srgb,var(--forest) 14%,transparent)}
+.s-guide-stem::after{background:var(--green);transform:scaleX(var(--p,0));transform-origin:left;transition:transform .5s var(--ease-out,ease-out)}
+[dir="rtl"] .s-guide-stem::after{transform-origin:right}
+.s-guide-stem li{position:relative;z-index:1;display:flex;flex:1 1 0;justify-content:center;min-width:0;margin:0;padding:0}
+.s-guide-stem li:first-child{justify-content:flex-start}
+.s-guide-stem li:last-child{justify-content:flex-end}
+.s-guide-leaf{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:52px;margin:0;padding:0;border:0;background:none;color:color-mix(in srgb,var(--forest) 62%,transparent);font-size:10.5px;font-weight:700;line-height:1.25;letter-spacing:.06em;text-align:center;text-transform:uppercase;cursor:pointer;-webkit-tap-highlight-color:transparent}
+[dir="rtl"] .s-guide-leaf{font-size:13px;letter-spacing:0}
+.s-guide-leaf:disabled{cursor:default}
+.s-guide-mark{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--cream-deep)}
+.s-guide-mark::before{content:"";width:15px;height:18px;background:color-mix(in srgb,var(--forest) 24%,transparent);-webkit-mask:var(--leaf-mark) center/contain no-repeat;mask:var(--leaf-mark) center/contain no-repeat;transform-origin:20% 95%;transition:background-color .3s ease,transform .45s var(--ease-spring,cubic-bezier(.3,1.5,.5,1))}
+.s-guide-leaf.is-done{color:var(--green)}
+.s-guide-leaf.is-done .s-guide-mark::before{background:var(--green)}
+.s-guide-leaf[aria-current="step"]{color:var(--forest)}
+.s-guide-leaf[aria-current="step"] .s-guide-mark::before{background:var(--forest);transform:scale(1.45)}
+.s-guide-leaf:focus-visible{outline:2px solid var(--green);outline-offset:3px;border-radius:8px}
+.s-guide-leaf:active:not(:disabled) .s-guide-mark::before{transform:scale(1.15,.9)}
+.s-guide-nav{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 14px;margin-top:24px}
+.s-guide-nav [hidden]{display:none}
+.s-guide-back{justify-self:start;min-height:48px;margin:0;padding:6px 14px 6px 4px;border:0;background:none;color:var(--green);font-size:13.5px;font-weight:700;text-decoration:underline;text-underline-offset:4px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.s-guide-back:focus-visible{outline:2px solid var(--green);outline-offset:2px;border-radius:6px}
+.s-checkout-form .s-guide-nav>.g-button{grid-column:2;justify-self:end;width:auto;min-width:min(100%,220px);margin:0}
+.s-guide-then{grid-column:1/-1;margin:0;font-size:13px;font-weight:600;line-height:1.4;text-align:end;color:color-mix(in srgb,var(--forest) 62%,transparent)}
+.s-guide-then b{font-weight:700;color:var(--green)}
+/* On the last step: the amount, then « Confirmer ma commande » the whole width, where « Continuer » was. */
+.s-guide-total{grid-column:1/-1;grid-row:1;display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0;padding-top:14px;border-top:1px solid color-mix(in srgb,var(--forest) 14%,transparent);font-size:14px;font-weight:600;color:var(--forest)}
+.s-guide-total b{font-size:22px;font-weight:700;white-space:nowrap}
+.s-guide-nav.is-last{grid-template-columns:minmax(0,1fr)}
+.s-checkout-form .s-guide-nav.is-last>.g-button{grid-column:1;grid-row:2;justify-self:stretch;width:100%;justify-content:space-between;font-size:13px;letter-spacing:.04em}
+[dir="rtl"] .s-checkout-form .s-guide-nav.is-last>.g-button{font-size:16px;letter-spacing:0}
+.s-guide-nav.is-last .s-guide-back{grid-column:1;grid-row:3;justify-self:center}
+/* the step's title can take the focus without a ring: it is not a control */
+.s-checkout-form .s-form-step:focus{outline:0}
+@keyframes s-guide-in{from{opacity:0;translate:calc(var(--way,1) * var(--dx,1) * 26px) 0}to{opacity:1;translate:0 0}}
+.s-checkout-form.is-stepping>[data-guide].is-here{animation:s-guide-in .3s var(--ease-out,ease-out) both}
+@keyframes s-guide-no{0%,100%{translate:0 0}22%{translate:-5px 0}48%{translate:5px 0}74%{translate:-3px 0}}
+.s-checkout-form .is-refused{animation:s-guide-no .34s ease-out}
+@media(max-width:420px){
+  .s-guide-leaf{min-width:44px;font-size:9.5px;letter-spacing:.04em}
+  .s-checkout-form .s-guide-nav>.g-button{min-width:0}
+}
+@media(prefers-reduced-motion:reduce){
+  .s-guide-stem::after,.s-guide-mark::before{transition:none}
+  .s-checkout-form.is-stepping>[data-guide].is-here,.s-checkout-form .is-refused{animation:none}
+}

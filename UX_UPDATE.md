@@ -278,3 +278,50 @@ Aymen's request: the newest piece, « Le Cash », had only Rayda's two photos; u
 - **Code:** `src/catalog.js` (`aiPhotos` on `billet-cash`, before its `ownPhotos`), `test/catalog.test.mjs` (112 photos; the bill's gallery order; only its page says that some photos are hers).
 - **Checks:** catalogue tests 57/57 (on top of the leaves round), backend 28/28, functions 50/50, syntax and lint (112 photos). The piece's page in French and Arabic, both homepages and the shop at five widths: no sideways scroll, no broken image, no script error. The gallery steps through its six photos.
 - **To undo:** `git checkout desk-bar` (the branch `cash-photos` holds only this), or restore `src/catalog.js` and `test/catalog.test.mjs` from `backups/before-cash-photos-2026-12-16/` and delete the eight `billet-cash-ai-*.jpg` files (four in `assets/products/organized/`, four in its `480/` folder).
+
+## The site's own arrow on every phone, a bar that draws itself in, a checkout one step at a time (16 December 2026)
+
+Aymen, from his iPhone on the live site, three things before the push:
+1. the arrows of the pieces' cards and of the categories were « rendered in a way that does not match the overall style » (blue emoji squares), while the one in « Toute la boutique » was right;
+2. « when I scroll down … the bar has to reduce in size to allow more content to be viewed … the length of the page »;
+3. « make the buying experience … as smooth as possible, and learn from the section » that introduces Rayda (the story one reads by pressing a button), with the list of animation and usability principles he gave on 15 December.
+
+**Built on the branch `smooth-buy`, on top of `cash-photos`.**
+
+### 1. The arrow
+- **Cause:** the pages write their arrow as the character U+2197. No typeface of the site holds it, so each device chose its own, and iPhones and iPads draw it as an emoji. The buttons were right because their arrow is a drawing (`--arrow-mark`, `standout.css`).
+- **Fix:** a one-glyph font, « Issolatej Arrow », holds that character drawn exactly as the buttons' arrow (`scripts/draw-arrow-font.py` draws it; `assets/brand/issolatej-arrow.woff2`, 408 bytes). `guidance.css` (appended) declares it for that one character and names it second in each font stack, so every arrow of every page, written by the templates or by the scripts, is the same drawing on every device, in the colour and at the size of its text. It is inside the stylesheet (nothing to wait for), with the file as a second source.
+- It is second in the stacks on purpose: the first family of a stack decides a line's measures in Safari, and that must stay Montserrat or DM Serif Display.
+- The six buttons that wrote the arrow bare in their label (« Confirmer ma commande », « Découvrir les créations », and their Arabic) now hold it in their round, like every other button.
+- It is the only character of the pages that a phone may draw as an emoji; a test keeps it so.
+- **Not seen on a real iPhone from here:** the check is that Chromium draws all 290 arrows of 14 pages with the arrow font, at two sizes. Safari follows the same rule (a font of the stack that holds the character is used before any emoji), but the first look on the iPhone is Aymen's.
+
+### 2. The bar
+- While the page is scrolled down, the bar lets its words go and keeps its four icons: 66 px to 46 px on phones (70 to 46 on computers), the same width, the same place. It comes back whole as soon as the page is scrolled up, at the top of the page, when the menu opens, under a mouse and when the keyboard reaches it (`src/tabbar.js`, `.is-compact` in `tabbar.css`).
+- A few pixels of travel are needed each way (28 down, 14 up), so it does not flicker under a resting finger; the bounce at the top and foot of a phone's page is ignored. Each icon keeps a 54 px height to press. The words stay in the page for screen readers.
+- Found while testing: expanding the bar when a tab took the focus lost the tap on phones (the pane changed shape between the press and the release). It now expands on focus for the keyboard only.
+
+### 3. The checkout, one step at a time
+- The form's groups (you, the delivery, what the piece needs, the payment) show one at a time, as the story of Rayda does: a stem of leaves says where one is, « Continuer » keeps its place, « Ensuite : … » names what comes next, « Retour » goes back, and a leaf already reached can be pressed to change an answer (`src/commerce.js`, the block « The form, one step at a time »; styles at the end of `commerce.css`).
+- « Continuer » checks the fields of its step only; a field that refuses says why and shakes its head once. Enter in a field continues (the keyboard's own key on a phone). Going forward, the first empty field takes the focus.
+- A group the basket does not need is not a step: no delivery for a PDF, no birth date for a ready piece (three or four steps).
+- On the last step: the amount to pay, then « Confirmer ma commande » the whole width where « Continuer » was. Sending still checks the whole form: a field that refuses in another step brings that step back.
+- The fields, their names and what is sent to the shop function are unchanged. Without the script the whole form shows, as before.
+- His principles, where they are: one group at a time (Hick, Miller); the main button always in the same place and large (Fitts, frequency of use); steps that change at once (Doherty); a phone number accepted however it is written, Enter to continue (Postel); the usual order of a checkout (Jakob); the step arrives from the side one is going to, the stem grows and its leaf swells (staging, slow in and out, secondary action), the button squashes under the finger, the refused field shakes (exaggerated feedback); all still with reduced motion.
+
+### Files
+`guidance.css` (appended), `scripts/draw-arrow-font.py`, `assets/brand/issolatej-arrow.woff2`, `src/build-guidance.mjs`, `src/shop-pages.mjs`, `src/shop-pages-ar.mjs`, `src/commerce.js`, `commerce.css`, `tabbar.css`, `src/tabbar.js`, `test/catalog.test.mjs` (three new tests).
+
+### Checks
+- 60/60 catalogue tests, backend 28/28, functions 50/50, syntax, lint.
+- The QA script on 17 pages at five widths: no sideways scroll, no broken image, no script error.
+- The bar: 30 scripted checks (phone, Arabic, computer, reduced motion): drawn in going down, whole going up, Menu and the tabs from the drawn-in bar, a tap 6 px above an icon.
+- The checkout: 23 scripted checks with three baskets (a BaZi bracelet, « Le Cash », the book as a PDF), in Arabic, on a computer and at 320 px: the steps, the refusals, Enter, « Retour », the leaves, an order sent to the preview's shop function and confirmed.
+- The earlier checks again: 28 phone checks, 31 motion checks, the header from 320 px and at every width from 701 px, « Voir la boutique » above the bar at 16 phone sizes, the product page's bar and its two buttons.
+
+### Backups and undo
+- `backups/before-arrows-bar-buy-2026-12-16/`.
+- **The arrow:** delete the block « The site's arrow, as a character » at the end of `guidance.css` (the six buttons keep their round).
+- **The bar:** delete the block « The bar draws itself in » at the end of `tabbar.css`; the script then sets a class that changes nothing.
+- **The checkout:** delete `selectionForm.classList.add('is-guided');` in `src/commerce.js`, or the whole block: the form shows whole again.
+- Or `git revert` each change's commit.
