@@ -5,7 +5,8 @@
 // src/tabbar.js).
 // It is on every page but a product's (its own bar to buy sits at the bottom there), the coaching booking (its step's
 // buttons sit there) and the two pages where one pays (the checkout and the coaching payment); those keep the Menu
-// button in the header. Tablets and computers don't show it.
+// button in the header. Since that night (Aymen: « let's try the Glass bar just like the phone ») tablets and
+// computers show it too, a little larger (tabbar.css).
 // The icons are drawn with the same line as the header's: the four squares of « Boutique » are the header's own.
 const icons = {
   home: '<path d="M4 10.6 12 4l8 6.6V19a1.6 1.6 0 0 1-1.6 1.6h-3.9v-5.4h-5v5.4H5.6A1.6 1.6 0 0 1 4 19Z"/>',

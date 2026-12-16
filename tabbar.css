@@ -75,6 +75,10 @@
   [dir="rtl"] .g-header .g-social-popover:not([hidden]){transform-origin:22px 0}
   .g-header.is-floating{background:color-mix(in srgb,var(--forest) 84%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3)}
 
+}
+/* The bar, on every screen since 15 December 2026 (night): Aymen wanted to see it on computers too (« let's try the
+   Glass bar just like the phone »). The same pane; on computers a little larger (below). */
+@media screen{
   /* The bar */
   .g-tabbar{--glass:color-mix(in srgb,var(--forest) 56%,transparent);--edge:color-mix(in srgb,var(--cream) 20%,transparent);--shine:color-mix(in srgb,var(--cream) 12%,transparent);--sheen:color-mix(in srgb,var(--cream) 9%,transparent);--under:color-mix(in srgb,var(--forest) 45%,transparent);--ink-off:color-mix(in srgb,var(--cream) 80%,transparent);--ink-on:var(--sage);--pill:color-mix(in srgb,var(--cream) 13%,transparent);position:fixed;z-index:70;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:min(calc(100% - 24px),400px);margin-inline:auto;padding:5px;border:1px solid var(--edge);border-radius:26px;background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 16px 34px -18px color-mix(in srgb,var(--forest) 75%,transparent),inset 0 1px 0 var(--shine),inset 0 -1px 0 var(--under);transition:background-color .45s ease,border-color .45s ease,box-shadow .45s ease,transform .32s cubic-bezier(.2,.7,.2,1),visibility 0s}
   .g-tabbar.is-light{--glass:color-mix(in srgb,var(--paper) 58%,transparent);--edge:color-mix(in srgb,var(--forest) 12%,transparent);--shine:color-mix(in srgb,var(--paper) 80%,transparent);--sheen:color-mix(in srgb,var(--paper) 62%,transparent);--under:color-mix(in srgb,var(--forest) 9%,transparent);--ink-off:color-mix(in srgb,var(--forest) 72%,transparent);--ink-on:var(--forest);--pill:color-mix(in srgb,var(--forest) 8%,transparent)}
@@ -113,11 +117,16 @@
 }
 /* Where the browser can't blur what lies behind, the glass is nearly solid, so the words still read. */
 @supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
-  @media(max-width:700px){
-    .g-tabbar{--glass:color-mix(in srgb,var(--forest) 94%,transparent)}
-    .g-tabbar.is-light{--glass:color-mix(in srgb,var(--paper) 95%,transparent)}
-    .g-header.is-floating{background:var(--forest)}
-  }
+  .g-tabbar{--glass:color-mix(in srgb,var(--forest) 94%,transparent)}
+  .g-tabbar.is-light{--glass:color-mix(in srgb,var(--paper) 95%,transparent)}
+  @media(max-width:700px){.g-header.is-floating{background:var(--forest)}}
+}
+/* On computers the bar floats a little higher and larger over the foot of the page. */
+@media(min-width:701px){
+  .g-tabbar{width:440px;bottom:22px}
+  .g-tab{min-height:58px;font-size:11.5px}
+  [dir="rtl"] .g-tab{font-size:13px}
+  .g-tab svg{width:23px;height:23px}
 }
 @media(prefers-reduced-motion:reduce){
   .g-tabbar,body.g-typing .g-tabbar,.g-tab,.g-tab svg,.g-tab-pill,.g-tabbar.has-glide .g-tab-pill,.g-tab-pill::after,.g-header .g-header-actions>:is(.g-lang-switch,.g-avis-link,.s-selection-toggle,.g-menu-toggle),.g-header .g-header-actions .g-social-toggle,.g-header .g-avis-link .g-avis-heart{transition:none}

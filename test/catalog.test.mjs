@@ -1606,3 +1606,14 @@ test("her photo as a whole leaf on its branch, nothing like an arch (15 December
   const js = await readFile(path.join(root, 'src/home.js'), 'utf8');
   for (const piece of ["heroSection.querySelector('.h-crown')", "'--drift-back'", "'--drift-front'", 'rustle(crown, 180, 1900)']) assert.ok(js.includes(piece), piece);
 });
+
+test("the glass bar on computers too, a little larger (15 December 2026, night)", async () => {
+  // Aymen: « let's try the Glass bar just like the phone and see how it looks like ». The same pane at every width (not
+  // on a product's page, the coaching booking or the two pages where one pays); on computers 440 px wide, 22 px up.
+  const css = await readFile(path.join(root, 'tabbar.css'), 'utf8');
+  const bar = css.slice(css.indexOf('@media screen{'), css.indexOf('/* Where the browser can'));
+  assert.ok(bar.includes('  /* The bar */') && bar.includes('.g-tabbar{--glass:') && bar.includes('body.g-tabbed{padding-bottom:'), 'the bar is styled at every width');
+  assert.match(css, /@media\(min-width:701px\)\{\n  \.g-tabbar\{width:440px;bottom:22px\}/);
+  for (const file of ['dist/index.html', 'dist/collections/all/index.html', 'dist/ar/index.html']) assert.ok((await readFile(path.join(root, file), 'utf8')).includes('class="g-tabbar'), file);
+  assert.doesNotMatch(await readFile(path.join(root, 'dist/products/bracelet-bazi/index.html'), 'utf8'), /class="g-tabbar/);
+});
