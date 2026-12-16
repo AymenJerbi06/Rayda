@@ -5,7 +5,7 @@
 import { leaf, icon } from './guidance-pages.mjs';
 import { shopGroups, groupHref, groupImage, shopPanel } from './shop-pages.mjs';
 import { collectionPageAr, selectionDialogAr, pathItemsAr, pathLinksAr, productCardAr } from './shop-pages-ar.mjs';
-import { homeGuide, welcomeChapter, shopChapter, wordChapter, reviewsChapter, orderChapter, heroActions, newCard, portraitCrown, raydaStory, shopProducts } from './home-chapters.mjs';
+import { homeGuide, welcomeChapter, shopChapter, wordChapter, reviewsChapter, orderChapter, heroActions, newCard, portraitStart, raydaStory, shopProducts } from './home-chapters.mjs';
 import { tabBar, avisLink } from './tab-bar.mjs';
 import { reviewsAr } from './reviews-ar.mjs';
 import { captureLink } from './review-captures.mjs';
@@ -36,7 +36,7 @@ export function renderGuidancePageAr(page, config, catalog = { products: [], col
 
   const closing = `<section class="g-closing"><div class="g-closing-photo"><img src="${picture}" width="1080" height="1080" alt="رايدا، مؤسسة ${brand}" loading="lazy" /></div><div class="g-closing-copy" data-reveal><div class="g-botanical" aria-hidden="true">${leaf}</div><h2>وماذا لو بدأ كل شيء <br />بحوار؟</h2><p>لستم بحاجة لكل الأجوبة. <br />بضع كلمات كافية لاتخاذ الخطوة الأولى.</p><div class="g-actions"><a class="g-button" href="/ar/contact/">لنتحدث معًا ${arrow}</a><a class="g-text-link" href="/ar/a-propos/">تعرّفوا على رايدا</a></div></div></section>`;
 
-  const home = `<section class="h-front" aria-labelledby="h-front-title"><div class="h-front-text"><div class="g-botanical h-front-leaf" aria-hidden="true">${leaf}</div><p class="g-eyebrow h-front-eyebrow">متجر رايدا</p><h1 id="h-front-title"><span>إبداعات</span><span class="h-front-accent">من أجل طاقتكم.</span></h1><p class="h-front-lead">أساور وقلائد وميداليات وقطع ذهبية وكتب: كل قطعة تحضّرها رايدا وتُوصَل إليكم في تونس.</p>${heroActions('ar')}</div><div class="h-portrait">${portraitCrown()}<div class="h-portrait-plate"><img src="${picture}" width="1080" height="1080" alt="رايدا، الشخصية وراء ${brand}" fetchpriority="high" /></div>${newCard('ar', shopProducts(catalog))}</div></section>
+  const home = `<section class="h-front" aria-labelledby="h-front-title"><div class="h-front-text"><div class="g-botanical h-front-leaf" aria-hidden="true">${leaf}</div><p class="g-eyebrow h-front-eyebrow">متجر رايدا</p><h1 id="h-front-title"><span>إبداعات</span><span class="h-front-accent">من أجل طاقتكم.</span></h1><p class="h-front-lead">أساور وقلائد وميداليات وقطع ذهبية وكتب: كل قطعة تحضّرها رايدا وتُوصَل إليكم في تونس.</p>${heroActions('ar')}</div>${portraitStart()}<div class="h-portrait-plate"><img src="${picture}" width="1080" height="1080" alt="رايدا، الشخصية وراء ${brand}" fetchpriority="high" /></div>${newCard('ar', shopProducts(catalog))}</div></section>
   ${homeGuide('ar')}
   ${welcomeChapter('ar')}
   ${shopChapter('ar', { products: shopProducts(catalog), card: productCardAr, paths: pathItemsAr(catalog) })}

@@ -192,19 +192,27 @@ Aymen, after seeing the pictures (« you did a great job overall »): he still d
   widths, and the bar probed at eight points down two product pages.
 - To undo: `git revert` the two commits. Backups: `backups/before-coaching-90-2026-12-15/`, `backups/before-buybar-2026-12-15/`.
 
-## Preview, not on main: her photo as a leaf, among leaves (15 December 2026, night)
+## Preview, not on main: her photo as a whole leaf on its branch (15 December 2026, night)
 
 Aymen: « the photo in the very first section can be in the shape of a leaf, like the top of the leaf, and surrounding it
-can be leaves ». On the branch `leaf-portrait` only, waiting for his word.
+can be leaves ». A first try gave the photo a pointed top over straight sides; he saw that it looked like a mihrab, which
+her audience would notice, and asked for a polished figure that feels like a whole leaf, part of the plant. On the
+branch `leaf-portrait` only, waiting for his word.
 
-- The plate is masked to a leaf's top (`--leaf-top` in `flow.css`, mirrored in Arabic): a small tip leaning a little,
-  the shoulders, then the sides narrowing to a broad base. A thin sage line follows it just outside.
-- Nine leaves in the site's greens (`portraitCrown` in `src/home-chapters.mjs`) grow from behind it, at the top on one
-  side and the bottom on the other; two light ones lie in front. They open once the curtain has lifted, breathe, drift
-  with the photo while scrolling and rustle with the living leaf's gusts (`src/home.js`). Nothing moves with less
-  motion.
-- On phones and tablets the photo is narrower, centred, and « Nouveautés » sits across its lower edge, centred by its
+- Her photo is one whole leaf, pointed at both ends and tilted, its tip towards the title (`src/portrait-leaf.mjs`,
+  drawn by `scripts/draw-portrait-leaf.py`: a midrib that bends a little, a width that swells near the base and tapers
+  to the tip, one side fuller). It is drawn in one box, 100 by 118, the shape of the photo's frame on every screen; the
+  page passes the mask as `--leaf-photo` (mirrored in Arabic) and `flow.css` applies it.
+- A thin sage line runs along its edge; from its base the branch it grows on bends round the end side with small leaves,
+  and three of the plant's other leaves peek out from behind the photo; one light leaf lies over its edge. Once the
+  curtain has lifted, the line and the branch grow out of the base and the leaves open as they are reached; then they
+  breathe, drift with the photo while scrolling and rustle with the living leaf's gusts (`src/home.js`). Nothing moves
+  with less motion. The dark band under the photo is gone (the card has its own glass).
+- Phones: the first screen holds her photo, the title and « Voir la boutique » above the bar on every height tried (360
+  to 430 wide, 548 to 844 tall, including Safari with its bars): the photo takes what the screen leaves (`svh`), and the
+  line under the title comes after the button. « Nouveautés » sits over the lower part of the photo, centred by its
   margins (a `translate` there made Chrome send a tap on the card to the photo).
-- Checks: 53/53 tests (one new), QA on both homepages at five widths, the 28 phone checks, the 31 motion checks.
+- Checks: 53/53 tests (one rewritten for the whole leaf), QA on both homepages and a product page at five widths, the 28
+  phone checks, the motion checks, and the button above the bar at 16 phone sizes.
 - Backups: `backups/before-leaf-photo-2026-12-15/`.
-- To undo: stay on `main` (or delete the branch). If it is merged later: `git revert` its commit.
+- To undo: stay on `main` (or delete the branch). If it is merged later: `git revert` its commits.

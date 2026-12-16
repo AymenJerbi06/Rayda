@@ -10,6 +10,7 @@
 // kept, in its own calm section; then the chapters as they were (flow.css, src/home.js).
 import { escapeHtml as esc, deliveryLabel, deliveryLabelAr, thumbSrc } from './commerce-core.js';
 import { shopGroups, groupImage, pathIcon } from './shop-pages.mjs';
+import { leafBox, photoLeaf, photoLeafMirrored, leafEdge, leafBranch, smallLeaves } from './portrait-leaf.mjs';
 
 const arrow = '<span aria-hidden="true">↗</span>';
 // One leaf of the site's drawing, the same one the booking steps use.
@@ -182,22 +183,20 @@ export function newCard(lang, products) {
   return `<a class="h-new-card" href="#nouveautes" data-show-new aria-label="${h.newsLabel(n)}"><span class="h-new-thumbs" aria-hidden="true">${pieces.map((p, i) => `<img src="${thumbSrc(p.images[p.coverImageIndex || 0].src)}" alt="" width="96" height="96" decoding="async" style="--i:${i}" />`).join('')}</span><span class="h-new-words"><b>${h.news}</b><small>${h.newsMore(n)}</small></span><span class="h-new-go" aria-hidden="true"></span></a>`;
 }
 
-// Her photo as a leaf, among leaves (15 December 2026, night; Aymen: « the photo in the very first section can be in
-// the shape of a leaf, like the top of the leaf, and surrounding it can be leaves »). flow.css shapes the plate as a
-// leaf's top; this draws its outline again as a thin line, and the leaves that grow from behind it. Each leaf is
-// [x, y] where its base sits on the photo (% of the photo's width and height), the way it points (degrees, 0 = up),
-// its width (% of the photo's width), its green (1 the darkest … 4 the sage) and whether it lies in front of the photo.
-// Its two halves take two close greens, the way light falls on a leaf folded along its middle.
-const crownLeaves = [
-  [84, 30, 38, 17, 2], [88, 35, 68, 15, 1], [79, 24, 12, 13, 3], [46, 9, -32, 9, 3],
-  [12, 60, -58, 18, 2], [10, 67, -90, 16, 1], [13, 74, -122, 13, 3],
-  [99, 41, 54, 9, 4, 'front'], [1, 56, -34, 9, 4, 'front']
-];
-const crownLeaf = `<svg viewBox="0 0 100 240" aria-hidden="true" focusable="false"><path d="M50 240C20 206 8 150 14 104C20 60 36 26 47 8Q49 4 50 0C52 80 48 160 50 240Z"/><path d="M50 0Q51.5 4 54 8C66 28 84 62 86 106C88 154 76 206 50 240C48 160 52 80 50 0Z"/></svg>`;
-export function portraitCrown() {
-  const leaves = crownLeaves.map(([x, y, turn, width, green, layer], i) =>
-    `<span class="h-crown-leaf g${green}${layer ? ' is-front' : ''}" style="--x:${x}%;--y:${y}%;--r:${turn}deg;--w:${width}%;--i:${i};--fold:${turn < 0 ? 1 : -1}">${crownLeaf}</span>`).join('');
-  return `<div class="h-crown" aria-hidden="true"><svg class="h-crown-line" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false"><path d="M14 100C3 92 0 78 0 58C0 30 24 10 49 5Q53 3.6 55 0Q57 2.6 60 5C78 12 100 32 100 58C100 78 97 92 86 100" vector-effect="non-scaling-stroke"/></svg>${leaves}</div>`;
+// Her photo as a leaf, on its branch (15 December 2026, night). Aymen: « the photo in the very first section can be in
+// the shape of a leaf … and surrounding it can be leaves »; then, of a first try with a pointed top: it looked like a
+// mihrab, which her audience would notice, and it should feel like a whole leaf, part of the plant. The drawing
+// (src/portrait-leaf.mjs, made by scripts/draw-portrait-leaf.py) is one box, 100 by 118, the shape of the photo's frame
+// on every screen: her photo is masked to the large leaf (flow.css reads --leaf-photo), and two drawings lie over the
+// same box, one behind the photo (the line along its edge, the branch it grows on, the small leaves and the plant's
+// other leaves peeking out) and one in front (a light leaf over its edge). flow.css and src/home.js move them.
+const maskOf = d => 'url(data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${leafBox.width} ${leafBox.height}" preserveAspectRatio="none"><path d="${d}"/></svg>`).replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29') + ')';
+export function portraitStart() {
+  const box = `viewBox="0 0 ${leafBox.width} ${leafBox.height}" aria-hidden="true" focusable="false"`;
+  const leaf = l => `<g class="h-leaf g${l.green}" style="--i:${l.i};--fold:${l.fold};transform-origin:${l.x}px ${l.y}px"><g class="h-leaf-open" style="transform-origin:${l.x}px ${l.y}px"><path d="${l.a}"/><path d="${l.b}"/></g></g>`;
+  const back = smallLeaves.filter(l => !l.front).map(leaf).join('');
+  const front = smallLeaves.filter(l => l.front).map(leaf).join('');
+  return `<div class="h-portrait" style="--leaf-photo:${maskOf(photoLeaf)};--leaf-photo-rtl:${maskOf(photoLeafMirrored)}"><div class="h-crown" aria-hidden="true"><svg class="h-crown-back" ${box}><path class="h-leaf-edge" d="${leafEdge}" pathLength="1"/><path class="h-leaf-branch" d="${leafBranch}" pathLength="1"/>${back}</svg><svg class="h-crown-front" ${box}>${front}</svg></div>`;
 }
 
 // « Bienvenue dans ma boutique » (15 December 2026, evening): the first thing met while scrolling, what the site
