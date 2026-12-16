@@ -121,7 +121,7 @@ test("the first screen is light (15 December 2026, evening); Rayda's welcome sta
   assert.ok(hero(currentAr).includes('<h1 id="h-front-title"><span>إبداعات</span><span class="h-front-accent">من أجل طاقتكم.</span></h1>'));
   for (const [text, lang] of [[current, 'fr'], [currentAr, 'ar']]) {
     assert.ok(hero(text).includes('<div class="g-botanical h-front-leaf" aria-hidden="true">${leaf}</div>'), lang + ': the living leaf behind the words');
-    assert.ok(hero(text).includes("</p>${heroActions('" + lang + "')}</div>${portraitStart()}<div class=\"h-portrait-plate\"><img src=\"${picture}\""), lang + ': the title, its line and the button, then her photo as a leaf on its branch');
+    assert.ok(hero(text).includes("</p>${heroActions('" + lang + "')}</div>${portraitStart()}<div class=\"h-portrait-plate\"><img src=\"${leafPicture}\""), lang + ': the title, its line and the button, then her photo as a leaf on its branch');
     assert.ok(hero(text).endsWith(" fetchpriority=\"high\" /></div>${newCard('" + lang + "', shopProducts(catalog))}</div></section>"), lang + ': her photo, then the new pieces on it');
     assert.doesNotMatch(hero(text), /Shortcuts|data-welcome|h-hero-voice|heroSprig/, lang + ': nothing more in the first screen');
     assert.ok(text.includes("</div></section>\n  ${homeGuide('" + lang + "')}\n  ${welcomeChapter('" + lang + "')}\n  ${shopChapter('" + lang + "', "), lang + ': then the welcome, then the shop');
@@ -153,8 +153,8 @@ test("homepage carries the full brand narrative: a welcome, the shop's pieces in
     // then the three needs; the homepage's older addresses (#creations, #chemins) and « Nouveautés » (#nouveautes) land there.
     const pieces = [...page.matchAll(/<li class="h-piece" data-piece data-groups="([a-z -]*)"( data-new)?><article class="s-card" data-product-card="([a-z0-9-]+)"/g)];
     assert.deepEqual(pieces.map(m=>m[3]).sort(),Array.from(catalog.products,p=>p.id).sort());
-    assert.deepEqual(pieces.filter(m=>m[2]).map(m=>m[3]),['billet-cash','livre-tajalliyati-2027','bouteille-amour']);
-    assert.deepEqual(pieces.slice(0,3).map(m=>m[3]),['billet-cash','livre-tajalliyati-2027','bouteille-amour'],'the new pieces come first');
+    assert.deepEqual(pieces.filter(m=>m[2]).map(m=>m[3]),['billet-cash','livre-tajalliyati-2027']);
+    assert.deepEqual(pieces.slice(0,2).map(m=>m[3]),['billet-cash','livre-tajalliyati-2027'],'the new pieces come first');
     assert.deepEqual([...page.matchAll(/data-filter="([a-z-]+)"/g)].map(m=>m[1]),['all','new','bracelets','colliers','porte-cles','portefeuilles','objets-dores','bouteilles','voiture','livres']);
     // Two small groups (Miller): « Tout » and « Nouveautés », a thin line, then the families.
     assert.match(page,/data-filter="new"[^]*?<\/button><span class="h-filter-sep" aria-hidden="true"><\/span><button type="button" data-filter="bracelets"/);
@@ -424,8 +424,9 @@ test("the language switch on French pages reads عر in Arabic letters, in the s
 test("the homepage keeps Rayda's own photo as it is and styles only its frame", async () => {
   for (const page of ['index.html', 'ar/index.html']) {
     const html = await readFile(path.join(root, 'dist', page), 'utf8');
-    // Since 15 December 2026 (night) her photo sits in the first screen's leaf-shaped plate.
-    assert.match(html, /<div class="h-portrait-plate"><img src="\/assets\/brand\/rayda\.jpg"/, page);
+    // Since 15 December 2026 (night) her photo sits in the first screen's leaf-shaped plate; since 16 December it is
+    // a closer crop of her own photo (her word: only she shows, without the car), cropped and never retouched.
+    assert.match(html, /<div class="h-portrait-plate"><img src="\/assets\/brand\/rayda-feuille\.jpg"/, page);
   }
   const css = (await readFile(path.join(root, 'layers.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
   assert.match(css, /\.g-hero-photo\{[^}]*border-inline-start:16px solid var\(--cream\);margin-inline-start:-16px/);
@@ -434,7 +435,7 @@ test("the homepage keeps Rayda's own photo as it is and styles only its frame", 
   const flow = (await readFile(path.join(root, 'flow.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
   const plateImage = flow.match(/\.h-portrait-plate img\{([^}]*)\}/)[1];
   assert.match(plateImage, /object-fit:cover/);
-  assert.doesNotMatch(plateImage, /filter/);
+  for (const rule of flow.matchAll(/\.h-portrait-plate img\{([^}]*)\}/g)) assert.doesNotMatch(rule[1], /filter|blur|opacity/);
 });
 
 test("product photos keep their size and crop: the main photo is shown whole and only its corners are rounded", async () => {
@@ -1233,7 +1234,7 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
     // Since 15 December 2026 (evening): the title, its line and the button, then her photo; the set of four in the
     // section under the first screen. That night: the new pieces on her photo, their three photos fanned.
     assert.match(html, /<p class="h-front-lead">[^<]*<\/p><div class="h-front-actions"><a class="g-button h-hero-shop" href="[^"]+">[^<]+<span aria-hidden="true">↗<\/span><\/a><\/div><\/div><div class="h-portrait" style="--leaf-photo:/, file + ': the title, then the button');
-    assert.match(html, /<a class="h-new-card" href="#nouveautes" data-show-new aria-label="[^"]+"><span class="h-new-thumbs" aria-hidden="true">(<img src="\/assets\/products\/organized\/480\/[^"]+" alt="" width="96" height="96" decoding="async" style="--i:\d" \/>){3}<\/span>/, file + ': the three new pieces on her photo');
+    assert.match(html, /<a class="h-new-card" href="#nouveautes" data-show-new aria-label="[^"]+"><span class="h-new-thumbs" aria-hidden="true" style="--n:2">(<img src="\/assets\/products\/organized\/480\/[^"]+" alt="" width="96" height="96" decoding="async" style="--i:\d" \/>){2}<\/span>/, file + ': the new pieces on her photo (two since 16 December)');
     assert.match(html, /<section class="h-hello" id="bienvenue"[^>]*>[\s\S]*?<nav class="h-offers" /, file + ': the set of four in the welcome');
   }
 });
@@ -1556,13 +1557,51 @@ test("the homepage in a visitor's order and a bar at the bottom of phones (15 De
   const home = await page('');
   assert.ok(home.includes(`aria-label="Nouveautés : ${newArrivals.length} nouvelles pièces"`));
   assert.ok(home.includes(`<span class="h-new-words"><b>Nouveautés</b><small>${newArrivals.length} nouvelles pièces</small></span>`));
-  assert.ok((await page('ar')).includes('<span class="h-new-words"><b>جديد المتجر</b><small>3 قطع جديدة</small></span>'));
+  assert.ok((await page('ar')).includes('<span class="h-new-words"><b>جديد المتجر</b><small>قطعتان جديدتان</small></span>'));
   for (const id of newArrivals) {
     const product = catalog.products.find(p => p.id === id);
     assert.ok(home.includes('<img src="' + product.images[product.coverImageIndex || 0].src.replace('/organized/', '/organized/480/') + '" alt="" width="96" height="96"'), id + ': its photo on the card');
   }
   assert.equal((home.match(/<span class="h-piece-new">/g) || []).length, newArrivals.length);
   assert.equal(((await page('ar')).match(/<span class="h-piece-new">/g) || []).length, newArrivals.length);
+});
+
+test("Rayda's two words of 16 December: she is what one sees in the leaf (a closer crop, no car), and the bottle is no longer a new piece", async () => {
+  // « خلي الشكل و خلي تصويرتي فقط هي اللي ظاهرة من غير الكرهبة » and « القارورة موش حاجة جديدة عندي ».
+  // Aymen: she doesn't mean to remove the car from the picture, but to put the focus on her: crop it.
+  if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
+  const page = file => readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
+  const { newArrivals } = await import('../src/home-chapters.mjs');
+  assert.deepEqual(newArrivals, ['billet-cash', 'livre-tajalliyati-2027']);
+  await access(path.join(root, 'scripts/crop-portrait-for-leaf.py'));
+  // The leaf's photo is a crop of hers, 622 by 864: it ends at x 686 of her photo, before the car (from x 692).
+  const jpegSize = bytes => { for (let i = 2; i < bytes.length - 9;) { const marker = bytes[i + 1], length = bytes.readUInt16BE(i + 2); if (bytes[i] !== 0xff) return null; if (marker >= 0xc0 && marker <= 0xc2) return [bytes.readUInt16BE(i + 7), bytes.readUInt16BE(i + 5)]; i += 2 + length; } return null; };
+  for (const file of ['assets/brand/rayda-feuille.jpg', 'dist/assets/brand/rayda-feuille.jpg']) assert.deepEqual(jpegSize(await readFile(path.join(root, file))), [622, 864], file);
+  assert.deepEqual(jpegSize(await readFile(path.join(root, 'assets/brand/rayda.jpg'))), [1080, 1080], 'the whole portrait stays as it is');
+  for (const lang of ['', 'ar']) {
+    const home = await page(lang);
+    // The leaf holds the closer crop; the two other places of the homepage keep her whole portrait.
+    assert.match(home, /<div class="h-portrait-plate"><img src="\/assets\/brand\/rayda-feuille\.jpg" width="622" height="864" alt="[^"]+" fetchpriority="high" \/><\/div>/, lang);
+    assert.equal((home.match(/\/assets\/brand\/rayda-feuille\.jpg/g) || []).length, 1, lang);
+    assert.equal((home.match(/\/assets\/brand\/rayda\.jpg/g) || []).length, 2, lang);
+    // The bottle stays in the row, without the mark; the card shows two photos, fanned round their middle.
+    assert.match(home, /<li class="h-piece" data-piece data-groups="[a-z -]*"><article class="s-card" data-product-card="bouteille-amour"/, lang);
+    const thumbs = home.match(/<span class="h-new-thumbs" aria-hidden="true" style="--n:2">((?:<img [^>]*>)+)<\/span>/);
+    assert.ok(thumbs, lang);
+    assert.equal(thumbs[1].match(/<img /g).length, 2, lang);
+    assert.ok(!thumbs[1].includes('bouteille-amour'), lang);
+  }
+  for (const file of ['a-propos', 'accompagnement', 'vos-mots', 'ar/a-propos']) assert.ok(!(await page(file)).includes('rayda-feuille.jpg'), file);
+  const flow = await readFile(path.join(root, 'flow.css'), 'utf8');
+  // The framing: the crop at the frame's left, at one size, moved only by the slow drift; mirrored for no one.
+  assert.ok(flow.includes('.h-portrait-plate img{position:absolute;top:-4.24%;left:0;width:auto;max-width:none;height:107.68%;object-fit:fill;transform:translateY(var(--drift,0px))}'));
+  assert.doesNotMatch(flow, /\[dir="rtl"\] \.h-portrait-plate img/);
+  assert.match(flow, /@media\(prefers-reduced-motion:reduce\)\{[^@]*\.h-portrait-plate img\{transform:none\}/);
+  // On phones « Nouveautés » hangs from the frame's top, just under her hands (they end at 67.5 % of the frame).
+  assert.match(flow.replace(/\/\*[\s\S]*?\*\//g, ''), /@media\(max-width:700px\)\{[^@]*\.h-new-card\{top:68\.8%;bottom:auto\}/);
+  assert.match(flow, /\.h-new-thumbs\{--mid:calc\(\(var\(--n,3\) - 1\) \/ 2\);/);
+  assert.equal((flow.match(/\(var\(--i,0\) - var\(--mid,1\)\)/g) || []).length, 5);
+  assert.ok(!flow.includes('(var(--i,0) - 1)'));
 });
 
 test("« Qui est Rayda ? » is a story in five parts you move through with a button, every word of hers kept (15 December 2026, night)", async () => {

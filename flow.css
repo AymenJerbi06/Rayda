@@ -38,8 +38,8 @@
 .h-portrait-plate::after{content:"";position:absolute;inset:auto 0 0;height:48%;background:linear-gradient(transparent,color-mix(in srgb,var(--forest) 66%,transparent));pointer-events:none}
 /* The new pieces, on her photo */
 .h-new-card{--chip:var(--sage);position:absolute;z-index:2;bottom:clamp(22px,4.5vh,44px);inset-inline-start:clamp(-70px,-4.6vw,-30px);display:flex;align-items:center;gap:14px;max-width:calc(100% + 30px);padding:10px;padding-inline-start:14px;border:1px solid color-mix(in srgb,var(--cream) 22%,transparent);border-radius:8px;border-start-start-radius:26px;border-end-end-radius:26px;background:color-mix(in srgb,var(--forest) 60%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);color:var(--cream);text-decoration:none;box-shadow:0 22px 44px -24px color-mix(in srgb,var(--forest) 95%,transparent),inset 0 1px 0 color-mix(in srgb,var(--cream) 14%,transparent);-webkit-tap-highlight-color:transparent;transition:transform .45s var(--ease-spring,cubic-bezier(.3,1.5,.5,1)),background-color .2s ease}
-.h-new-thumbs{display:flex;flex:none;padding-inline-start:2px}
-.h-new-thumbs img{position:relative;width:50px;height:50px;margin-inline-start:-16px;border:2px solid color-mix(in srgb,var(--cream) 88%,transparent);border-radius:50%;object-fit:cover;background:var(--cream-deep);box-shadow:0 8px 14px -8px color-mix(in srgb,var(--forest) 90%,transparent);rotate:calc((var(--i,0) - 1) * 8deg);translate:0 0;transition:rotate .5s var(--ease-spring,cubic-bezier(.3,1.5,.5,1)),translate .5s var(--ease-spring,cubic-bezier(.3,1.5,.5,1))}
+.h-new-thumbs{--mid:calc((var(--n,3) - 1) / 2);display:flex;flex:none;padding-inline-start:2px}
+.h-new-thumbs img{position:relative;width:50px;height:50px;margin-inline-start:-16px;border:2px solid color-mix(in srgb,var(--cream) 88%,transparent);border-radius:50%;object-fit:cover;background:var(--cream-deep);box-shadow:0 8px 14px -8px color-mix(in srgb,var(--forest) 90%,transparent);rotate:calc((var(--i,0) - var(--mid,1)) * 8deg);translate:0 0;transition:rotate .5s var(--ease-spring,cubic-bezier(.3,1.5,.5,1)),translate .5s var(--ease-spring,cubic-bezier(.3,1.5,.5,1))}
 .h-new-thumbs img:first-child{margin-inline-start:0}
 .h-new-words{display:grid;gap:3px;min-width:0}
 .h-new-words b{font-family:var(--serif);font-weight:400;font-size:22px;line-height:1.05;color:var(--cream)}
@@ -54,12 +54,12 @@
 /* Pointed at, the three photos fan out and the arrow leaves and comes back */
 @media(hover:hover) and (pointer:fine){
   .h-new-card:hover{background:color-mix(in srgb,var(--forest) 70%,transparent)}
-  .h-new-card:hover .h-new-thumbs img{rotate:calc((var(--i,0) - 1) * 16deg);translate:calc((var(--i,0) - 1) * 7px * var(--dx,1)) calc(var(--i,0) * -1px - 2px)}
+  .h-new-card:hover .h-new-thumbs img{rotate:calc((var(--i,0) - var(--mid,1)) * 16deg);translate:calc((var(--i,0) - var(--mid,1)) * 7px * var(--dx,1)) calc(var(--i,0) * -1px - 2px)}
   .h-new-card:hover .h-new-go::before{animation:g-arrow-go .52s var(--ease-in-out,ease-in-out)}
 }
 /* When the page opens, the card rises onto her photo and its three photos are dealt one after another */
 @keyframes h-card-rise{from{opacity:0;transform:translateY(18px) scale(.96)}}
-@keyframes h-deal{from{opacity:0;translate:calc(var(--dx,1) * -18px) 22px;rotate:calc((var(--i,0) - 1) * 8deg - 26deg)}}
+@keyframes h-deal{from{opacity:0;translate:calc(var(--dx,1) * -18px) 22px;rotate:calc((var(--i,0) - var(--mid,1)) * 8deg - 26deg)}}
 .g-motion .h-new-card{animation:h-card-rise .6s var(--ease-out,ease-out) .95s backwards}
 .g-motion .h-new-thumbs img{animation:h-deal .62s var(--ease-spring,cubic-bezier(.3,1.5,.5,1)) calc(1.2s + var(--i,0) * .11s) backwards}
 
@@ -109,7 +109,11 @@
 .h-portrait{position:relative;justify-self:center;width:min(100%,480px,calc((100vh - 170px) / 1.18));aspect-ratio:100/118;margin:0}
 .h-portrait-plate{position:absolute;inset:0;z-index:1;height:auto;min-height:0;max-height:none;aspect-ratio:auto;border-radius:0;box-shadow:none;-webkit-mask:var(--leaf-photo) center/100% 100% no-repeat;mask:var(--leaf-photo) center/100% 100% no-repeat}
 [dir="rtl"] .h-portrait-plate{-webkit-mask-image:var(--leaf-photo-rtl);mask-image:var(--leaf-photo-rtl)}
-.h-portrait-plate img{object-position:62% 30%}
+/* Her photo in the leaf (16 December 2026): a closer crop, so that she is what one sees. The file is 622 by 864,
+   cut from her own photo before the car parked outside (scripts/crop-portrait-for-leaf.py). It stands at the frame's
+   left, 6.8 of its pixels to each hundredth of the frame's width; a little of it waits above and below the frame
+   for the slow drift (src/home.js). The same framing in Arabic: the leaf is mirrored, never her photo. */
+.h-portrait-plate img{position:absolute;top:-4.24%;left:0;width:auto;max-width:none;height:107.68%;object-fit:fill;transform:translateY(var(--drift,0px))}
 .h-portrait-plate::after{content:none}
 .h-crown{position:absolute;inset:0;pointer-events:none}
 .h-crown svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -153,6 +157,9 @@
   .h-front{row-gap:14px;padding-top:8px}
   .h-portrait{width:clamp(130px,calc((100vh - 370px) / 1.18),280px);width:clamp(130px,calc((100svh - 370px) / 1.18),280px);margin-bottom:8px}
   [dir="rtl"] .h-portrait{width:clamp(130px,calc((100vh - 400px) / 1.18),280px);width:clamp(130px,calc((100svh - 400px) / 1.18),280px)}
+  /* « Nouveautés » begins just under her hands on every phone (16 December 2026, with the closer crop): it hangs
+     from the frame's top, because on a short screen the frame gets smaller while the card keeps its height. */
+  .h-new-card{top:68.8%;bottom:auto}
   .h-front .h-front-eyebrow{margin-bottom:8px}
   .h-front-actions{margin-top:16px}
   .h-front-lead{order:1;margin-top:16px}
@@ -625,6 +632,6 @@
   .h-filters .is-chosen,.h-filters .is-chosen .h-filter-count,.h-filters .is-chosen img,.h-filters .is-chosen .h-filter-leaf svg,.h-piece.is-in,.h-rail-nav.is-pushed svg,.h-shop.is-showing-new .h-piece:not([hidden]) .h-piece-new,.h-hello .h-offer-shop:hover .h-offer-go,.g-motion .h-new-card,.g-motion .h-new-thumbs img,.h-new-card:hover .h-new-go::before{animation:none}
   .h-word-inner.is-revealed>.h-word-label,.h-word-inner.is-revealed .h-word-label .h-word-leaf svg,.h-word-inner.is-revealed .h-word-text>p,.h-word-inner.is-revealed>.h-word-by,.h-word-inner.is-revealed>.h-word-by img{animation:none}
   .h-new-card,.h-new-thumbs img{transition:none}
-  .h-new-card:active,.h-new-card:hover .h-new-thumbs img{transform:none;rotate:calc((var(--i,0) - 1) * 8deg);translate:0 0}
-  .h-portrait-plate img{transform:scale(1.07)}
+  .h-new-card:active,.h-new-card:hover .h-new-thumbs img{transform:none;rotate:calc((var(--i,0) - var(--mid,1)) * 8deg);translate:0 0}
+  .h-portrait-plate img{transform:none}
 }

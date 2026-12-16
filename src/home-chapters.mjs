@@ -167,20 +167,22 @@ export const heroSprig = `<div class="h-sprig" aria-hidden="true"><svg viewBox="
 // The light first screen's two buttons (15 December 2026, evening): the shop, and the new pieces. « Nouveautés » says
 // how many there are and opens the shop's row on them (src/home.js); without scripts it jumps to the row, which starts
 // with them anyway.
-// The new pieces, newest first: Le Cash (14 December 2026), the book Tajalliyati 2027 (3 December) and the Bottle of
-// Love (21 November). When Rayda adds a piece, put its id at the front and take the oldest off.
-export const newArrivals = ['billet-cash', 'livre-tajalliyati-2027', 'bouteille-amour'];
+// The new pieces, newest first: Le Cash (14 December 2026) and the book Tajalliyati 2027 (3 December). The Bottle of
+// Love left the list on 16 December: Rayda, « القارورة موش حاجة جديدة عندي » (the bottle is not something new of
+// mine). When she adds a piece, put its id at the front; a piece leaves when she says it is no longer new.
+export const newArrivals = ['billet-cash', 'livre-tajalliyati-2027'];
 export function heroActions(lang) {
   const h = H[lang].hero;
   return `<div class="h-front-actions"><a class="g-button h-hero-shop" href="${h.shopHref}">${h.shop} ${arrow}</a></div>`;
 }
 
-// The new pieces, on her photo (15 December 2026, night): a pane of the bar's glass with the three new pieces' photos
-// fanned like cards, « Nouveautés » and their number. It opens the shop's row on them (src/home.js, [data-show-new]).
+// The new pieces, on her photo (15 December 2026, night): a pane of the bar's glass with the new pieces' photos
+// fanned like cards (round the fan's middle: --n says how many there are), « Nouveautés » and their number. It opens
+// the shop's row on them (src/home.js, [data-show-new]).
 export function newCard(lang, products) {
   const h = H[lang].hero, n = newArrivals.length;
   const pieces = newArrivals.map(id => products.find(p => p.id === id)).filter(Boolean);
-  return `<a class="h-new-card" href="#nouveautes" data-show-new aria-label="${h.newsLabel(n)}"><span class="h-new-thumbs" aria-hidden="true">${pieces.map((p, i) => `<img src="${thumbSrc(p.images[p.coverImageIndex || 0].src)}" alt="" width="96" height="96" decoding="async" style="--i:${i}" />`).join('')}</span><span class="h-new-words"><b>${h.news}</b><small>${h.newsMore(n)}</small></span><span class="h-new-go" aria-hidden="true"></span></a>`;
+  return `<a class="h-new-card" href="#nouveautes" data-show-new aria-label="${h.newsLabel(n)}"><span class="h-new-thumbs" aria-hidden="true" style="--n:${pieces.length}">${pieces.map((p, i) => `<img src="${thumbSrc(p.images[p.coverImageIndex || 0].src)}" alt="" width="96" height="96" decoding="async" style="--i:${i}" />`).join('')}</span><span class="h-new-words"><b>${h.news}</b><small>${h.newsMore(n)}</small></span><span class="h-new-go" aria-hidden="true"></span></a>`;
 }
 
 // Her photo as a leaf, on its branch (15 December 2026, night). Aymen: « the photo in the very first section can be in

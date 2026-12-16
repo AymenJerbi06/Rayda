@@ -20,7 +20,7 @@ The bar of chapters (Boutique, Coaching, Rayda, Avis, Commander) still slides in
 
 The new lines are « Bienvenue dans ma boutique. » with its sentence, the shop's intro, the filters' names and « Ou par besoin : », in French and in Arabic. Every other text comes from the site and from Rayda.
 
-The new pieces are listed in `src/home-chapters.mjs` (`newArrivals`): Le Cash (14 December), the book Tajalliyati 2027 (3 December) and the Bottle of Love (21 November). When Rayda adds a piece, put its id at the front and take the oldest off. The number on the « Nouveautés » button follows by itself.
+The new pieces are listed in `src/home-chapters.mjs` (`newArrivals`): Le Cash (14 December), the book Tajalliyati 2027 (3 December) and the Bottle of Love (21 November). When Rayda adds a piece, put its id at the front and take the oldest off. (Since 16 December the bottle is no longer in the list, at her word: see the last section.) The number on the « Nouveautés » button follows by itself.
 
 Old addresses still work: `/#chemins` lands on the three needs, `/#creations` and `/#boutique` on the shop, and `/#nouveautes` opens the row on the new pieces.
 
@@ -326,8 +326,39 @@ Aymen, from his iPhone on the live site, three things before the push:
 - **The checkout:** delete `selectionForm.classList.add('is-guided');` in `src/commerce.js`, or the whole block: the form shows whole again.
 - Or `git revert` each change's commit.
 
-## Ready on one branch, not pushed (16 December 2026, night)
+## Pushed and published (16 December 2026, 03:20)
 
-Everything above marked « Preview, not on main » and the three changes of this section sit on the branch `smooth-buy`, one commit per round, in this order: her photo as a whole leaf, the glass bar on computers, the living « Voir la boutique » and the language switch, the product page on computers, the header fix, the leaf back around the card, the four « Le Cash » photos (still preview copies: the originals wait for Aymen's yes to be saved on his computer), then the arrow, the bar that draws itself in and the checkout one step at a time.
+Everything above marked « Preview, not on main » and the three changes of the section before this one went to `main` together (`3c75b76`, one commit per round), then live: Aymen, 03:16, « Click publish on my computer ». Publish was pressed in the Base44 editor, and issolatej.com serves it (its 100 page addresses answered). The four « Le Cash » photos are still the preview copies: the originals wait for Aymen's yes to be saved on his computer. To take one round back: `git revert` its commit, push, then Publish.
 
-**Not merged into `main`, not pushed, not published.** `main` is still `e999e44` (coaching at 1 h 30, the phone's buy bar). Aymen said these three things were to be done « before you push anything »; the push itself waits for his word. To leave one round out: `git revert` its commit before the push.
+## Rayda's two words: she is what one sees in the leaf, and the bottle is not new (16 December 2026, afternoon)
+
+Rayda, on Messenger, after seeing the site:
+- « ثبت تو اوكي على شكل الورقة اما خليني أنا من غير ما تظهر الكرهبة », then « خلي الشكل و خلي تصويرتي فقط هي اللي ظاهرة من غير الكرهبة »: the leaf's shape is right; only she should show in it, without the car. Aymen: she doesn't mean to remove the car from the picture, but to put the focus on her: crop it so that she is the main thing in the photo.
+- « القارورة موش حاجة جديدة عندي »: the bottle is not a new piece.
+
+### 1. Her photo in the leaf: a closer crop
+- The leaf keeps its shape and its place. Inside it her photo is shown about a quarter larger: her face and her joined hands fill the leaf, and the car parked outside no longer shows. In French and in Arabic (the leaf is mirrored, never her photo), on phones, tablets and computers.
+- **Nothing is retouched.** The leaf holds `assets/brand/rayda-feuille.jpg`, a plain crop (622 by 864) of her own photo, as she sent it, made by `scripts/crop-portrait-for-leaf.py`. The crop ends at x 686 of her photo and the car begins at x 692, so no car is in the file at all. It is cut from her own photo rather than from `rayda.jpg` because there the car she asked for on 14 December reaches further left (x 622) and would still show at the leaf's widest point.
+- Why this size and no closer: the leaf's widest point must stop before the car, its other side must stop before the man sitting behind her, her glasses must stay inside the leaf's narrow top, and her hands must stay above « Nouveautés ». That leaves 6.8 pixels of her photo to each hundredth of the frame's width (it was 8.55), from row 98 of her photo down.
+- `flow.css`: the photo stands at the frame's left at that size, with a little of it waiting above and below for the slow drift while the page scrolls (`.h-portrait-plate img`, in the leaf's block). The file is also lighter than the whole portrait (110 KB instead of 172 KB), and it is the first screen's main image.
+- **On phones, « Nouveautés » hangs from the frame's top** (`top:68.8%` in the 700 px block) instead of from its bottom: it begins just under her hands on every phone. On a tall phone it is where it was; on a short one (640 px and less), where the frame gets smaller while the card keeps its height, it no longer climbs over her hands.
+- The other places keep `assets/brand/rayda.jpg`, her whole portrait: the small round under « Le mot de Rayda », « Qui est Rayda ? », and the pages À propos, Accompagnement and Vos mots.
+
+### 2. The bottle is no longer a new piece
+- `newArrivals` in `src/home-chapters.mjs` is now Le Cash and the book Tajalliyati 2027. So « Nouveautés » on her photo shows two photos and says « 2 nouvelles pièces » / « قطعتان جديدتان »; the shop's row starts with these two, marked « Nouveau »; the « Nouveautés » filter counts 2. The Bottle of Love keeps its place in the shop, its page and its price; it only loses the mark.
+- The card's photos fan round their middle whatever their number (`--n` on `.h-new-thumbs`, `--mid` in `flow.css`): two photos lean 4° each way; three would lean as before.
+
+### Files
+`assets/brand/rayda-feuille.jpg` and `scripts/crop-portrait-for-leaf.py` (new), `src/guidance-pages.mjs`, `src/guidance-pages-ar.mjs`, `src/build-guidance.mjs`, `src/home-chapters.mjs`, `flow.css`, `test/catalog.test.mjs`.
+
+### Checks
+- 61/61 catalogue tests (one new, three brought in line), backend 28/28, functions 50/50, syntax, lint (112 photos).
+- The crop at 16 screen sizes, from 320 × 568 to 1920 × 1080, in French and in Arabic (192 checks): the framing is the same everywhere; the photo covers the leaf all through the scroll's drift; « Nouveautés » begins under her hands; nothing reaches past the side. The same framing with reduced motion and without scripts.
+- The earlier browser checks again: phone and header (28), motion (31), the bar (30), the checkout in steps (23), the header at narrow widths (16), « Voir la boutique » above the bar at 16 phone sizes, the 290 arrows, no sideways scroll, the product page on computers, and the QA pass on 17 pages at five widths (no problems). The header-fit sweep shows the same two notes at 701 px as the published version (a 2 px difference, no overflow).
+- Looked at before and after on phones, a short phone, a tablet and computers, in both languages.
+
+### Backups and undo
+- `backups/before-leaf-crop-2026-12-16/` (the files as they were before this round).
+- **The photo:** in the two page files, put `${picture}` with `width="1080" height="1080"` back in the first screen's `<img>` (in place of `${leafPicture}` and 622 by 864), and in `flow.css` put `.h-portrait-plate img{object-position:62% 30%}` back in place of the leaf block's framing rule, `transform:scale(1.07)` back in the reduced-motion block, and delete the phone rule `.h-new-card{top:68.8%;bottom:auto}`.
+- **The bottle:** add `'bouteille-amour'` back at the end of `newArrivals`.
+- Or `git revert` the commit.
