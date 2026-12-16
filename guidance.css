@@ -103,3 +103,15 @@
   .g-social{width:100%;justify-content:center}
   .g-footer-contact .g-button{width:100%;justify-content:center}
 }
+
+/* ---------- The site's arrow, as a character (16 December 2026) ----------
+   The pages write their arrow as the character U+2197. No typeface of the site holds it, so each device chose its own,
+   and iPhones and iPads drew it as a blue emoji square (Aymen, 16 December: the arrows of the pieces' cards and of the
+   categories « rendered in a way that does not match the overall style »). This one-glyph font is that arrow drawn as
+   the buttons' arrow (standout.css, --arrow-mark): the same drawing on every device, in the colour and at the size of
+   the text around it. It comes second in each font stack and answers for that one character only. It is inside this
+   file (no request to wait for), with the same file as a second source (assets/brand/issolatej-arrow.woff2).
+   To draw it again: python3 scripts/draw-arrow-font.py */
+@font-face{font-family:"Issolatej Arrow";src:url("data:font/woff2;base64,d09GMgABAAAAAAGYAAoAAAAAAzQAAAFQAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAANAqBRIFJATYCJAMGCwYABCAFeAcsG4ACAJ6FsdtiUuT88IooIqed6m/xQzz8/+Hue/93sjFxUSALx6KpGGPAgQRSnP/8/Ty/yv7fNAosNBJbO+5baIMV6oCT58MlAo9uD0Dy/lt3/Pv18gWESUIBfm1JFkaQaEJ50IK2jMI0uyVXSlmEGKhfvxUlHyEalKaAjYfZTRSef4zooBcA8c3AFJAoGKAIDFBNQVUFs9vTls8QHIAEFYELeACogLiwtg3WdRe6y17RsjEswxGkQT7+UvC+21UYkWZPrU4mE3arqnueyex2/+plnRbt1a1GxCrVSNStbTX3OlK1cYBA8CzUf7V2Pwhf+OSM476zKH/mT6BIEJxV5dtZpuMfCABA5ANnHNIFB5JbVa0QILQRIDW1FVE1hDFGeZpaFnnGZk8gHnriRLPNb1aTkMcwM2MNSx1DHuwQMrNR1NGzQgXhweUagdQgmm0A") format("woff2"),url("/assets/brand/issolatej-arrow.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:block;unicode-range:U+2197}
+:root{--serif:"DM Serif Display","Issolatej Arrow",Georgia,serif;--sans:"Montserrat","Issolatej Arrow",Arial,sans-serif}
+[dir="rtl"]{--sans:"Tajawal","Issolatej Arrow","Montserrat",Arial,sans-serif;--serif:"Markazi Text","Issolatej Arrow","DM Serif Display",Georgia,serif}

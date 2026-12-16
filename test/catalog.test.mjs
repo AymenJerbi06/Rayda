@@ -1714,3 +1714,35 @@ test("the leaf is back around the card on computers (16 December 2026)", async (
   assert.match(bare, /\[dir="rtl"\] \.s-pdp :is\(\.s-product-layout,\.s-buybox\)::before\{transform:scaleX\(-1\)\}/);
   assert.match(bare, /\[dir="rtl"\] \.s-pdp \.s-mobile-buybar::before\{transform:scaleX\(-1\)\}/);
 });
+test("the arrow is the site's own drawing on every device, never a phone's emoji (16 December 2026)", async () => {
+  // Aymen, on an iPhone: the arrows of the pieces' cards and of the categories were blue emoji squares. The pages write
+  // the arrow as U+2197, which no typeface of the site holds: each device chose its own. A one-glyph font now answers
+  // for that character, drawn as the buttons' arrow, second in every font stack.
+  const css = await readFile(path.join(root, 'guidance.css'), 'utf8');
+  const tail = css.slice(css.indexOf("/* ---------- The site's arrow, as a character"));
+  assert.ok(tail.length > 400 && css.trimEnd().endsWith('}'), 'appended at the end of guidance.css');
+  const face = tail.match(/@font-face\{font-family:"Issolatej Arrow";src:url\("data:font\/woff2;base64,([A-Za-z0-9+/=]+)"\) format\("woff2"\),url\("\/assets\/brand\/issolatej-arrow\.woff2"\) format\("woff2"\);font-weight:100 900;font-style:normal;font-display:block;unicode-range:U\+2197\}/);
+  assert.ok(face, 'one face, for that one character, inside the stylesheet with the file as a second source');
+  // The file and the copy inside the stylesheet are the same font, and the build ships the file.
+  const file = await readFile(path.join(root, 'assets/brand/issolatej-arrow.woff2'));
+  assert.equal(Buffer.from(face[1], 'base64').compare(file), 0);
+  assert.equal((await readFile(path.join(root, 'dist/assets/brand/issolatej-arrow.woff2'))).compare(file), 0);
+  // Second in each stack, so the site's typefaces stay the first of every line (their metrics, their spacing).
+  assert.match(tail, /:root\{--serif:"DM Serif Display","Issolatej Arrow",Georgia,serif;--sans:"Montserrat","Issolatej Arrow",Arial,sans-serif\}/);
+  assert.match(tail, /\[dir="rtl"\]\{--sans:"Tajawal","Issolatej Arrow","Montserrat",Arial,sans-serif;--serif:"Markazi Text","Issolatej Arrow","DM Serif Display",Georgia,serif\}/);
+  // No stylesheet names a typeface outside those stacks, so the arrow font is reached wherever an arrow is written.
+  for (const sheet of ['commerce.css', 'polish.css', 'layers.css', 'emphasis.css', 'motion.css', 'header.css', 'leaf.css', 'coaching.css', 'phone.css', 'buy.css', 'home.css', 'flow.css', 'tabbar.css', 'standout.css', 'src/admin.css']) {
+    const bare = (await readFile(path.join(root, sheet), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of bare.matchAll(/font-family:([^;}]+)/g)) assert.match(m[1], /var\(--(serif|sans)\)|inherit/, sheet + ': ' + m[1]);
+    for (const m of bare.matchAll(/(?<![-\w])font:([^;}]+)/g)) assert.match(m[1], /var\(--(serif|sans)\)|inherit/, sheet + ': ' + m[1]);
+  }
+  // The arrow is the only character of the pages that a phone may draw as an emoji (© and ® stay text everywhere).
+  const pictographs = new Set();
+  for (const page of ['index.html', 'ar/index.html', 'collections/all/index.html', 'ar/boutique/index.html', 'products/bracelet-bazi/index.html', 'ar/products/bracelet-bazi/index.html', 'checkout/index.html', 'coaching/index.html', 'vos-mots/index.html', 'contact/index.html', 'admin/index.html']) {
+    for (const ch of (await readFile(path.join(root, 'dist', page), 'utf8')).match(/\p{Extended_Pictographic}/gu) || []) pictographs.add(ch);
+  }
+  for (const script of ['src/commerce.js', 'src/coaching.js', 'src/admin-coaching.js']) for (const ch of (await readFile(path.join(root, script), 'utf8')).match(/\p{Extended_Pictographic}/gu) || []) pictographs.add(ch);
+  assert.deepEqual([...pictographs].filter((ch) => !'↗©®'.includes(ch)), []);
+  // A button's arrow sits in its round (a span), never bare in its label.
+  for (const source of ['src/shop-pages.mjs', 'src/shop-pages-ar.mjs', 'src/commerce.js']) assert.doesNotMatch(await readFile(path.join(root, source), 'utf8'), /<(a|button)[^>]*class="[^"]*g-button[^"]*"[^>]*>[^<]*↗<\/\1>/, source);
+});
