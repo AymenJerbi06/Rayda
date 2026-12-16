@@ -325,3 +325,9 @@ Aymen, from his iPhone on the live site, three things before the push:
 - **The bar:** delete the block « The bar draws itself in » at the end of `tabbar.css`; the script then sets a class that changes nothing.
 - **The checkout:** delete `selectionForm.classList.add('is-guided');` in `src/commerce.js`, or the whole block: the form shows whole again.
 - Or `git revert` each change's commit.
+
+## Ready on one branch, not pushed (16 December 2026, night)
+
+Everything above marked « Preview, not on main » and the three changes of this section sit on the branch `smooth-buy`, one commit per round, in this order: her photo as a whole leaf, the glass bar on computers, the living « Voir la boutique » and the language switch, the product page on computers, the header fix, the leaf back around the card, the four « Le Cash » photos (still preview copies: the originals wait for Aymen's yes to be saved on his computer), then the arrow, the bar that draws itself in and the checkout one step at a time.
+
+**Not merged into `main`, not pushed, not published.** `main` is still `e999e44` (coaching at 1 h 30, the phone's buy bar). Aymen said these three things were to be done « before you push anything »; the push itself waits for his word. To leave one round out: `git revert` its commit before the push.
