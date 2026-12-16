@@ -398,14 +398,24 @@ test("colour preferences are swatches keyed on the catalogue's own values, in Fr
 });
 
 test("the language switch on French pages reads عر in Arabic letters, in the site's Arabic typeface", async () => {
+  // Since 15 December 2026 (night) it shows both languages side by side, the one being read lit (« FR » here, « عر »
+  // on Arabic pages): Aymen found that the lone « عر » did not say « this switches the language ».
   for (const page of ['index.html', 'vos-mots/index.html', 'collections/all/index.html', 'products/bracelet-bazi/index.html', 'checkout/index.html']) {
     const html = await readFile(path.join(root, 'dist', page), 'utf8');
-    assert.match(html, /<span lang="ar" dir="rtl">عر<\/span><\/a>/, page);
+    assert.match(html, /<a class="g-lang-switch" href="[^"]+" aria-label="اقرأ بالعربية"><svg[^>]*>.*?<\/svg><span class="g-lang-pair"><span class="g-lang-on">FR<\/span><span lang="ar" dir="rtl">عر<\/span><\/span><\/a>/, page);
     assert.doesNotMatch(html, /<span>AR<\/span>/, page);
     assert.match(html, /family=Tajawal:wght@700&text=%D8%B9%D8%B1/, page);
   }
   const polish = await readFile(path.join(root, 'polish.css'), 'utf8');
   assert.match(polish, /\.g-lang-switch span\[lang="ar"\]\{font-family:var\(--sans\);/);
+  const arabic = await readFile(path.join(root, 'dist/ar/index.html'), 'utf8');
+  assert.match(arabic, /<a class="g-lang-switch" href="\/" aria-label="Lire en français"><svg[^>]*>.*?<\/svg><span class="g-lang-pair"><span class="g-lang-on" lang="ar" dir="rtl">عر<\/span><span>FR<\/span><\/span><\/a>/);
+  const bar = await readFile(path.join(root, 'tabbar.css'), 'utf8');
+  const from = bar.indexOf('The language switch reads as a switch');
+  const block = bar.slice(from, bar.indexOf('@media(prefers-reduced-motion:reduce){', from));
+  assert.ok(from > 0 && block.includes('.g-lang-switch.is-switching .g-lang-pair.g-lang-pair::before{translate:calc(100% * var(--dx,1)) 0}'), 'pressed, the lit pill glides to the other language');
+  assert.doesNotMatch(block, /#[0-9a-f]{3,8}\b|rgb\(|font:/i);
+  assert.ok((await readFile(path.join(root, 'src/header.js'), 'utf8')).includes("link.classList.add('is-switching')"));
 });
 
 test("the homepage keeps Rayda's own photo as it is and styles only its frame", async () => {
@@ -1585,7 +1595,15 @@ test("her photo as a whole leaf on its branch, nothing like an arch (15 December
   assert.match(block, /\.h-portrait-plate\{[^}]*-webkit-mask:var\(--leaf-photo\)[^}]*mask:var\(--leaf-photo\)/);
   assert.match(block, /\[dir="rtl"\] \.h-portrait-plate\{-webkit-mask-image:var\(--leaf-photo-rtl\);mask-image:var\(--leaf-photo-rtl\)\}/);
   assert.doesNotMatch(block, /#[0-9a-f]{3,8}\b|rgb\(|font:/i, 'only the site\'s colours, no font shorthand');
-  assert.match(block, /@media\(prefers-reduced-motion:reduce\)\{\s*\.g-motion \.h-leaf-edge,\.g-motion \.h-leaf-branch,\.g-motion \.h-leaf-open,\.g-motion \.h-leaf,\.h-crown\.is-rustling \.h-leaf\{animation:none\}/);
+  assert.match(block, /@media\(prefers-reduced-motion:reduce\)\{\s*\.g-motion \.h-leaf-edge,\.g-motion \.h-leaf-branch,\.g-motion \.h-leaf-open,\.g-motion \.h-leaf-sway,\.g-motion \.h-branch,\.h-crown\.is-rustling \.h-leaf\{animation:none\}/);
+  // The leaves sway in a layer of their own (a gust no longer starts the sway again), and the branch with them.
+  assert.match(block, /\.g-motion \.h-leaf-sway\{animation:h-leaf-sway [^}]*infinite\}/);
+  assert.match(block, /\.g-motion \.h-branch\{animation:h-branch-sway [^}]*infinite\}/);
+  // « Voir la boutique » stays alive (Aymen: « keep the animation for the button »); no scroll cue, no green-only rule.
+  assert.match(block, /\.g-motion \.h-front \.h-hero-shop\{animation:h-shop-swell 4\.6s [^}]*infinite\}/);
+  assert.match(block, /\.h-front\.is-resting \.h-hero-shop,/);
+  assert.match(block, /@media\(prefers-reduced-motion:reduce\)\{\s*\.g-motion \.h-front \.h-hero-shop,/);
+  assert.doesNotMatch(css, /\.h-cue\b/);
   // On phones the first screen holds the photo, the title and « Voir la boutique » above the bar.
   assert.match(block, /\.h-front-lead\{order:1;margin-top:16px\}/);
   assert.match(block, /100svh - 370px/);
@@ -1597,6 +1615,8 @@ test("her photo as a whole leaf on its branch, nothing like an arch (15 December
   assert.ok(start.startsWith('<div class="h-portrait" style="--leaf-photo:url(data:image/svg+xml,'));
   assert.ok(start.includes('<div class="h-crown" aria-hidden="true"><svg class="h-crown-back" viewBox="0 0 100 118" aria-hidden="true" focusable="false"><path class="h-leaf-edge"'));
   assert.equal((start.match(/class="h-leaf g/g) || []).length, drawing.smallLeaves.length);
+  assert.equal((start.match(/<g class="h-leaf-sway" /g) || []).length, drawing.smallLeaves.length);
+  assert.equal((start.match(/<g class="h-branch" /g) || []).length, 2);
   assert.equal((start.match(/<svg class="h-crown-front"/g) || []).length, 1);
   assert.doesNotMatch(start, /url\(data:[^)]*['"(]/, 'the masks need no quotes or brackets');
   for (const lang of ['', 'ar/']) {

@@ -105,11 +105,13 @@ def small_leaf(at, angle, length):
     half_b = curve(right[::4] + [right[-1]] + mid[::-4][1:], True)
     return half_a, half_b
 
+# The first seven grow on the branch and sway with it; the last three are the plant's other leaves, behind her photo.
+ON_BRANCH = 7
 leaves = []
 for i, (at, angle, length, green, front) in enumerate(small):
     a_, b_ = small_leaf(at, angle, length)
     leaves.append({'a': a_, 'b': b_, 'x': fmt(at[0]), 'y': fmt(at[1]), 'green': green, 'front': front,
-                   'fold': 1 if (angle % 360) > 180 else -1, 'i': i})
+                   'branch': i < ON_BRANCH, 'fold': 1 if (angle % 360) > 180 else -1, 'i': i})
 
 print('// Drawn by scripts/draw-portrait-leaf.py (run it again to change the drawing); see there for how.')
 print('// Her photo as a leaf, the line along its edge, the branch it grows on and the small leaves, in a box 100 wide')
@@ -119,4 +121,5 @@ print('export const photoLeaf = %s;' % json.dumps(photo_path))
 print('export const photoLeafMirrored = %s;' % json.dumps(photo_path_rtl))
 print('export const leafEdge = %s;' % json.dumps(edge_path))
 print('export const leafBranch = %s;' % json.dumps(branch_path))
+print('export const leafBase = %s;' % json.dumps([fmt(bx), fmt(by)]))
 print('export const smallLeaves = %s;' % json.dumps(leaves, ensure_ascii=False))

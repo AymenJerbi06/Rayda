@@ -24,7 +24,9 @@ export function renderGuidancePage(page, config, catalog = { products: [] }, cus
   const wordmark = `<a class="g-brand" href="/" aria-label="${brand} — accueil"><span>${brand}</span><small>AVEC RAYDA · UN CHEMIN PERSONNEL</small></a>`;
   const arMap = { '': '/ar/', 'a-propos': '/ar/a-propos/', 'accompagnement': '/ar/accompagnement/', 'contact': '/ar/contact/', 'vos-mots': '/ar/vos-mots/', 'collections/all': '/ar/boutique/' };
   const arHref = arMap[page] ?? ('/ar/' + page + '/');
-  const langSwitch = `<a class="g-lang-switch" href="${arHref}" aria-label="اقرأ بالعربية">${icon('globe')}<span lang="ar" dir="rtl">عر</span></a>`;
+  // Both languages side by side, the one being read lit (15 December 2026, night; Aymen: the lone « عر » did not say
+  // « this switches the language »). Pressed, the lit pill glides to the other one while the page changes (header.js).
+  const langSwitch = `<a class="g-lang-switch" href="${arHref}" aria-label="اقرأ بالعربية">${icon('globe')}<span class="g-lang-pair"><span class="g-lang-on">FR</span><span lang="ar" dir="rtl">عر</span></span></a>`;
   const socialLinks = [
     config.contact.instagram ? ['instagram', config.contact.instagram, 'Instagram'] : null,
     config.contact.facebook ? ['facebook', config.contact.facebook, 'Facebook'] : null,

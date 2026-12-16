@@ -10,7 +10,7 @@
 // kept, in its own calm section; then the chapters as they were (flow.css, src/home.js).
 import { escapeHtml as esc, deliveryLabel, deliveryLabelAr, thumbSrc } from './commerce-core.js';
 import { shopGroups, groupImage, pathIcon } from './shop-pages.mjs';
-import { leafBox, photoLeaf, photoLeafMirrored, leafEdge, leafBranch, smallLeaves } from './portrait-leaf.mjs';
+import { leafBox, photoLeaf, photoLeafMirrored, leafEdge, leafBranch, leafBase, smallLeaves } from './portrait-leaf.mjs';
 
 const arrow = '<span aria-hidden="true">↗</span>';
 // One leaf of the site's drawing, the same one the booking steps use.
@@ -193,10 +193,14 @@ export function newCard(lang, products) {
 const maskOf = d => 'url(data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${leafBox.width} ${leafBox.height}" preserveAspectRatio="none"><path d="${d}"/></svg>`).replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29') + ')';
 export function portraitStart() {
   const box = `viewBox="0 0 ${leafBox.width} ${leafBox.height}" aria-hidden="true" focusable="false"`;
-  const leaf = l => `<g class="h-leaf g${l.green}" style="--i:${l.i};--fold:${l.fold};transform-origin:${l.x}px ${l.y}px"><g class="h-leaf-open" style="transform-origin:${l.x}px ${l.y}px"><path d="${l.a}"/><path d="${l.b}"/></g></g>`;
-  const back = smallLeaves.filter(l => !l.front).map(leaf).join('');
-  const front = smallLeaves.filter(l => l.front).map(leaf).join('');
-  return `<div class="h-portrait" style="--leaf-photo:${maskOf(photoLeaf)};--leaf-photo-rtl:${maskOf(photoLeafMirrored)}"><div class="h-crown" aria-hidden="true"><svg class="h-crown-back" ${box}><path class="h-leaf-edge" d="${leafEdge}" pathLength="1"/><path class="h-leaf-branch" d="${leafBranch}" pathLength="1"/>${back}</svg><svg class="h-crown-front" ${box}>${front}</svg></div>`;
+  // Each small leaf turns in three layers around the point where it grows: the outer one answers the wind's gusts,
+  // the middle one sways all the time, the inner one opens once. (With one layer for the gusts and the sway, each gust
+  // started the sway again after its wait, so the leaves stood still most of the time.)
+  const leaf = l => { const at = `transform-origin:${l.x}px ${l.y}px`; return `<g class="h-leaf g${l.green}" style="--i:${l.i};--fold:${l.fold};${at}"><g class="h-leaf-sway" style="${at}"><g class="h-leaf-open" style="${at}"><path d="${l.a}"/><path d="${l.b}"/></g></g></g>`; };
+  const on = (layer, branch) => smallLeaves.filter(l => !!l.front === layer && l.branch === branch).map(leaf).join('');
+  // The branch and its leaves sway together around the foot of her leaf.
+  const branch = inner => `<g class="h-branch" style="transform-origin:${leafBase[0]}px ${leafBase[1]}px">${inner}</g>`;
+  return `<div class="h-portrait" style="--leaf-photo:${maskOf(photoLeaf)};--leaf-photo-rtl:${maskOf(photoLeafMirrored)}"><div class="h-crown" aria-hidden="true"><svg class="h-crown-back" ${box}><path class="h-leaf-edge" d="${leafEdge}" pathLength="1"/>${branch(`<path class="h-leaf-branch" d="${leafBranch}" pathLength="1"/>${on(false, true)}`)}${on(false, false)}</svg><svg class="h-crown-front" ${box}>${branch(on(true, true))}${on(true, false)}</svg></div>`;
 }
 
 // « Bienvenue dans ma boutique » (15 December 2026, evening): the first thing met while scrolling, what the site

@@ -26,7 +26,8 @@ export function renderGuidancePageAr(page, config, catalog = { products: [], col
   const frHref = frMap[page] ?? ('/' + page + '/');
   const nav = `<a href="/ar/">الرئيسية</a><a href="/ar/coaching/">الكوتشينغ</a><a href="/ar/formations/">الدورات</a><a href="/ar/vos-mots/">كلماتكم</a><a href="/ar/contact/">تواصل معنا</a>`;
   const wordmark = `<a class="g-brand" href="/ar/" aria-label="${brand} — الرئيسية"><span>${brand}</span><small>مع رايدا · مسار شخصي</small></a>`;
-  const langSwitch = `<a class="g-lang-switch" href="${frHref}" aria-label="Lire en français">${icon('globe')}<span>FR</span></a>`;
+  // The two languages side by side, the one being read lit (see guidance-pages.mjs).
+  const langSwitch = `<a class="g-lang-switch" href="${frHref}" aria-label="Lire en français">${icon('globe')}<span class="g-lang-pair"><span class="g-lang-on" lang="ar" dir="rtl">عر</span><span>FR</span></span></a>`;
   const socialLinks = [
     config.contact.instagram ? ['instagram', config.contact.instagram, 'إنستغرام'] : null,
     config.contact.facebook ? ['facebook', config.contact.facebook, 'فيسبوك'] : null,

@@ -58,8 +58,8 @@
   /* While « Avis » is pressed, its heart grows inside the squashed bubble. */
   .g-header .g-avis-link:active .g-avis-heart{transform:scale(1.42);transition-duration:.14s;transition-timing-function:var(--ease-out,ease-out)}
   .g-header .g-header-actions .g-control-word{display:none}
-  .g-header .g-header-actions .g-lang-switch span[lang="ar"]{font-size:16px;line-height:1}
-  .g-header .g-header-actions .g-lang-switch>span:not([lang]){font-size:12px;font-weight:700;letter-spacing:.04em}
+  /* the language switch is a pair, wider than the round icons (below) */
+  .g-header .g-header-actions>.g-lang-switch{width:auto;min-width:0;padding:0 3px;border-radius:999px}
   .g-header .g-header-actions .g-social-toggle .g-at{color:currentColor;font-size:18px}
   .g-header .g-header-actions .g-menu-toggle .g-bars span{background:currentColor}
   .g-header .g-header-actions>:is(.g-lang-switch,.g-avis-link,.s-selection-toggle,.g-menu-toggle):active,.g-header .g-header-actions .g-social-toggle:active,.g-header .g-header-actions .g-social-toggle[aria-expanded="true"],.g-header .g-header-actions>.g-menu-toggle[aria-expanded="true"]{background:color-mix(in srgb,var(--cream) 14%,transparent);color:var(--sage)}
@@ -128,8 +128,27 @@
   [dir="rtl"] .g-tab{font-size:13px}
   .g-tab svg{width:23px;height:23px}
 }
+/* ---------- The language switch reads as a switch (15 December 2026, night) ----------
+   Aymen: the lone « عر » did not say « press here and the language changes ». The two languages now sit side by side
+   in a small track, « FR » and « عر », and the one being read is lit by a sage pill, as a switch shows which side it
+   is on. Pointed at, the pill leans towards the other language; pressed, it glides there while the page changes
+   (src/header.js). In the header of phones (inside the capsule), of computers (after the globe) and in the menu. */
+.g-lang-switch.g-lang-switch .g-lang-pair{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;align-items:stretch;padding:2px;border-radius:999px;background:color-mix(in srgb,var(--cream) 9%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cream) 17%,transparent);line-height:1;transform:none}
+.g-lang-switch.g-lang-switch .g-lang-pair::before{content:"";position:absolute;z-index:0;top:2px;bottom:2px;inset-inline-start:2px;width:calc(50% - 2px);border-radius:999px;background:var(--sage);box-shadow:0 3px 8px -4px color-mix(in srgb,var(--forest) 85%,transparent);transition:translate .32s var(--ease-spring,cubic-bezier(.3,1.5,.5,1))}
+.g-lang-switch.g-lang-switch .g-lang-pair.g-lang-pair>span{position:relative;z-index:1;display:grid;place-items:center;min-width:29px;height:24px;padding:0 7px;font-family:var(--sans);font-size:11px;font-weight:700;letter-spacing:.04em;line-height:1;color:color-mix(in srgb,var(--cream) 84%,transparent);transform:none;transition:color .25s ease}
+.g-lang-switch.g-lang-switch .g-lang-pair.g-lang-pair>span[lang="ar"]{padding-bottom:2px;font-size:14px;letter-spacing:0}
+.g-lang-switch.g-lang-switch .g-lang-pair.g-lang-pair>.g-lang-on{color:var(--forest)}
+.g-lang-switch.is-switching .g-lang-pair.g-lang-pair::before{translate:calc(100% * var(--dx,1)) 0}
+.g-lang-switch.g-lang-switch.is-switching .g-lang-pair.g-lang-pair>span{color:var(--forest)}
+.g-lang-switch.g-lang-switch.is-switching .g-lang-pair.g-lang-pair>.g-lang-on{color:color-mix(in srgb,var(--cream) 84%,transparent)}
+@media(hover:hover) and (pointer:fine){.g-lang-switch:hover:not(.is-switching) .g-lang-pair.g-lang-pair::before{translate:calc(16% * var(--dx,1)) 0}}
+/* In the menu it is the globe and the pair, with no outline round them. */
+.g-menu nav a.g-lang-switch,.g-menu nav a.g-lang-switch:hover{padding:0;border-color:transparent;background:none;color:var(--sage)}
+.g-menu nav a.g-lang-switch .g-lang-pair.g-lang-pair>span{min-width:36px;height:30px;font-size:12px}
+.g-menu nav a.g-lang-switch .g-lang-pair.g-lang-pair>span[lang="ar"]{font-size:16px}
+@media(max-width:350px){.g-header .g-lang-switch.g-lang-switch .g-lang-pair.g-lang-pair>span{min-width:25px;padding:0 5px}}
 @media(prefers-reduced-motion:reduce){
-  .g-tabbar,body.g-typing .g-tabbar,.g-tab,.g-tab svg,.g-tab-pill,.g-tabbar.has-glide .g-tab-pill,.g-tab-pill::after,.g-header .g-header-actions>:is(.g-lang-switch,.g-avis-link,.s-selection-toggle,.g-menu-toggle),.g-header .g-header-actions .g-social-toggle,.g-header .g-avis-link .g-avis-heart{transition:none}
+  .g-lang-switch .g-lang-pair.g-lang-pair::before,.g-tabbar,body.g-typing .g-tabbar,.g-tab,.g-tab svg,.g-tab-pill,.g-tabbar.has-glide .g-tab-pill,.g-tab-pill::after,.g-header .g-header-actions>:is(.g-lang-switch,.g-avis-link,.s-selection-toggle,.g-menu-toggle),.g-header .g-header-actions .g-social-toggle,.g-header .g-avis-link .g-avis-heart{transition:none}
   .g-tab.is-picked svg,.g-tab.is-picked>span,.g-tabbar.is-gliding .g-tab-pill::after,.g-header .g-social-popover:not([hidden]){animation:none}
   .g-tab:active svg,.g-header .g-header-actions>:is(.g-lang-switch,.g-avis-link,.s-selection-toggle,.g-menu-toggle):active,.g-header .g-header-actions .g-social-toggle:active,.g-header .g-avis-link:active .g-avis-heart{transform:none}
 }
