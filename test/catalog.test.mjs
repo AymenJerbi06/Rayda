@@ -152,6 +152,9 @@ test("homepage carries the full brand narrative: a welcome, the shop's pieces in
     assert.deepEqual(pieces.filter(m=>m[2]).map(m=>m[3]),['billet-cash','livre-tajalliyati-2027','bouteille-amour']);
     assert.deepEqual(pieces.slice(0,3).map(m=>m[3]),['billet-cash','livre-tajalliyati-2027','bouteille-amour'],'the new pieces come first');
     assert.deepEqual([...page.matchAll(/data-filter="([a-z-]+)"/g)].map(m=>m[1]),['all','new','bracelets','colliers','porte-cles','portefeuilles','objets-dores','bouteilles','voiture','livres']);
+    // Two small groups (Miller): « Tout » and « Nouveautés », a thin line, then the families.
+    assert.match(page,/data-filter="new"[^]*?<\/button><span class="h-filter-sep" aria-hidden="true"><\/span><button type="button" data-filter="bracelets"/);
+    assert.equal((page.match(/h-filter-sep/g)||[]).length,1);
     for (const id of ['creations','chemins','nouveautes','bienvenue','mot']) assert.match(page,new RegExp('id="'+id+'"'),id);
     assert.equal((page.match(/<a href="\/(ar\/)?parcours\/[a-z]+\/">/g)||[]).length,3);
     assert.match(page,/data-show-new/);
@@ -1447,21 +1450,27 @@ test("the stone keyring carries her BaZi accessories text, and the Arbre de Vie 
 
 test("the homepage in a visitor's order and a bar at the bottom of phones (15 December 2026, evening)", async () => {
   // The bar: on every page but a product's, the coaching booking, the checkout and the coaching payment (they have their
-  // own buttons at the bottom), in both languages; Accueil, Boutique,
-  // Coaching, the basket (commerce.js opens it and counts it) and Menu; the page you are on marked.
-  const { tabBar, tabBarHidden } = await import('../src/tab-bar.mjs');
+  // own buttons at the bottom), in both languages; Accueil, Boutique, Coaching and Menu, the page you are on marked and
+  // the pill under it. Since that night the basket is in the phone's header, with the language, the networks and the
+  // clients' words (« Avis »), and no longer in the bar.
+  const { tabBar, tabBarHidden, avisLink } = await import('../src/tab-bar.mjs');
   for (const page of ['products/billet-cash', 'checkout', 'coaching', 'coaching/paiement']) assert.ok(tabBarHidden(page) && tabBar('fr', page) === '' && tabBar('ar', page) === '', page);
   for (const page of ['', 'boutique', 'collections/all', 'parcours/amour', 'coaching/confirmation', 'formations', 'contact', 'vos-mots', 'a-propos']) assert.ok(!tabBarHidden(page), page);
   const links = html => [...html.matchAll(/<a class="g-tab" href="([^"]+)"( aria-current="page")?>[\s\S]*?<span>([^<]+)<\/span><\/a>/g)].map(m => m[1] + ' ' + m[3] + (m[2] ? ' *' : ''));
   assert.deepEqual(links(tabBar('fr', '')), ['/ Accueil *', '/collections/all/ Boutique', '/coaching/ Coaching']);
   assert.deepEqual(links(tabBar('fr', 'parcours/amour')), ['/ Accueil', '/collections/all/ Boutique *', '/coaching/ Coaching']);
   assert.deepEqual(links(tabBar('ar', 'coaching/confirmation')), ['/ar/ الرئيسية', '/ar/boutique/ المتجر', '/ar/coaching/ الكوتشينغ *']);
+  assert.ok(tabBar('fr', 'parcours/amour').startsWith('<nav class="g-tabbar" aria-label="Raccourcis" data-tabbar style="--at:1"><span class="g-tab-pill" aria-hidden="true"></span>'));
+  assert.ok(tabBar('fr', 'contact').includes('style="--at:0" data-pill="off"'), 'no pill where no tab is the page');
   for (const lang of ['fr', 'ar']) {
     const bar = tabBar(lang, 'contact');
-    assert.match(bar, /<button class="g-tab" type="button" data-open-selection aria-label="[^"]+">[\s\S]*?<b class="g-tab-count" data-selection-count hidden>0<\/b><\/button>/);
+    assert.doesNotMatch(bar, /data-open-selection|data-selection-count/, lang + ': the basket is in the header now');
     assert.match(bar, /<button class="g-tab" type="button" data-tab-menu aria-controls="g-menu" aria-expanded="false" aria-label="[^"]+">/);
-    assert.ok(bar.startsWith('<nav class="g-tabbar" aria-label="') && bar.endsWith('</button></nav>'));
+    assert.equal((bar.match(/class="g-tab"/g) || []).length, 4);
+    assert.ok(bar.endsWith('</button></nav>'));
   }
+  assert.match(avisLink('fr'), /^<a class="g-avis-link" href="\/vos-mots\/" aria-label="Avis des clientes"><svg /);
+  assert.match(avisLink('ar'), /^<a class="g-avis-link" href="\/ar\/vos-mots\/" aria-label="آراء الزبائن"><svg /);
   // Both stylesheets use the brand's colour variables and the site's typefaces only; the homepage's loads on the
   // homepage alone, the bar's on every page, both before standout.css.
   for (const file of ['flow.css', 'tabbar.css']) {
@@ -1474,6 +1483,10 @@ test("the homepage in a visitor's order and a bar at the bottom of phones (15 De
   for (const [file, bar] of [['', true], ['collections/all', true], ['coaching/confirmation', true], ['contact', true], ['products/billet-cash', false], ['coaching', false], ['checkout', false], ['coaching/paiement', false], ['ar', true], ['ar/boutique', true], ['ar/products/billet-cash', false], ['ar/checkout', false]]) {
     const html = await page(file);
     assert.equal(html.includes('<nav class="g-tabbar"'), bar, file);
+    // The phone's header: the language, the networks, the clients' words and the basket, on every page.
+    const header = html.match(/<div class="g-header-actions">([\s\S]*?)<\/div><nav class="g-shop-panel"/)[1];
+    const order = ['g-lang-switch', 'g-social-menu', 'g-avis-link', 's-selection-toggle'].map(name => header.indexOf('class="' + name));
+    assert.ok(order.every((at, i) => at > -1 && (i === 0 || at > order[i - 1])), file + ': ' + order.join(','));
     assert.equal(/<body data-page="[^"]*" class="g-tabbed">/.test(html), bar, file);
     assert.ok(html.includes('<link rel="stylesheet" href="/tabbar.css" /><link rel="stylesheet" href="/standout.css" />') && html.includes('<script defer src="/src/tabbar.js"></script>'), file);
     assert.equal(html.includes('href="/flow.css"'), file === '' || file === 'ar', file);

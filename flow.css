@@ -19,12 +19,12 @@
 .h-hero-actions .g-button{--btn-shadow:var(--cream);margin:0;border-color:var(--sage);background:var(--sage);color:var(--forest)}
 .h-hero-actions .g-button:hover{border-color:var(--cream);background:var(--cream);color:var(--forest)}
 .h-hero-actions .g-button:focus-visible{outline-color:var(--cream)}
-.h-hero-new{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 12px 0 18px;border:2px solid color-mix(in srgb,var(--cream) 40%,transparent);border-radius:12px;color:var(--cream);font-size:14px;font-weight:700;line-height:1.2;letter-spacing:.06em;text-transform:uppercase;transition:border-color .16s ease,background-color .16s ease}
+.h-hero-new{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 12px 0 18px;border:2px solid color-mix(in srgb,var(--cream) 40%,transparent);border-radius:12px;color:var(--cream);font-size:14px;font-weight:700;line-height:1.2;letter-spacing:.06em;text-transform:uppercase;-webkit-tap-highlight-color:transparent;transition:border-color .16s ease,background-color .16s ease,transform .45s var(--ease-spring,cubic-bezier(.3,1.5,.5,1))}
 [dir="rtl"] .h-hero-new{padding:0 18px 0 12px;font-size:15.5px;letter-spacing:0}
 .h-hero-new-leaf svg{display:block;width:13px;height:17px;color:var(--sage);transform-origin:20% 95%}
 .h-hero-new-count{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 8px;border-radius:999px;background:var(--sage);color:var(--forest);font-size:12.5px;font-weight:700;letter-spacing:0}
 @media(hover:hover) and (pointer:fine){.h-hero-new:hover{border-color:var(--cream);background:color-mix(in srgb,var(--cream) 9%,transparent)}}
-.h-hero-new:active{background:color-mix(in srgb,var(--cream) 14%,transparent)}
+.h-hero-new:active{background:color-mix(in srgb,var(--cream) 14%,transparent);transform:scale(.97,.92);transition-duration:.16s,.16s,70ms;transition-timing-function:ease,ease,var(--ease-out,ease-out)}
 .h-hero-new:focus-visible{outline:3px solid var(--cream);outline-offset:4px}
 /* The leaf of « Nouveautés » opens once, a moment after the page shows, like a chip of the bar of chapters. */
 .g-motion .h-hero-new-leaf svg{--fold:-1;animation:lf-open 560ms var(--lf-spring,cubic-bezier(.3,1.5,.5,1)) 900ms both}
@@ -58,7 +58,7 @@
 
 /* The set of four: one kind of card, the shop the strongest. */
 .h-hello .h-offers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0}
-.h-hello .h-offer{display:flex;flex-direction:row;align-items:center;gap:12px;width:auto;min-width:0;min-height:80px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--forest) 16%,transparent);border-radius:18px;background:var(--petal);color:var(--forest);text-align:start;transition:background-color .2s ease,border-color .2s ease,color .2s ease}
+.h-hello .h-offer{display:flex;flex-direction:row;align-items:center;gap:12px;width:auto;min-width:0;min-height:80px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--forest) 16%,transparent);border-radius:18px;background:var(--petal);color:var(--forest);text-align:start;-webkit-tap-highlight-color:transparent;transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .45s var(--ease-spring,cubic-bezier(.3,1.5,.5,1))}
 .h-hello .h-offer-icon{flex:none;width:44px;height:44px;border:0;background:var(--forest);color:var(--cream)}
 .h-hello .h-offer-icon svg{width:25px;height:25px}
 .h-hello .h-offer-text{display:block;min-width:0}
@@ -87,7 +87,7 @@
   .h-hello .h-offer-shop:hover{border-color:var(--green);background:var(--green)}
   .h-hello .h-offer-shop:hover .h-offer-go{border-color:var(--cream);background:var(--cream);color:var(--forest)}
 }
-.h-hello .h-offer:active{transform:scale(.985);transition-duration:90ms}
+.h-hello .h-offer:active{transform:scale(.97,.94);transition-duration:.2s,.2s,.2s,70ms;transition-timing-function:ease,ease,ease,var(--ease-out,ease-out)}
 
 /* Computers: the words on one side, the four on the other. */
 @media(min-width:1025px){
@@ -138,7 +138,7 @@
 
 /* The families, as filters: the same pills as the Boutique's, each with its family photo and its number of pieces. */
 .h-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 26px}
-.h-filters [data-filter]{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 10px 0 16px;border:1px solid color-mix(in srgb,var(--forest) 20%,var(--cream));border-radius:999px;background:var(--petal);color:var(--forest);font-size:13.5px;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .12s ease}
+.h-filters [data-filter]{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 10px 0 16px;border:1px solid color-mix(in srgb,var(--forest) 20%,var(--cream));border-radius:999px;background:var(--petal);color:var(--forest);font-size:13.5px;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .42s var(--ease-spring,cubic-bezier(.3,1.5,.5,1))}
 .h-filters [data-filter]:has(img,.h-filter-leaf){padding-inline-start:5px}
 [dir="rtl"] .h-filters [data-filter]{padding:0 16px 0 10px;font-size:15px}
 [dir="rtl"] .h-filters [data-filter]:has(img,.h-filter-leaf){padding-inline-start:5px}
@@ -150,7 +150,7 @@
 .h-filters [aria-pressed="true"] .h-filter-count{background:var(--sage);color:var(--forest)}
 .h-filters [aria-pressed="true"] .h-filter-leaf{background:var(--cream)}
 @media(hover:hover) and (pointer:fine){.h-filters [aria-pressed="false"]:hover{border-color:var(--forest)}}
-.h-filters [data-filter]:active{transform:scale(.97)}
+.h-filters [data-filter]:active{transform:scale(.95,.9);transition-duration:.2s,.2s,.2s,70ms;transition-timing-function:ease,ease,ease,var(--ease-out,ease-out)}
 .h-filters [data-filter]:focus-visible{outline:2px solid var(--green);outline-offset:3px}
 
 /* The pieces in a row: the cards of the Boutique page; four and a half on a computer, three and a little on a tablet,
@@ -160,21 +160,19 @@
 .h-rail-count{margin:0;font-size:13px;font-weight:600;color:var(--green)}
 [dir="rtl"] .h-rail-count{font-size:15px}
 .h-rail-arrows{display:flex;gap:10px}
-.h-rail-nav{display:grid;place-items:center;width:48px;height:48px;padding:0;border:1px solid color-mix(in srgb,var(--forest) 20%,var(--cream));border-radius:50%;background:var(--petal);color:var(--forest);cursor:pointer;transition:background-color .2s ease,color .2s ease,border-color .2s ease,opacity .2s ease,transform .12s ease}
+.h-rail-nav{display:grid;place-items:center;width:48px;height:48px;padding:0;border:1px solid color-mix(in srgb,var(--forest) 20%,var(--cream));border-radius:50%;background:var(--petal);color:var(--forest);cursor:pointer;transition:background-color .2s ease,color .2s ease,border-color .2s ease,opacity .2s ease,transform .42s var(--ease-spring,cubic-bezier(.3,1.5,.5,1))}
 .h-rail-nav[hidden]{display:none}
 .h-rail-nav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .h-rail-nav.is-next svg,[dir="rtl"] .h-rail-nav.is-prev svg{transform:scaleX(-1)}
 [dir="rtl"] .h-rail-nav.is-next svg{transform:none}
 .h-rail-nav:disabled{opacity:.35;cursor:default}
 @media(hover:hover) and (pointer:fine){.h-rail-nav:not(:disabled):hover{border-color:var(--forest);background:var(--forest);color:var(--sage)}}
-.h-rail-nav:not(:disabled):active{transform:scale(.94)}
+.h-rail-nav:not(:disabled):active{transform:scale(.88);transition-duration:.2s,.2s,.2s,.2s,70ms;transition-timing-function:ease,ease,ease,ease,var(--ease-out,ease-out)}
 .h-rail-nav:focus-visible{outline:2px solid var(--green);outline-offset:3px}
 .h-rail-track{--gap:20px;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 4 * var(--gap)) / 4.55);gap:var(--gap);margin:0;padding:2px 0 8px;list-style:none;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .h-rail-track::-webkit-scrollbar{display:none}
 .h-piece{position:relative;min-width:0;scroll-snap-align:start}
 .h-piece[hidden]{display:none}
-@keyframes h-piece-in{from{opacity:0;transform:translateY(10px)}}
-.h-piece.is-in{animation:h-piece-in .34s var(--ease-out,cubic-bezier(.2,.7,.2,1)) both}
 .h-rail .s-card h3{font-size:clamp(18px,1.55vw,22px);line-height:1.18}
 .h-rail .s-card-copy .g-eyebrow{min-height:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .h-piece-new{position:absolute;z-index:2;top:10px;right:10px;display:inline-flex;align-items:center;gap:5px;padding:5px 11px 5px 9px;border-radius:999px;background:var(--sage);color:var(--forest);font-size:11.5px;font-weight:700;line-height:1.3;pointer-events:none;box-shadow:0 6px 14px -8px color-mix(in srgb,var(--forest) 70%,transparent)}
@@ -279,7 +277,112 @@
 @media(max-width:700px){.h-word+.c-offers{border-start-start-radius:70px}}
 
 @media(prefers-reduced-motion:reduce){
-  .g-motion .h-hero-new-leaf svg,.h-piece.is-in{animation:none}
+  .g-motion .h-hero-new-leaf svg{animation:none}
   .h-hello .h-offer,.h-filters [data-filter],.h-rail-nav,.h-needs a,.h-hero-new{transition:none}
-  .h-hello .h-offer:active,.h-filters [data-filter]:active,.h-rail-nav:not(:disabled):active{transform:none}
+  .h-hello .h-offer:active,.h-filters [data-filter]:active,.h-rail-nav:not(:disabled):active,.h-hero-new:active{transform:none}
+}
+
+/* ---------- More of the leaf, in the background (15 December 2026, night) ---------- */
+/* Aymen: "in the background of the desktop and mobile, add more leaves, but don't force that style; it should go along
+   with the overall simple style". The same branch as everywhere on the site, in its faint tints (a shade darker on the
+   creams, a shade lighter on the forest), behind the words: one or two per section, at its edges, turned a little and
+   cut by the section's border, so they seem to grow in from outside. The welcome, the shop and Rayda's word already
+   have theirs; these are for the sections that had none: coaching and the courses, « Qui est Rayda ? », the clients'
+   words, ordering and the footer. Nothing moves, and nothing sits over a word. */
+.h-word+.c-offers,.h-rayda,.h-reviews-chapter,.h-order,.g-footer{position:relative;isolation:isolate;overflow:hidden;overflow:clip}
+.h-word+.c-offers::before,.h-rayda::before,.h-reviews-chapter::before,.h-reviews-chapter::after,.h-order::before,.g-footer::before{content:"";position:absolute;z-index:-1;pointer-events:none;aspect-ratio:420/610;background:no-repeat center/contain}
+.h-word+.c-offers::before{top:clamp(24px,4vw,56px);inset-inline-end:clamp(-70px,-4vw,-24px);width:min(330px,34vw);background-image:var(--leaf-deep);transform:rotate(16deg)}
+.h-rayda::before{bottom:-70px;inset-inline-start:clamp(-90px,-5vw,-30px);width:min(380px,36vw);background-image:var(--leaf-forest);transform:rotate(-14deg)}
+.h-reviews-chapter::before{top:clamp(30px,5vw,70px);inset-inline-start:clamp(-80px,-4vw,-30px);width:min(260px,28vw);background-image:var(--leaf-deep);transform:rotate(-20deg)}
+.h-reviews-chapter::after{bottom:-80px;inset-inline-end:clamp(-70px,-3vw,-20px);width:min(300px,30vw);background-image:var(--leaf-deep);transform:rotate(200deg)}
+.h-order::before{top:clamp(30px,4vw,60px);inset-inline-end:clamp(-60px,-3vw,-20px);width:min(300px,30vw);background-image:var(--leaf-cream);transform:rotate(-8deg)}
+.g-footer::before{bottom:-110px;inset-inline-end:clamp(-60px,-2vw,-10px);width:min(360px,36vw);background-image:var(--leaf-forest);transform:rotate(-16deg)}
+[dir="rtl"] :is(.h-word+.c-offers,.h-rayda,.h-reviews-chapter,.h-order,.g-footer)::before,[dir="rtl"] .h-reviews-chapter::after{scale:-1 1}
+@media(max-width:700px){
+  .h-word+.c-offers::before{top:14px;inset-inline-end:-26vw;width:58vw}
+  .h-rayda::before{top:18px;bottom:auto;inset-inline-start:auto;inset-inline-end:-30vw;width:62vw;transform:rotate(12deg)}
+  .h-reviews-chapter::before{top:24px;inset-inline-start:-22vw;width:46vw}
+  .h-reviews-chapter::after{bottom:-50px;inset-inline-end:-24vw;width:50vw}
+  .h-order::before{top:auto;bottom:-40px;inset-inline-end:-24vw;width:56vw}
+  .g-footer::before{bottom:-60px;inset-inline-end:-26vw;width:64vw}
+}
+
+/* ---------- How it moves (15 December 2026, night) ----------
+   Aymen: "don't forget these concepts, so the website feels more interactive, better to use and better to navigate":
+   the twelve principles of animation, and Fitts, Hick, Miller, Doherty, Postel, Jakob and frequency of use. Here, for
+   the first screen, the welcome, the shop and Rayda's word (the bar and the phone's header: tabbar.css). Each move
+   answers something the visitor did, or shows what changed; nothing loops, and everything stops for visitors who ask
+   for less motion.
+   - Squash and stretch, timing: a door, a filter, an arrow or « Nouveautés » squashes at once when pressed (within
+     70 ms) and springs back past its size when let go.
+   - Miller: a thin line keeps « Tout » and « Nouveautés » apart from the families: two small groups, not ten pills.
+   - Exaggeration, secondary action: the filter chosen pops, its count with it, and its photo or leaf turns.
+   - Follow through, arcs: the pieces it shows arrive one after another along a small curve, and settle.
+   - Anticipation: an arrow pulls back before it pushes the row; the shop's arrow does the same when aimed at.
+   - Staging: « Nouveautés » brings the page to the new pieces alone, and their « Nouveau » marks call once.
+   - Pose to pose, slow in and slow out: Rayda's word comes in its parts, her greeting, her words, her closing line,
+     then her name, each easing in after the other. */
+.h-filter-sep{flex:none;align-self:center;width:1px;height:26px;margin-inline:2px;background:color-mix(in srgb,var(--forest) 20%,transparent)}
+@keyframes h-chosen{0%{transform:scale(.95,.9)}45%{transform:scale(1.05,1.07)}75%{transform:scale(.99,.98)}100%{transform:none}}
+@keyframes h-count-pop{0%{transform:scale(.55)}55%{transform:scale(1.28)}100%{transform:none}}
+@keyframes h-photo-turn{0%{transform:none}40%{transform:rotate(calc(var(--dx,1) * -12deg)) scale(1.08)}100%{transform:none}}
+.h-filters .is-chosen{animation:h-chosen .5s var(--ease-out,ease-out)}
+.h-filters .is-chosen .h-filter-count{animation:h-count-pop .46s var(--ease-spring,cubic-bezier(.3,1.5,.5,1)) 60ms both}
+.h-filters .is-chosen img{animation:h-photo-turn .55s var(--ease-in-out,ease-in-out)}
+.h-filters .is-chosen .h-filter-leaf svg{--fold:-1;animation:lf-open .56s var(--lf-spring,cubic-bezier(.3,1.5,.5,1)) both}
+
+/* The pieces a filter shows arrive one after another, sliding in from the side they will be read from while they
+   rise, so each draws a small curve; they overshoot a hair and settle. */
+@keyframes h-piece-in{0%{opacity:0;translate:calc(var(--dx,1) * 28px) 0;transform:translateY(16px) rotate(calc(var(--dx,1) * 2.5deg))}40%{opacity:1;transform:translateY(-3px) rotate(calc(var(--dx,1) * -.4deg))}100%{opacity:1;translate:0 0;transform:none}}
+.h-piece.is-in{animation:h-piece-in .56s var(--ease-out,ease-out) calc(var(--n,0) * 60ms) both}
+
+/* The arrow pulls back, then pushes. */
+.h-rail-nav.is-next{--push:1}
+.h-rail-nav.is-prev{--push:-1}
+[dir="rtl"] .h-rail-nav.is-next{--push:-1}
+[dir="rtl"] .h-rail-nav.is-prev{--push:1}
+@keyframes h-push{0%{translate:0 0}30%{translate:calc(var(--push) * -4px) 0}62%{translate:calc(var(--push) * 5px) 0}100%{translate:0 0}}
+.h-rail-nav.is-pushed svg{animation:h-push .42s var(--ease-in-out,ease-in-out)}
+/* With a mouse, the row can be held and dragged (src/home.js). */
+@media(hover:hover) and (pointer:fine){
+  .h-rail-track{cursor:grab}
+  .h-rail-track.is-dragging{cursor:grabbing;scroll-snap-type:none;-webkit-user-select:none;user-select:none}
+  .h-rail-track.is-dragging .s-card{pointer-events:none}
+}
+
+/* « Nouveautés »: the « Nouveau » marks call once, one after another. */
+@keyframes h-new-call{0%,100%{transform:none;box-shadow:0 6px 14px -8px color-mix(in srgb,var(--forest) 70%,transparent),0 0 0 0 color-mix(in srgb,var(--sage) 0%,transparent)}30%{transform:scale(1.16) rotate(calc(var(--dx,1) * -4deg))}48%{box-shadow:0 6px 14px -8px color-mix(in srgb,var(--forest) 70%,transparent),0 0 0 9px color-mix(in srgb,var(--sage) 38%,transparent)}58%{transform:scale(.96)}78%{transform:scale(1.02)}}
+.h-shop.is-showing-new .h-piece:not([hidden]) .h-piece-new{animation:h-new-call 1.1s var(--ease-out,ease-out) calc(480ms + var(--n,0) * 120ms) both}
+
+/* The first screen's « Nouveautés »: aimed at, its count hops and its leaf leans. */
+.h-hero-new-leaf{display:inline-block;transform-origin:20% 95%;transition:transform .5s var(--ease-spring,cubic-bezier(.3,1.5,.5,1))}
+@keyframes h-count-hop{0%{transform:none}35%{transform:translateY(-5px) scale(.92,1.12)}65%{transform:translateY(0) scale(1.1,.9)}100%{transform:none}}
+@media(hover:hover) and (pointer:fine){
+  .h-hero-new:hover .h-hero-new-count{animation:h-count-hop .5s var(--ease-in-out,ease-in-out)}
+  .h-hero-new:hover .h-hero-new-leaf{transform:rotate(calc(var(--dx,1) * -14deg))}
+}
+
+/* The shop's door: its arrow pulls back before it goes. */
+@keyframes h-go{0%{translate:0 0}30%{translate:calc(var(--dx,1) * -3px) 0}100%{translate:calc(var(--dx,1) * 4px) 0}}
+@media(hover:hover) and (pointer:fine){.h-hello .h-offer-shop:hover .h-offer-go{animation:h-go .42s var(--ease-in-out,ease-in-out) forwards}}
+
+/* Rayda's word, in its parts (it comes when it reaches the screen: [data-reveal], src/guidance.js). */
+.g-motion .h-word-inner[data-reveal]{opacity:1}
+.g-motion .h-word-inner[data-reveal].is-revealed{animation:none}
+.g-motion .h-word-inner[data-reveal]:not(.is-revealed) :is(.h-word-label,.h-word-text>p,.h-word-by){opacity:0}
+@keyframes h-word-in{0%{opacity:0;transform:translateY(22px)}70%{opacity:1;transform:translateY(-2px)}100%{opacity:1;transform:none}}
+@keyframes h-portrait{0%{transform:scale(.7) rotate(calc(var(--dx,1) * -8deg))}60%{transform:scale(1.06)}100%{transform:none}}
+.h-word-inner.is-revealed>.h-word-label{animation:h-word-in .6s var(--ease-out,ease-out) both}
+.h-word-inner.is-revealed .h-word-label .h-word-leaf svg{--fold:-1;animation:lf-open .56s var(--lf-spring,cubic-bezier(.3,1.5,.5,1)) .25s both}
+.h-word-inner.is-revealed .h-word-greeting{animation:h-word-in .7s var(--ease-out,ease-out) .14s both}
+.h-word-inner.is-revealed .h-word-middle{animation:h-word-in .7s var(--ease-out,ease-out) .34s both}
+.h-word-inner.is-revealed .h-word-closing{animation:h-word-in .7s var(--ease-out,ease-out) .58s both}
+.h-word-inner.is-revealed>.h-word-by{animation:h-word-in .7s var(--ease-out,ease-out) .8s both}
+.h-word-inner.is-revealed>.h-word-by img{animation:h-portrait .62s var(--ease-spring,cubic-bezier(.3,1.5,.5,1)) .92s both}
+
+@media(prefers-reduced-motion:reduce){
+  .h-filters .is-chosen,.h-filters .is-chosen .h-filter-count,.h-filters .is-chosen img,.h-filters .is-chosen .h-filter-leaf svg,.h-piece.is-in,.h-rail-nav.is-pushed svg,.h-shop.is-showing-new .h-piece:not([hidden]) .h-piece-new,.h-hero-new:hover .h-hero-new-count,.h-hello .h-offer-shop:hover .h-offer-go{animation:none}
+  .h-word-inner.is-revealed>.h-word-label,.h-word-inner.is-revealed .h-word-label .h-word-leaf svg,.h-word-inner.is-revealed .h-word-text>p,.h-word-inner.is-revealed>.h-word-by,.h-word-inner.is-revealed>.h-word-by img{animation:none}
+  .h-hero-new-leaf{transition:none}
+  .h-hero-new:hover .h-hero-new-leaf{transform:none}
 }

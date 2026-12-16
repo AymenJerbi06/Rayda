@@ -148,9 +148,12 @@
   /* ---------------- The shop's pieces, in a row (15 December 2026, evening) ---------------- */
   // The families above the row are filters: a family shows only its pieces, « Nouveautés » only the new ones and « Tout »
   // all of them; the row goes back to its start and says how many pieces it shows. On computers two arrows move the row
-  // by about a screenful (the arrow at an end rests). « Nouveautés » in the first screen, or an address ending in
-  // #nouveautes, opens the row on the new pieces. The older addresses /#creations and /#chemins land on the shop and on
-  // its three needs.
+  // by about a screenful (the arrow at an end rests), and the row can be dragged with the mouse. « Nouveautés » in the
+  // first screen, or an address ending in #nouveautes, opens the row on the new pieces and their « Nouveau » marks call
+  // once. The older addresses /#creations and /#chemins land on the shop and on its three needs.
+  // How it moves (flow.css): the filter chosen pops and its count with it; the pieces shown arrive one after another
+  // along a small curve; an arrow pulls back before it pushes; a dragged row carries on a little when let go and comes
+  // to rest on a piece.
   var rail = document.querySelector('[data-rail]');
   if (rail) {
     var railTrack = rail.querySelector('[data-rail-track]');
@@ -174,15 +177,21 @@
     };
     var pick = function (filter, options) {
       options = options || {};
-      var shown = 0;
-      filterButtons.forEach(function (button) { button.setAttribute('aria-pressed', String(button.getAttribute('data-filter') === filter)); });
+      var shown = 0, animate = options.animate && !reduce.matches;
+      filterButtons.concat(pieces).forEach(function (element) { element.classList.remove('is-chosen', 'is-in'); });
+      if (animate) void railTrack.offsetWidth; // so the pop and the arrivals start again
+      filterButtons.forEach(function (button) {
+        var on = button.getAttribute('data-filter') === filter;
+        button.setAttribute('aria-pressed', String(on));
+        if (on && animate) button.classList.add('is-chosen');
+      });
       pieces.forEach(function (piece) {
         var on = filter === 'all' || (filter === 'new' ? piece.hasAttribute('data-new') : (' ' + piece.getAttribute('data-groups') + ' ').indexOf(' ' + filter + ' ') > -1);
         piece.hidden = !on;
-        piece.classList.remove('is-in');
         if (on) {
+          piece.style.setProperty('--n', String(Math.min(shown, 7)));
+          if (animate) piece.classList.add('is-in');
           shown++;
-          if (options.animate && !reduce.matches) { void piece.offsetWidth; piece.classList.add('is-in'); }
         }
       });
       railTrack.scrollLeft = 0;
@@ -201,20 +210,91 @@
     var move = function (direction) {
       railTrack.scrollBy({ left: Math.max(railTrack.clientWidth * .86, 200) * direction * (rtl ? -1 : 1), behavior: behavior() });
     };
+    // Anticipation: the arrow pressed pulls back before it pushes the row.
+    var push = function (button) {
+      if (reduce.matches) return;
+      button.classList.remove('is-pushed');
+      void button.offsetWidth;
+      button.classList.add('is-pushed');
+    };
     railPrev.hidden = false;
     railNext.hidden = false;
-    railPrev.addEventListener('click', function () { move(-1); });
-    railNext.addEventListener('click', function () { move(1); });
+    railPrev.addEventListener('click', function () { push(railPrev); move(-1); });
+    railNext.addEventListener('click', function () { push(railNext); move(1); });
+
+    // On a computer the row also follows the mouse, dragged as a phone's row is swiped. Let go, it carries on as far
+    // as the mouse was going and comes to rest on a piece. A drag never opens the piece it started on.
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      var dragFrom = null, dragged = false, dragTrail = [];
+      var dragRest = function () { railTrack.classList.remove('is-dragging'); };
+      railTrack.addEventListener('dragstart', function (event) { event.preventDefault(); });
+      railTrack.addEventListener('pointerdown', function (event) {
+        dragged = false;
+        if (event.pointerType !== 'mouse' || event.button !== 0) return;
+        dragFrom = { x: event.clientX, left: railTrack.scrollLeft, id: event.pointerId };
+        dragTrail = [{ x: event.clientX, t: event.timeStamp }];
+      });
+      railTrack.addEventListener('pointermove', function (event) {
+        if (!dragFrom || event.pointerId !== dragFrom.id) return;
+        var dx = event.clientX - dragFrom.x;
+        if (!dragged) {
+          if (Math.abs(dx) < 6) return;
+          dragged = true;
+          railTrack.classList.add('is-dragging');
+          try { railTrack.setPointerCapture(event.pointerId); } catch (error) { /* the row still follows */ }
+        }
+        railTrack.scrollLeft = dragFrom.left - dx;
+        dragTrail.push({ x: event.clientX, t: event.timeStamp });
+        if (dragTrail.length > 5) dragTrail.shift();
+      });
+      var dragEnd = function (event) {
+        if (!dragFrom || event.pointerId !== dragFrom.id) return;
+        dragFrom = null;
+        if (!dragged) return;
+        var first = dragTrail[0], last = dragTrail[dragTrail.length - 1];
+        var speed = last.t > first.t && event.timeStamp - last.t < 120 ? (last.x - first.x) / (last.t - first.t) : 0;
+        var aim = railTrack.scrollLeft - speed * 240;
+        var frame = railTrack.getBoundingClientRect();
+        var pad = parseFloat(getComputedStyle(railTrack).scrollPaddingInlineStart) || 0;
+        var rest = railTrack.scrollLeft, gap = Infinity;
+        pieces.forEach(function (piece) {
+          if (piece.hidden) return;
+          var box = piece.getBoundingClientRect();
+          var at = railTrack.scrollLeft + (rtl ? box.right - (frame.right - pad) : box.left - (frame.left + pad));
+          if (Math.abs(at - aim) < gap) { gap = Math.abs(at - aim); rest = at; }
+        });
+        railTrack.scrollTo({ left: rest, behavior: behavior() });
+        if ('onscrollend' in window) railTrack.addEventListener('scrollend', dragRest, { once: true });
+        setTimeout(dragRest, 800);
+      };
+      railTrack.addEventListener('pointerup', dragEnd);
+      railTrack.addEventListener('pointercancel', dragEnd);
+      railTrack.addEventListener('click', function (event) {
+        if (!dragged) return;
+        dragged = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }, true);
+    }
     railTrack.addEventListener('scroll', function () {
       if (!railTick) { railTick = true; window.requestAnimationFrame(railEdges); }
     }, { passive: true });
     window.addEventListener('resize', railEdges);
     if (filterBar) filterBar.hidden = false;
 
-    // The new pieces, from the first screen's « Nouveautés » or an address ending in #nouveautes.
+    // The new pieces, from the first screen's « Nouveautés » or an address ending in #nouveautes. Staging: while the
+    // page comes to them, the other pieces have left the row, and the « Nouveau » marks call once, one after another.
+    var shopSection = rail.closest('.h-shop');
+    var stageTimer = 0;
     var showNew = function (animate) {
       pick('new', { animate: animate });
       window.requestAnimationFrame(function () { bringUnderGuide(filterBar || rail, 18); });
+      if (!shopSection || reduce.matches) return;
+      shopSection.classList.remove('is-showing-new');
+      void shopSection.offsetWidth;
+      shopSection.classList.add('is-showing-new');
+      clearTimeout(stageTimer);
+      stageTimer = setTimeout(function () { shopSection.classList.remove('is-showing-new'); }, 2600);
     };
     Array.prototype.forEach.call(document.querySelectorAll('[data-show-new]'), function (link) {
       link.addEventListener('click', function (event) {

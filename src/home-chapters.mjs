@@ -203,16 +203,17 @@ export const shopProducts = catalog => {
 
 // 1. The shop (15 December 2026, evening): the pieces themselves, in a row you swipe (with arrows on computers), the
 // new pieces first and marked « Nouveau ». Above the row, the families as filters, each with its family photo and how
-// many pieces it holds, and « Nouveautés » for the new pieces only (src/home.js). Under it, the whole shop, the three
-// needs (the paths, /#chemins) and the line on the photos. Without scripts the filters stay hidden and the row shows
-// every piece. `card` draws one piece as on the Boutique page (productCard, productCardAr).
+// many pieces it holds, and « Nouveautés » for the new pieces only (src/home.js); a thin line keeps « Tout » and
+// « Nouveautés » apart from the families (Miller: two small groups rather than ten pills in a row). Under it, the
+// whole shop, the three needs (the paths, /#chemins) and the line on the photos. Without scripts the filters stay
+// hidden and the row shows every piece. `card` draws one piece as on the Boutique page (productCard, productCardAr).
 export function shopChapter(lang, { products, card, paths }) {
   const s = H[lang].shop, ar = lang === 'ar';
   const fresh = new Set(newArrivals);
   const ordered = newArrivals.map(id => products.find(p => p.id === id)).filter(Boolean).concat(products.filter(p => !fresh.has(p.id)));
   const families = shopGroups.map(g => ({ g, count: products.filter(p => p.collections.includes(g.slug)).length })).filter(f => f.count);
   const pill = (filter, label, count, art) => `<button type="button" data-filter="${filter}" aria-pressed="${filter === 'all'}">${art}<span>${label}</span><span class="h-filter-count">${count}</span></button>`;
-  const filters = `<div class="h-filters" role="group" aria-label="${s.filtersLabel}" data-rail-filters hidden>${pill('all', s.everything, products.length, '')}${pill('new', s.news, ordered.filter(p => fresh.has(p.id)).length, `<span class="h-filter-leaf">${leafMark}</span>`)}${families.map(({ g, count }) => pill(g.slug, ar ? g.nameAr : g.name, count, `<img src="${groupImage(g, true)}" alt="" width="240" height="240" loading="lazy" decoding="async" />`)).join('')}</div>`;
+  const filters = `<div class="h-filters" role="group" aria-label="${s.filtersLabel}" data-rail-filters hidden>${pill('all', s.everything, products.length, '')}${pill('new', s.news, ordered.filter(p => fresh.has(p.id)).length, `<span class="h-filter-leaf">${leafMark}</span>`)}<span class="h-filter-sep" aria-hidden="true"></span>${families.map(({ g, count }) => pill(g.slug, ar ? g.nameAr : g.name, count, `<img src="${groupImage(g, true)}" alt="" width="240" height="240" loading="lazy" decoding="async" />`)).join('')}</div>`;
   const groupsOf = p => p.collections.filter(slug => shopGroups.some(g => g.slug === slug)).join(' ');
   const pieces = ordered.map(p => `<li class="h-piece" data-piece data-groups="${groupsOf(p)}"${fresh.has(p.id) ? ' data-new' : ''}>${card(p)}${fresh.has(p.id) ? `<span class="h-piece-new"><span class="h-piece-new-leaf">${leafMark}</span>${s.fresh}</span>` : ''}</li>`).join('');
   const needs = paths.length ? `<div class="h-needs" id="chemins"><p>${s.pathsLabel}</p><ul>${paths.map(path => `<li><a href="${path.href}">${pathIcon(path.icon)}<span>${esc(path.name)}</span></a></li>`).join('')}</ul></div>` : '';
