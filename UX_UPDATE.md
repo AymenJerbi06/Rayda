@@ -74,7 +74,7 @@ Aymen: "don't forget these concepts, so the website feels more interactive, bett
 | Slow in and slow out | Every move eases in and out of its poses. Rayda's word comes in its parts: her greeting, her words, her closing line, then her name. |
 | Arcs | The leaf swings on its stem. The pieces a filter shows slide in while they rise, so each draws a small curve. |
 | Secondary action | While « Avis » is pressed, its heart grows inside the squashed bubble. A tab's word follows its icon a beat later. The chosen filter's photo turns. |
-| Timing | Pressing answers within 70 ms; moves last a quarter to two thirds of a second. |
+| Timing | Pressing answers within 70 ms; moves last a quarter to two thirds of a second. On every page, the parts that come in as you scroll now arrive in about half a second, as the site's motion file already meant (they were taking 1.25 to 2 seconds, so a fast scroll showed empty space for a moment). |
 | Exaggeration | An icon let go springs back past its size before it settles. The chosen filter pops, with its count. |
 | Solid drawing | The bar's glass has a light along its top edge and a shade along its bottom one, so it reads as a pane with a thickness. The pill has its own edge light. |
 | Appeal | The brand's colours, typefaces and leaf only. |
@@ -105,6 +105,7 @@ Aymen: "don't forget these concepts, so the website feels more interactive, bett
 - `flow.css` (new, homepage only, after home.css): the first screen, the welcome, the shop, the word, the new leaves, and how they move.
 - `tabbar.css` (new, every page, before standout.css, which stays last): the bar, the phone header, and how they move.
 - `src/build-guidance.mjs`, `scripts/check-syntax.mjs`: the new files are copied and checked.
+- `motion.css` (that night): its half-second entrances are written as `guidance.css` writes its slower ones, so they now apply.
 - `test/catalog.test.mjs`: the tests on the first screen, the shop and the groups now describe the new order, and a new test covers the bar, the phone header, the line between the filters and the new homepage.
 
 ## Checks
@@ -128,6 +129,7 @@ Aymen: "don't forget these concepts, so the website feels more interactive, bett
   - the tests above, the QA script on 7 pages at the 5 widths, and the 28 phone checks, updated for the new header and the 4-tab bar;
   - 31 motion checks, played with motion on and then with less motion: the pill's poses and where it ends, to the fraction of a pixel; the leaf's swing; a tab's hop; a pressed icon and the heart; the networks opening without a jump; the filter's pop and the pieces arriving one after another; the « Nouveau » call; Rayda's word in its parts; the arrow's pull; the mouse drag, which opens no piece; and nothing of it with less motion;
   - a piece's photo opens the piece, on a computer and on a phone;
+  - after scrolling through 9 pages, in French and Arabic, on a phone and a computer, every part that comes in as you scroll has come in;
   - the header from 320 px, in both languages.
 - **Fixed on the way:** on arriving, the bar read the leaf curtain as the page and stayed forest over the cream welcome. It now looks through the curtain and reads the page again once the curtain lifts.
 

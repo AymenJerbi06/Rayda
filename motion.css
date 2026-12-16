@@ -15,11 +15,13 @@
 }
 
 /* ---------- Timing, slow in and slow out, follow through: entrances ---------- */
-/* Entrances were 1.25 to 2 s; they now arrive in about half a second and settle past their mark. */
+/* Entrances were 1.25 to 2 s; they now arrive in about half a second and settle past their mark. (15 December 2026:
+   written as guidance.css writes them, so they now win over its slower ones; scrolling fast, a section no longer shows
+   empty for a second before its words fade in.) */
 @keyframes m-rise{0%{opacity:0;transform:translateY(26px)}70%{opacity:1;transform:translateY(-3px)}100%{opacity:1;transform:none}}
 @keyframes m-fade{from{opacity:0}to{opacity:1}}
-[data-reveal].is-revealed{animation:m-fade var(--calm) var(--ease-out) var(--delay,0ms) both}
-[data-reveal="up"].is-revealed{animation:m-rise 620ms var(--ease-out) var(--delay,0ms) both}
+.g-motion [data-reveal].is-revealed{animation:m-fade var(--calm) var(--ease-out) var(--delay,0ms) both}
+.g-motion [data-reveal="up"].is-revealed{animation:m-rise 620ms var(--ease-out) var(--delay,0ms) both}
 
 /* ---------- Squash and stretch, exaggerated feedback: pressing ---------- */
 .g-button,.g-text-link,.s-add-secondary,.s-choice span,.s-gallery-controls button,.s-lightbox-controls button,.s-thumbnails button,.s-collections a,.s-feature-filters button,.s-card-bottom>a,.s-selection-toggle,.g-menu-toggle,.g-social-toggle{transition:transform var(--snap) var(--ease-out),background var(--quick),color var(--quick),border-color var(--quick),box-shadow var(--quick)}
