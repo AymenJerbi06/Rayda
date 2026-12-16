@@ -147,6 +147,14 @@
 .g-menu nav a.g-lang-switch .g-lang-pair.g-lang-pair>span{min-width:36px;height:30px;font-size:12px}
 .g-menu nav a.g-lang-switch .g-lang-pair.g-lang-pair>span[lang="ar"]{font-size:16px}
 @media(max-width:350px){.g-header .g-lang-switch.g-lang-switch .g-lang-pair.g-lang-pair>span{min-width:25px;padding:0 5px}}
+/* On tablets and computers the pair is wider than the lone « عر » it replaced, and the French header ran a few pixels
+   past the screen just above 1024 and 1100 px, where it was already full. The switch keeps closer sides; just above
+   1024 px it goes without its globe (the pair says « language » by itself, as on phones), and the basket's word waits
+   for a little more room. The header's two sides keep the same margin at every width (16 December 2026). */
+@media(min-width:701px){.g-header .g-header-actions>.g-lang-switch{padding-inline:8px}}
+@media(min-width:1025px) and (max-width:1060px){.g-header .g-header-actions{gap:6px}.g-header .g-header-actions .g-lang-switch svg{display:none}.g-header .g-lang-switch.g-lang-switch .g-lang-pair.g-lang-pair>span{min-width:25px;padding:0 5px}.g-header .g-header-actions>.s-selection-toggle{padding:0 8px}}
+@media(min-width:1101px) and (max-width:1159px){.g-header-actions>.s-selection-toggle .g-control-word{display:none}.g-header-actions>.s-selection-toggle{padding:0 12px}}
+@media(min-width:1241px) and (max-width:1248px){.g-header-actions .g-social-toggle .g-control-word{display:none}.g-header-actions .g-social-toggle{padding:0 13px}}
 @media(prefers-reduced-motion:reduce){
   .g-lang-switch .g-lang-pair.g-lang-pair::before,.g-tabbar,body.g-typing .g-tabbar,.g-tab,.g-tab svg,.g-tab-pill,.g-tabbar.has-glide .g-tab-pill,.g-tab-pill::after,.g-header .g-header-actions>:is(.g-lang-switch,.g-avis-link,.s-selection-toggle,.g-menu-toggle),.g-header .g-header-actions .g-social-toggle,.g-header .g-avis-link .g-avis-heart{transition:none}
   .g-tab.is-picked svg,.g-tab.is-picked>span,.g-tabbar.is-gliding .g-tab-pill::after,.g-header .g-social-popover:not([hidden]){animation:none}

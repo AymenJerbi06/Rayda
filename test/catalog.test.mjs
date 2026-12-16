@@ -1678,3 +1678,12 @@ test("the product page on computers: one order to read, a card to buy that follo
   for (const piece of ["buybar.classList.toggle('is-following', !entry.isIntersecting)", "buybox.style.setProperty('--buybox-h'"]) assert.ok(js.includes(piece), piece);
   await access(path.join(root, 'dist/buy.css'));
 });
+test("the header keeps its margins beside the language switch, at every width (16 December 2026)", async () => {
+  // The header: the pair « FR / عر » is wider than the lone « عر » it replaced, and the French header ran past the screen
+  // just above 1024 and 1100 px. It gives room where it was full, and keeps the same margin on both sides.
+  const tab = (await readFile(path.join(root, 'tabbar.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(tab, /@media\(min-width:701px\)\{\.g-header \.g-header-actions>\.g-lang-switch\{padding-inline:8px\}\}/);
+  assert.match(tab, /@media\(min-width:1025px\) and \(max-width:1060px\)\{\.g-header \.g-header-actions\{gap:6px\}\.g-header \.g-header-actions \.g-lang-switch svg\{display:none\}/);
+  assert.match(tab, /@media\(min-width:1101px\) and \(max-width:1159px\)\{\.g-header-actions>\.s-selection-toggle \.g-control-word\{display:none\}/);
+  assert.match(tab, /@media\(min-width:1241px\) and \(max-width:1248px\)\{\.g-header-actions \.g-social-toggle \.g-control-word\{display:none\}/);
+});
