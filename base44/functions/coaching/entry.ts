@@ -443,6 +443,205 @@ function icsFor(booking, title, location) {
 return { TUNIS_OFFSET_MINUTES, PAY_BEFORE_HOURS, SESSION, currentSessions, DEFAULT_COACHING, toMinutes, fromMinutes, tunisNow, addDays, weekday, weekOf, instant, isoTunis, rangesFor, sessionFor, bookingState, daySlots, daysOverview, checkSlot, createRequest, confirmRequest, cancelBooking, icsFor };
 })();
 
+__mods["base44/server/mail.js"] = (() => {
+// The e-mails Rayda receives, laid out like the shop (17 December 2026). Since that day her messages come by e-mail
+// (the WhatsApp agent is switched off for now), and Aymen asked for them to look better than lines of plain text.
+// The layout is read from the message's own text, the same text her agent would have sent: nothing is written twice.
+//
+// Base44's e-mail is HTML read in Gmail and phone apps, so: tables and inline styles only, no image to load, and the
+// site's typefaces only where the reader has them (DM Serif Display and Montserrat, else Georgia and Arial).
+//
+// What a visitor typed arrives between ⟦ ⟧ (see notify.js). It is only ever written out as text: it never makes a row,
+// a total, a heading, a link or a button. The layout is read from the shop's own words around it. The one link, the
+// button, comes from the note under the message, which the site writes, never a visitor.
+
+const FOREST = '#21362f', SAGE = '#a7ce9a', CREAM = '#ece6de', PAPER = '#fcf8f7', INK = '#23372f', MUTED = '#5d6a62', LINE = '#ddd5c9';
+const SERIF = "'DM Serif Display',Georgia,'Times New Roman',serif";
+const SANS = "Montserrat,'Segoe UI',Arial,Helvetica,sans-serif";
+const font = (size, { weight = 400, family = SANS, line = 1.5, color = INK } = {}) =>
+  `font-family:${family};font-size:${size}px;line-height:${line};font-weight:${weight};color:${color};`;
+// The site's buttons and cards have two opposite corners rounded, like a leaf.
+const leaf = r => `border-radius:${r}px ${Math.round(r / 4)}px ${r}px ${Math.round(r / 4)}px;`;
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// The text cut into lines, each a list of pieces: the shop's words ({ ours }) and what a visitor typed ({ typed }).
+// A line break inside ⟦ ⟧ (a message from the contact page, a note) stays inside its piece. A passage left open
+// (a message cut at its length limit) stays typed to the end.
+function mailLines(text) {
+  const lines = [[]];
+  let typed = false, buf = '';
+  const flush = () => { if (buf) lines[lines.length - 1].push(typed ? { typed: buf } : { ours: buf }); buf = ''; };
+  for (const ch of String(text ?? '')) {
+    if (ch === '\r') continue;
+    if (ch === '⟦' && !typed) { flush(); typed = true; continue; }
+    if (ch === '⟧' && typed) { flush(); typed = false; continue; }
+    if (ch === '\n' && !typed) { flush(); lines.push([]); continue; }
+    buf += ch;
+  }
+  flush();
+  return lines;
+}
+const plain = line => line.map(p => p.ours ?? p.typed).join('');
+const html = line => line.map(p => p.typed != null ? esc(p.typed).replace(/\n/g, '<br>') : esc(p.ours)).join('');
+// « Label : value », only when the label and its colon are the shop's own words (the first piece, before any typed one).
+function labelled(line) {
+  const first = line[0];
+  if (!first || first.ours == null) return null;
+  const at = first.ours.indexOf(' : ');
+  if (at <= 0) return null;
+  const value = [{ ours: first.ours.slice(at + 3) }].concat(line.slice(1)).filter(p => (p.ours ?? p.typed) !== '');
+  return { label: first.ours.slice(0, at).trim(), value };
+}
+// The first letter in capitals when it is the shop's word (« séance du 18/12 » → « Séance du 18/12 »).
+const capital = line => line.length && line[0].ours != null
+  ? [{ ours: line[0].ours.charAt(0).toUpperCase() + line[0].ours.slice(1) }].concat(line.slice(1)) : line;
+
+// The message cut into blocks, in its order: the pieces ordered (« • »), the amounts, the payment, the details
+// (« Label : value »), what a visitor wrote on its own line, and plain sentences.
+function blocksOf(lines) {
+  const blocks = [];
+  const add = (type, item, together) => {
+    const last = blocks[blocks.length - 1];
+    if (together && last && last.type === type) last.items.push(item); else blocks.push({ type, items: [item] });
+  };
+  for (const line of lines) {
+    const text = plain(line).trim();
+    if (!text) { if (blocks.length && blocks[blocks.length - 1].type !== 'gap') blocks.push({ type: 'gap', items: [] }); continue; }
+    if (line.length === 1 && line[0].typed != null) { add('quote', line, false); continue; }
+    const first = line[0].ours ?? '';
+    if (first.startsWith('• ') && line.every(p => p.ours != null)) { add('items', line, true); continue; }
+    if (/^(Paiement|Payé)(\s|$)/.test(first)) { add('pay', line, false); continue; }
+    const pair = labelled(line);
+    if (pair && /^(Livraison|Total|Code promo)\b/.test(pair.label)) { add('money', pair, true); continue; }
+    if (pair && pair.label.length <= 32 && !pair.label.startsWith('«')) { add('details', pair, true); continue; }
+    add('text', line, false);
+  }
+  while (blocks.length && blocks[blocks.length - 1].type === 'gap') blocks.pop();
+  return blocks;
+}
+
+// « • Collier BaZi complet (Composition sur mesure) × 1 : 320 TND »: the piece, its choice and quantity, its price.
+// The week's numbers (« • Visites : 120 ») take the same rows.
+function itemRow(line) {
+  let left = plain(line).replace(/^•\s*/, ''), right = '';
+  const at = left.lastIndexOf(' : ');
+  if (at > 0) { right = left.slice(at + 3); left = left.slice(0, at); }
+  let quantity = '';
+  const times = left.lastIndexOf(' × ');
+  if (times > 0) { quantity = left.slice(times + 3); left = left.slice(0, times); }
+  let choice = '';
+  const open = left.lastIndexOf(' (');
+  if (open > 0 && left.endsWith(')')) { choice = left.slice(open + 2, -1); left = left.slice(0, open); }
+  const under = [choice, quantity ? 'Quantité : ' + quantity : ''].filter(Boolean).join(' — ');
+  return `<tr><td style="padding:12px 0;border-bottom:1px solid ${LINE};vertical-align:top;">` +
+    `<div style="${font(15, { weight: 600, line: 1.35 })}">${esc(left)}</div>` +
+    (under ? `<div style="${font(13, { color: MUTED, line: 1.4 })}margin-top:3px;">${esc(under)}</div>` : '') +
+    `</td><td align="right" style="padding:12px 0 12px 14px;border-bottom:1px solid ${LINE};vertical-align:top;white-space:nowrap;${font(15, { weight: 600, line: 1.35 })}">${esc(right)}</td></tr>`;
+}
+const table = rows => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">${rows}</table>`;
+
+function moneyRows(pairs) {
+  return pairs.map(({ label, value }) => label === 'Total'
+    ? `<tr><td style="padding:14px 0 0;${font(15, { weight: 600 })}">Total</td><td align="right" style="padding:14px 0 0;white-space:nowrap;${font(24, { family: SERIF, line: 1.1, color: FOREST })}">${html(value)}</td></tr>`
+    : `<tr><td style="padding:10px 0 0;${font(14, { color: MUTED })}">${esc(label)}</td><td align="right" style="padding:10px 0 0;white-space:nowrap;${font(14, { color: MUTED })}">${html(value)}</td></tr>`).join('');
+}
+
+function renderBlock(block) {
+  const top = 'margin-top:18px;';
+  switch (block.type) {
+    case 'gap': return '';
+    case 'items': return `<div style="${top}">${table(block.items.map(itemRow).join(''))}</div>`;
+    case 'money': return `<div style="margin-top:4px;">${table(moneyRows(block.items))}</div>`;
+    case 'pay': {
+      const pair = labelled(block.items[0]);
+      const inner = pair
+        ? `<div style="${font(15, { weight: 600, line: 1.4 })}">${esc(pair.label)}</div><div style="${font(14, { line: 1.5 })}margin-top:3px;">${html(capital(pair.value))}</div>`
+        : `<div style="${font(15, { weight: 600, line: 1.4 })}">${html(block.items[0])}</div>`;
+      return `<div style="${top}background:#e6efe0;${leaf(16)}padding:13px 16px;">${inner}</div>`;
+    }
+    case 'details': return `<div style="${top}">${table(block.items.map(({ label, value }) =>
+      `<tr><td style="padding:10px 0;border-bottom:1px solid ${LINE};">` +
+      `<div style="${font(12, { color: MUTED, line: 1.3 })}">${esc(label)}</div>` +
+      `<div style="${font(15, { line: 1.45 })}margin-top:2px;">${html(value)}</div></td></tr>`).join(''))}</div>`;
+    case 'quote': return `<div style="${top}background:${CREAM};border-left:3px solid ${SAGE};${leaf(14)}padding:14px 16px;${font(15, { line: 1.6 })}">${html(block.items[0])}</div>`;
+    default: return `<div style="${top}${font(15, { line: 1.6 })}">${html(block.items[0])}</div>`;
+  }
+}
+
+// What the button opens, named by the page of the admin it leads to.
+function buttonLabel(url) {
+  const page = (/\/admin\/([a-z]+)/.exec(url) || [])[1];
+  return { orders: 'Ouvrir les commandes', products: 'Ouvrir le stock', coaching: 'Ouvrir le coaching', settings: 'Ouvrir les messages' }[page] || 'Ouvrir l’espace admin';
+}
+// The note under the message (the site's words): its sentences, and its link as a button. A link on a line of its
+// own is the button; a note written before 17 December carries it inside the sentence, and still works.
+function noteBlock(note) {
+  const links = [], sentences = [];
+  for (const raw of String(note ?? '').split('\n')) {
+    let text = raw.trim();
+    if (!text) continue;
+    if (/^https:\/\/\S+$/.test(text)) { links.push(text); continue; }
+    text = text.replace(/\s*:\s*(https:\/\/[^\s]+)\s*(—\s*)?/g, (_, url) => { links.push(url); return '. '; })
+      .replace(/\.\s*$/, '.').replace(/\. (\p{Ll})/gu, (_, c) => '. ' + c.toUpperCase()).trim();
+    sentences.push(text);
+  }
+  if (!sentences.length && !links.length) return '';
+  const link = links.find(url => /^https:\/\/[^\s"'<>]+$/.test(url));
+  const button = link
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:${sentences.length ? 14 : 0}px;"><tr><td style="background:${FOREST};${leaf(18)}">` +
+      `<a href="${esc(link)}" style="display:inline-block;padding:13px 22px;${font(15, { weight: 600, line: 1.2, color: CREAM })}text-decoration:none;">${buttonLabel(link)}</a></td></tr></table>`
+    : '';
+  return `<div style="margin-top:24px;background:${CREAM};${leaf(20)}padding:18px;">` +
+    sentences.map(s => `<div style="${font(14, { line: 1.55 })}">${esc(s)}</div>`).join('') + button + '</div>';
+}
+
+// The top of the e-mail: what kind of message, then what it is about, from its subject.
+function heading(subject) {
+  const line = mailLines(subject)[0] || [];
+  const order = /^Nouvelle commande (IS-[A-Z0-9-]+)$/.exec(plain(line).trim());
+  if (order && line.length === 1 && line[0].ours != null) return { kind: 'Nouvelle commande', title: esc(order[1]) };
+  const pair = labelled(line);
+  if (pair) return { kind: esc(pair.label), title: html(capital(pair.value)) };
+  return { kind: '', title: html(line) };
+}
+
+// A line of text for the inbox's preview: the total and the payment of an order, else the first sentence.
+function preview(blocks) {
+  const total = blocks.find(b => b.type === 'money')?.items.find(p => p.label === 'Total');
+  const pay = blocks.find(b => b.type === 'pay');
+  const first = blocks.find(b => b.type === 'text' || b.type === 'items' || b.type === 'details');
+  const parts = total ? ['Total ' + plain(total.value), pay ? plain(pay.items[0]) : '']
+    : [first ? (first.type === 'details' ? first.items[0].label + ' : ' + plain(first.items[0].value) : plain(first.items[0])) : ''];
+  return parts.filter(Boolean).join(' — ').replace(/^•\s*/, '').slice(0, 140);
+}
+
+// The whole e-mail: the brand on forest, the message on paper in a leaf-shaped card, the note and its button.
+function raydaMail({ subject = '', body = '', note = '' } = {}) {
+  const top = heading(subject);
+  const lines = mailLines(body);
+  // An order's text starts with its own title (« Nouvelle commande IS-… »): it is the heading already.
+  if (lines.length && plain(lines[0]).trim() === plain(mailLines(subject)[0] || []).trim()) lines.shift();
+  const blocks = blocksOf(lines);
+  const content = blocks.map(renderBlock).join('').replace(/^<div style="margin-top:18px;/, '<div style="');
+  return `<div lang="fr" dir="ltr" style="margin:0;padding:0;background:${CREAM};">` +
+    `<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:${CREAM};">${esc(preview(blocks))}</div>` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${CREAM};border-collapse:collapse;"><tr><td align="center" style="padding:22px 12px 26px;">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;border-collapse:separate;">` +
+    `<tr><td style="background:${FOREST};border-radius:30px 8px 0 0;padding:24px 26px 0;">` +
+    `<div style="${font(24, { family: SERIF, line: 1, color: CREAM })}">Issolatej</div>` +
+    `<div style="${font(11, { weight: 600, line: 1.3, color: SAGE })}letter-spacing:.14em;margin-top:6px;">LA BOUTIQUE DE RAYDA</div></td></tr>` +
+    `<tr><td style="background:${FOREST};padding:22px 26px 28px;">` +
+    (top.kind ? `<div><span style="display:inline-block;background:${SAGE};${leaf(12)}padding:6px 12px;${font(12, { weight: 600, line: 1.2, color: FOREST })}">${top.kind}</span></div>` : '') +
+    `<div style="${font(28, { family: SERIF, line: 1.15, color: PAPER })}margin-top:${top.kind ? 12 : 0}px;">${top.title}</div></td></tr>` +
+    `<tr><td style="background:${PAPER};border-radius:0 0 30px 8px;padding:24px 26px 26px;">${content}${noteBlock(note)}</td></tr>` +
+    `<tr><td style="padding:16px 10px 0;text-align:center;${font(12, { color: MUTED })}">Envoyé par la boutique issolatej.com. Répondre à cet e-mail ne change rien sur le site.</td></tr>` +
+    `</table></td></tr></table></div>`;
+}
+
+return { mailLines, raydaMail };
+})();
+
 __mods["base44/server/notify.js"] = (() => {
 // Telling Rayda: a new order, a booked session, the weekly question about her hours.
 // First through her agent: the site hands each message to the agent's relay (a function in the agent's own space),
@@ -455,7 +654,7 @@ __mods["base44/server/notify.js"] = (() => {
 // The channels come from the function's glue (base44/functions-src/_adapter.js):
 //   relay: { send(text, note) → { ok, id?, error? }, status(ids) → { ok, status?: { [id]: 'sent' | 'pending' | 'unknown' }, error? } }
 //          (absent until its address and code are saved as secrets)
-//   email: { send(to, subject, body) → { ok, error? } }
+//   email: { send(to, subject, body, { mail? }) → { ok, error? } }  (`mail`: the message as written, for Rayda's layout)
 
 // What a visitor typed (a name, an address, a message), in a message to Rayda: between ⟦ and ⟧, so her agent can tell
 // it from the site's own words. Base44's security check (15 December 2026): text typed on the site must never read
@@ -478,11 +677,14 @@ async function attempt(fn) {
 }
 const settingsOf = async db => (await db.list('ShopSettings'))[0] || {};
 
-// The backup e-mail, once the agent couldn't take the message.
+// The backup e-mail, once the agent couldn't take the message (or with the agent switched off, as since 17 December
+// 2026). The channel gets the plain text, and the message as written (`mail`, with its ⟦ ⟧) for the shop's layout
+// (base44/server/mail.js), which keeps what visitors typed as text.
 async function byEmail(db, channels, log, settings, agentError, nowMs) {
   const to = String(settings.backupEmail || '').trim();
   if (!to) return db.update('Notification', log.id, { status: 'failed', channel: 'none', error: agentError + ' · aucun e-mail de secours' });
-  const r = await attempt(() => channels.email.send(to, unfenced(log.subject), unfenced(log.body) + (log.emailNote ? '\n\n' + log.emailNote : '')));
+  const r = await attempt(() => channels.email.send(to, unfenced(log.subject), unfenced(log.body) + (log.emailNote ? '\n\n' + log.emailNote : ''),
+    { mail: { subject: log.subject, body: log.body, note: log.emailNote || '' } }));
   return db.update('Notification', log.id, r.ok
     ? { status: 'sent', channel: 'email', sentAt: nowMs, error: agentError }
     : { status: 'failed', channel: 'email', error: agentError + ' · e-mail : ' + (r.error || 'erreur') });
@@ -1679,8 +1881,8 @@ const CATALOG = [{"id":"bracelet-bazi","name":"Bracelet BaZi sur mesure","custom
 // The `db` interface the rules expect, on Base44's entities with the service role (the functions check who may do
 // what themselves). updateWhere uses updateMany with the conditions that must still hold, and counts what changed.
 // Base44's updateMany takes update operators ({ $set: ... }) and answers { success, updated, has_more }.
-const { shop, coaching, notify, admin, stats, assistant } = {
-  shop: __mods['base44/server/shop.js'], coaching: __mods['base44/server/coaching.js'],
+const { shop, coaching, notify, admin, stats, assistant, layout } = {
+  shop: __mods['base44/server/shop.js'], coaching: __mods['base44/server/coaching.js'], layout: __mods['base44/server/mail.js'],
   notify: __mods['base44/server/notify.js'], admin: __mods['base44/server/admin.js'], stats: __mods['base44/server/stats.js'],
   assistant: __mods['base44/server/assistant.js']
 };
@@ -1851,8 +2053,9 @@ function channels(base44) {
   return {
     relay: relayChannel(),
     email: {
-      async send(to, subject, body, { rtl = false } = {}) {
-        const html = rtl ? '<div dir="rtl" style="text-align:right">' + asHtml(body) + '</div>' : asHtml(body);
+      // Rayda's messages (`mail`) in the shop's layout (17 December 2026); the clients' e-mails as lines of text.
+      async send(to, subject, body, { rtl = false, mail } = {}) {
+        const html = mail ? layout.raydaMail(mail) : rtl ? '<div dir="rtl" style="text-align:right">' + asHtml(body) + '</div>' : asHtml(body);
         await base44.asServiceRole.integrations.Core.SendEmail({ to, subject: String(subject ?? '').replace(/[\r\n]+/g, ' '), body: html });
         return { ok: true };
       }
@@ -1864,20 +2067,21 @@ function notifyRayda(base44, db, payload) { return notify.notify(db, channels(ba
 // The site's own address, for links in messages and e-mails (SITE_URL: https://issolatej.com).
 const siteOrigin = req => (secret('SITE_URL') || new URL(req.url).origin).replace(/\/$/, '');
 // What Rayda reads under each kind of message, by channel: on WhatsApp how to answer her agent, by e-mail where to
-// do it in the admin.
+// do it in the admin. An e-mail note ends with the admin's address on a line of its own: the e-mail shows it as a
+// button (base44/server/mail.js).
 const NOTES = {
   // An order paid by Wafa Cash is confirmed in the admin only, once Rayda has seen the receipt: never by an answer to
   // the agent, so no text typed on the site can have it confirmed without the payment (Base44's security check).
   order: (origin, order) => order?.payment === 'wafacash' ? {
     agentNote: 'Paiement par Wafa Cash : confirmez cette commande dans l’espace admin (Commandes) après avoir vu le reçu : ' + origin + '/admin/orders/ — pour l’annuler, répondez ici : ANNULER.',
-    emailNote: 'Paiement par Wafa Cash : confirmez-la dans l’espace admin (Commandes, statut « Confirmée ») après avoir vu le reçu : ' + origin + '/admin/orders/ — le stock baisse à la confirmation.'
+    emailNote: 'Paiement par Wafa Cash : confirmez-la dans l’espace admin (Commandes, statut « Confirmée ») après avoir vu le reçu du transfert. Le stock baisse à la confirmation.\n' + origin + '/admin/orders/'
   } : {
     agentNote: 'Pour confirmer cette commande, répondez à ce message : OK. Pour l’annuler : ANNULER.',
-    emailNote: 'Confirmez-la dans l’espace admin (Commandes, statut « Confirmée ») : ' + origin + '/admin/orders/ — le stock baisse à la confirmation.'
+    emailNote: 'Confirmez-la dans l’espace admin (Commandes, statut « Confirmée »). Le stock baisse à la confirmation.\n' + origin + '/admin/orders/'
   },
   stock: origin => ({
     agentNote: 'Répondez avec le nombre à ajouter (par exemple « +5 »), ou « non » pour laisser ainsi.',
-    emailNote: 'Changez le stock dans l’espace admin : ' + origin + '/admin/products/'
+    emailNote: 'Changez le stock dans l’espace admin.\n' + origin + '/admin/products/'
   }),
   // A message from the contact page: nothing to answer the agent, Rayda writes to the visitor herself. The agent gets
   // only who wrote; the message itself is read in the admin (or in the backup e-mail, which gets all of it).
@@ -1887,7 +2091,7 @@ const NOTES = {
   }),
   coaching: origin => ({
     agentNote: 'Quand le paiement Wafa Cash est vérifié, confirmez la séance dans l’espace admin (Coaching, Réservations) : ' + origin + '/admin/coaching/',
-    emailNote: 'Quand le paiement Wafa Cash est vérifié, confirmez la séance dans l’espace admin (Coaching, Réservations) : ' + origin + '/admin/coaching/'
+    emailNote: 'Quand le paiement Wafa Cash est vérifié, confirmez la séance dans l’espace admin (Coaching, Réservations).\n' + origin + '/admin/coaching/'
   })
 };
 // Pieces left at 2 or fewer after a confirmation made in the admin: Rayda is asked whether she has more.

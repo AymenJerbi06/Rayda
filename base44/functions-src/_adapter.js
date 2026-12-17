@@ -2,8 +2,8 @@
 // The `db` interface the rules expect, on Base44's entities with the service role (the functions check who may do
 // what themselves). updateWhere uses updateMany with the conditions that must still hold, and counts what changed.
 // Base44's updateMany takes update operators ({ $set: ... }) and answers { success, updated, has_more }.
-const { shop, coaching, notify, admin, stats, assistant } = {
-  shop: __mods['base44/server/shop.js'], coaching: __mods['base44/server/coaching.js'],
+const { shop, coaching, notify, admin, stats, assistant, layout } = {
+  shop: __mods['base44/server/shop.js'], coaching: __mods['base44/server/coaching.js'], layout: __mods['base44/server/mail.js'],
   notify: __mods['base44/server/notify.js'], admin: __mods['base44/server/admin.js'], stats: __mods['base44/server/stats.js'],
   assistant: __mods['base44/server/assistant.js']
 };
@@ -174,8 +174,9 @@ function channels(base44) {
   return {
     relay: relayChannel(),
     email: {
-      async send(to, subject, body, { rtl = false } = {}) {
-        const html = rtl ? '<div dir="rtl" style="text-align:right">' + asHtml(body) + '</div>' : asHtml(body);
+      // Rayda's messages (`mail`) in the shop's layout (17 December 2026); the clients' e-mails as lines of text.
+      async send(to, subject, body, { rtl = false, mail } = {}) {
+        const html = mail ? layout.raydaMail(mail) : rtl ? '<div dir="rtl" style="text-align:right">' + asHtml(body) + '</div>' : asHtml(body);
         await base44.asServiceRole.integrations.Core.SendEmail({ to, subject: String(subject ?? '').replace(/[\r\n]+/g, ' '), body: html });
         return { ok: true };
       }
@@ -187,20 +188,21 @@ function notifyRayda(base44, db, payload) { return notify.notify(db, channels(ba
 // The site's own address, for links in messages and e-mails (SITE_URL: https://issolatej.com).
 const siteOrigin = req => (secret('SITE_URL') || new URL(req.url).origin).replace(/\/$/, '');
 // What Rayda reads under each kind of message, by channel: on WhatsApp how to answer her agent, by e-mail where to
-// do it in the admin.
+// do it in the admin. An e-mail note ends with the admin's address on a line of its own: the e-mail shows it as a
+// button (base44/server/mail.js).
 const NOTES = {
   // An order paid by Wafa Cash is confirmed in the admin only, once Rayda has seen the receipt: never by an answer to
   // the agent, so no text typed on the site can have it confirmed without the payment (Base44's security check).
   order: (origin, order) => order?.payment === 'wafacash' ? {
     agentNote: 'Paiement par Wafa Cash : confirmez cette commande dans l’espace admin (Commandes) après avoir vu le reçu : ' + origin + '/admin/orders/ — pour l’annuler, répondez ici : ANNULER.',
-    emailNote: 'Paiement par Wafa Cash : confirmez-la dans l’espace admin (Commandes, statut « Confirmée ») après avoir vu le reçu : ' + origin + '/admin/orders/ — le stock baisse à la confirmation.'
+    emailNote: 'Paiement par Wafa Cash : confirmez-la dans l’espace admin (Commandes, statut « Confirmée ») après avoir vu le reçu du transfert. Le stock baisse à la confirmation.\n' + origin + '/admin/orders/'
   } : {
     agentNote: 'Pour confirmer cette commande, répondez à ce message : OK. Pour l’annuler : ANNULER.',
-    emailNote: 'Confirmez-la dans l’espace admin (Commandes, statut « Confirmée ») : ' + origin + '/admin/orders/ — le stock baisse à la confirmation.'
+    emailNote: 'Confirmez-la dans l’espace admin (Commandes, statut « Confirmée »). Le stock baisse à la confirmation.\n' + origin + '/admin/orders/'
   },
   stock: origin => ({
     agentNote: 'Répondez avec le nombre à ajouter (par exemple « +5 »), ou « non » pour laisser ainsi.',
-    emailNote: 'Changez le stock dans l’espace admin : ' + origin + '/admin/products/'
+    emailNote: 'Changez le stock dans l’espace admin.\n' + origin + '/admin/products/'
   }),
   // A message from the contact page: nothing to answer the agent, Rayda writes to the visitor herself. The agent gets
   // only who wrote; the message itself is read in the admin (or in the backup e-mail, which gets all of it).
@@ -210,7 +212,7 @@ const NOTES = {
   }),
   coaching: origin => ({
     agentNote: 'Quand le paiement Wafa Cash est vérifié, confirmez la séance dans l’espace admin (Coaching, Réservations) : ' + origin + '/admin/coaching/',
-    emailNote: 'Quand le paiement Wafa Cash est vérifié, confirmez la séance dans l’espace admin (Coaching, Réservations) : ' + origin + '/admin/coaching/'
+    emailNote: 'Quand le paiement Wafa Cash est vérifié, confirmez la séance dans l’espace admin (Coaching, Réservations).\n' + origin + '/admin/coaching/'
   })
 };
 // Pieces left at 2 or fewer after a confirmation made in the admin: Rayda is asked whether she has more.

@@ -10,7 +10,7 @@ import vm from 'node:vm';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // In the order they run: a module comes after the ones it imports (notify.js before shop.js and coaching.js, which
 // mark what visitors typed with its helpers).
-const MODULES = ['src/commerce-core.js', 'src/shop-core.js', 'src/coaching-core.js', 'base44/server/notify.js', 'base44/server/shop.js', 'base44/server/coaching.js', 'base44/server/admin.js', 'base44/server/stats.js', 'base44/server/assistant.js'];
+const MODULES = ['src/commerce-core.js', 'src/shop-core.js', 'src/coaching-core.js', 'base44/server/mail.js', 'base44/server/notify.js', 'base44/server/shop.js', 'base44/server/coaching.js', 'base44/server/admin.js', 'base44/server/stats.js', 'base44/server/assistant.js'];
 
 function inline(file) {
   let code = readFileSync(path.join(root, file), 'utf8');

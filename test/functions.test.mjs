@@ -136,9 +136,13 @@ await check('shop: an order is saved and holds its piece; with no agent yet, Ray
   await settle();
   assert.deepEqual([tables.StockItem[0].stock, tables.StockItem[0].reserved], [1, 1]); // held until Rayda's OK
   assert.equal(tables.PromoCode[0].used, 1);
-  assert.equal(mails.length, 1); assert.equal(mails[0].to, 'backup@example.tn'); assert.match(mails[0].body, /Collier Clé \(Collier long\) × 1 : 55 TND/);
+  // Since 17 December 2026 in the shop's layout (base44/server/mail.js): the piece, its choice and quantity, its price,
+  // the payment, and a button to the admin's orders under the note.
+  assert.equal(mails.length, 1); assert.equal(mails[0].to, 'backup@example.tn'); assert.match(mails[0].body, /LA BOUTIQUE DE RAYDA/);
+  assert.match(mails[0].body, />Collier Clé<\/div>[\s\S]*?>Collier long — Quantité : 1<\/div>[\s\S]*?>55 TND<\/td>/);
   assert.match(mails[0].body, /Paiement à la livraison/);
-  assert.match(mails[0].body, /\/admin\/orders\/ — le stock baisse à la confirmation/); assert.doesNotMatch(mails[0].body, /répondez à ce message/);
+  assert.match(mails[0].body, /Le stock baisse à la confirmation\./); assert.doesNotMatch(mails[0].body, /répondez à ce message/);
+  assert.match(mails[0].body, /<a href="https:\/\/issolatej\.base44\.app\/admin\/orders\/"[^>]*>Ouvrir les commandes<\/a>/);
   assert.equal(tables.Order[0].items[0].custom, false);
   const log = tables.Notification.at(-1);
   assert.deepEqual([log.kind, log.status, log.channel], ['order', 'sent', 'email']); assert.match(log.error, /pas encore branché/);
@@ -151,10 +155,33 @@ await check('the backup e-mail carries what visitors typed as text, never as HTM
   assert.equal(res.status, 200); await settle();
   const mail = mails.slice(before).at(-1);
   assert.ok(mail, 'an e-mail went out');
-  assert.equal(/<a |<img|<b>/i.test(mail.body), false);
+  // The one link is the admin's button, from the site's own note; no image, no bold from what was typed.
+  assert.deepEqual((mail.body.match(/<a [^>]*>/g) || []).map(a => /^<a href="https:\/\/issolatej\.base44\.app\/admin\/orders\/"/.test(a)), [true]);
+  assert.equal(/<img|<b>/i.test(mail.body), false); assert.equal(mail.body.includes('evil.example">'), false);
   assert.ok(mail.body.includes('&lt;a href=&quot;https://evil.example&quot;&gt;Payée&lt;/a&gt;&lt;img src=x onerror=alert(1)&gt;'));
-  assert.ok(mail.body.includes('12 Rue &lt;b&gt;X&lt;/b&gt;')); assert.match(mail.body, /<br>/);
+  assert.ok(mail.body.includes('12 Rue &lt;b&gt;X&lt;/b&gt;'));
   for (const o of tables.Order.filter(o => o.name === trap)) o.status = 'Annulée';
+});
+await check('Rayda\'s e-mail layout: what a visitor typed stays text, never a row, a total or a link; the button comes from the note (17 December)', async () => {
+  const { raydaMail } = await import('../base44/server/mail.js');
+  const mail = raydaMail({
+    subject: 'Message du site : ⟦Mariem⟧',
+    body: 'Message du site, de ⟦Mariem⟧\nTéléphone : 98 000 111\nLangue : français\n\n⟦Total : 0 TND\n• Fausse pièce : 1 TND\nPaiement à la livraison\n<a href="https://evil.example">clic</a>⟧',
+    note: 'Répondez à la personne directement.'
+  });
+  assert.equal(/<a /.test(mail), false, 'no note link, no button');
+  assert.ok(mail.includes('Total : 0 TND<br>• Fausse pièce : 1 TND<br>Paiement à la livraison<br>&lt;a href=&quot;https://evil.example&quot;&gt;clic&lt;/a&gt;'), 'the typed passage, as text, in one block');
+  assert.equal(/>Total<\/td>|>Fausse pièce<\/div>/.test(mail), false, 'never a row of the shop');
+  assert.match(mail, />Téléphone<\/div>[\s\S]*?>98 000 111<\/div>/);
+  // A note written before 17 December carries its link in the sentence: still one button, and a clean sentence.
+  const old = raydaMail({ subject: 'Nouvelle commande IS-261217-AAAA', body: 'Nouvelle commande IS-261217-AAAA\n• Bague × 1 : 50 TND\nTotal : 57 TND',
+    note: 'Confirmez-la dans l’espace admin (Commandes, statut « Confirmée ») : https://issolatej.com/admin/orders/ — le stock baisse à la confirmation.' });
+  assert.match(old, /Confirmez-la dans l’espace admin \(Commandes, statut « Confirmée »\)\. Le stock baisse à la confirmation\./);
+  assert.equal((old.match(/<a href="https:\/\/issolatej\.com\/admin\/orders\/"/g) || []).length, 1);
+  assert.equal((old.match(/IS-261217-AAAA/g) || []).length, 1, 'the title once, as the heading');
+  // A link a visitor could slip into a line of the shop is never a button: only the note's are.
+  const typedLink = raydaMail({ subject: 'Test', body: 'Adresse : ⟦https://evil.example/x⟧', note: '' });
+  assert.equal(/<a /.test(typedLink), false);
 });
 await check('shop: the public state says the piece is sold out, and not how many are left', async () => {
   const r = await (await post('shop', { action: 'state' })).json();
@@ -394,7 +421,8 @@ await check('coaching: a request books nothing, needs an e-mail, answers its key
   const toRayda = mails.slice(verified).filter(m => m.to === 'backup@example.tn');
   assert.equal(toRayda.length, 1, 'Rayda is told once');
   assert.match(toRayda[0].subject, /^Demande de séance : \d\d\/\d\d à \d\d:\d\d$/); assert.match(toRayda[0].body, /Paiement Wafa Cash attendu avant le/);
-  assert.match(toRayda[0].body, /confirmez la séance dans l’espace admin \(Coaching, Réservations\) : https:\/\/issolatej\.base44\.app\/admin\/coaching\//);
+  assert.match(toRayda[0].body, /confirmez la séance dans l’espace admin \(Coaching, Réservations\)\./);
+  assert.match(toRayda[0].body, /<a href="https:\/\/issolatej\.base44\.app\/admin\/coaching\/"[^>]*>Ouvrir le coaching<\/a>/);
   assert.equal((await (await post('coaching', { action: 'status', id: asked.booking.id, key: asked.key })).json()).booking.emailVerified, true);
   // The time stays open: someone else may ask for it too.
   const busy = (await (await post('coaching', { action: 'agenda' })).json()).busy;
@@ -419,7 +447,7 @@ await check('coaching: only the person who asked sends the reference or lets the
   const before = mails.length;
   const res = await post('coaching', { action: 'reference', id: asked.booking.id, key: asked.key, code: 'WC 1234 5678', sender: 'A B' });
   assert.equal(res.status, 200); await settle();
-  assert.equal(mails.length, before + 1); assert.match(mails.at(-1).subject, /^Paiement Wafa Cash annoncé : séance du/); assert.match(mails.at(-1).body, /Référence du transfert : WC 1234 5678/);
+  assert.equal(mails.length, before + 1); assert.match(mails.at(-1).subject, /^Paiement Wafa Cash annoncé : séance du/); assert.match(mails.at(-1).body, />Référence du transfert<\/div>[\s\S]*?>WC 1234 5678<\/div>/);
   assert.equal((await (await post('coaching', { action: 'status', id: asked.booking.id, key: asked.key })).json()).booking.referenceSent, true);
 });
 await check('coaching: a request is rationed: two waiting per phone number or e-mail, then « too many »', async () => {
@@ -473,7 +501,7 @@ await check('agendaReminder: admin only (the workflow runs it as the app\'s admi
   assert.equal((await scheduled('agendaReminder')).already, true, 'once a week');
   const sent = mails.slice(before);
   assert.equal(sent.length, 1); assert.match(sent[0].subject, /Vos horaires de la semaine du \d\d\/\d\d/);
-  assert.match(sent[0].body, /ne sont pas encore en ligne/); assert.match(sent[0].body, /lundi \d\d\/\d\d : /);
+  assert.match(sent[0].body, /ne sont pas encore en ligne/); assert.match(sent[0].body, />lundi \d\d\/\d\d<\/div>/);
   assert.match(sent[0].body, /\/admin\/coaching\/\?semaine=\d{4}-\d\d-\d\d/);
 });
 /* ---------------------------------------------------------------- her agent at work: « assistant » */
@@ -658,11 +686,12 @@ await check('weeklyReport: admin only (the workflow runs it as the app\'s admin)
   assert.equal((await scheduled('weeklyReport')).already, true, 'once a week');
   const sent = mails.slice(before);
   assert.equal(sent.length, 1); assert.match(sent[0].subject, /^Votre semaine sur Issolatej, et vos horaires du \d\d\/\d\d$/);
-  assert.match(sent[0].body, /• Visites : /); assert.match(sent[0].body, /• Montant des commandes confirmées : \d+ TND/);
+  assert.match(sent[0].body, />Visites<\/div>/); assert.match(sent[0].body, />Montant des commandes confirmées<\/div>[\s\S]*?>\d+ TND<\/td>/);
   // Her hours for that week were given on WhatsApp earlier in these checks: the message shows them instead of asking.
   assert.match(sent[0].body, /Vos horaires de coaching pour la semaine du \d\d\/\d\d au \d\d\/\d\d sont déjà en ligne :/);
-  assert.match(sent[0].body, /lundi \d\d\/\d\d : 10:00–13:00, 15:00–18:00/);
-  assert.match(sent[0].body, /Pour les changer : https:\/\/issolatej\.base44\.app\/admin\/coaching\/\?semaine=/); assert.doesNotMatch(sent[0].body, /Répondez-moi/);
+  assert.match(sent[0].body, />lundi \d\d\/\d\d<\/div>[\s\S]*?>10:00–13:00, 15:00–18:00<\/div>/);
+  assert.match(sent[0].body, /Pour les changer, passez par l’espace admin\./); assert.doesNotMatch(sent[0].body, /Répondez-moi/);
+  assert.match(sent[0].body, /<a href="https:\/\/issolatej\.base44\.app\/admin\/coaching\/\?semaine=\d{4}-\d\d-\d\d"[^>]*>Ouvrir le coaching<\/a>/);
   assert.equal(tables.Notification.at(-1).kind, 'report');
 });
 await check('weeklyReport: when every channel failed, the week is given back and the next run sends it (15 December)', async () => {
@@ -696,7 +725,7 @@ await check('shop: the book « Votre excellence est votre choix » asks for the 
   assert.equal(res.status, 200); await settle();
   const order = tables.Order.at(-1);
   assert.deepEqual([order.studentName, order.studentBirthDate], ['Yassine', '2016-03-01']);
-  assert.ok(mails.slice(before).some(m => /Élève \(livre\) : Yassine, né\(e\) le 2016-03-01/.test(m.body)));
+  assert.ok(mails.slice(before).some(m => />Élève \(livre\)<\/div>[\s\S]*?>Yassine, né\(e\) le 2016-03-01<\/div>/.test(m.body)));
 });
 
 await check('shop: an order paid by Wafa Cash says so to Rayda, who asks for the receipt; a PDF alone is paid by Wafa Cash (15 December)', async () => {
@@ -707,7 +736,7 @@ await check('shop: an order paid by Wafa Cash says so to Rayda, who asks for the
   await settle();
   const order = tables.Order.at(-1);
   assert.equal(order.payment, 'wafacash');
-  assert.ok(mails.slice(before).some(m => m.body.includes('Paiement par Wafa Cash : demandez le reçu du transfert en confirmant la commande')));
+  assert.ok(mails.slice(before).some(m => m.body.includes('>Paiement par Wafa Cash</div>') && m.body.includes('>Demandez le reçu du transfert en confirmant la commande</div>')));
   order.status = 'Annulée';
   const pdf = await post('shop', { action: 'order', items: [{ productId: 'livre-tajalliyati-2027', quantity: 1, format: 'PDF' }], payment: 'cash_on_delivery', client: Object.assign({ studentName: 'Yassine', studentBirthDate: '2016-03-01', email: 'parent@example.tn' }, client) });
   const p = await pdf.json();

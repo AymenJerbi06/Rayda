@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
     kind: 'report', refId: monday, subject: 'Votre semaine sur Issolatej, et vos horaires du ' + ddmm(monday), body,
     agentNote: online ? 'Pour les changer, écrivez-moi vos nouveaux horaires.'
       : 'Répondez-moi vos jours et vos heures, par exemple : « lundi 10h–13h et 15h–18h, mercredi 9h–12h, le reste fermé ». Je les mets en ligne sur le site dès votre réponse.',
-    emailNote: (online ? 'Pour les changer : ' : 'Mettez vos horaires en ligne dans l’espace admin : ') + siteOrigin(req) + '/admin/coaching/?semaine=' + monday
+    emailNote: (online ? 'Pour les changer, passez par l’espace admin.' : 'Mettez vos horaires en ligne dans l’espace admin.') + '\n' + siteOrigin(req) + '/admin/coaching/?semaine=' + monday
   });
   if (log?.status === 'failed') await db.updateWhere('CoachingSettings', { id: settings.id, reportSentFor: monday }, { reportSentFor: before });
   return json({ ok: true, status: log?.status || null, channel: log?.channel || null });

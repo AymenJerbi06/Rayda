@@ -9,7 +9,7 @@
 // The channels come from the function's glue (base44/functions-src/_adapter.js):
 //   relay: { send(text, note) → { ok, id?, error? }, status(ids) → { ok, status?: { [id]: 'sent' | 'pending' | 'unknown' }, error? } }
 //          (absent until its address and code are saved as secrets)
-//   email: { send(to, subject, body) → { ok, error? } }
+//   email: { send(to, subject, body, { mail? }) → { ok, error? } }  (`mail`: the message as written, for Rayda's layout)
 
 // What a visitor typed (a name, an address, a message), in a message to Rayda: between ⟦ and ⟧, so her agent can tell
 // it from the site's own words. Base44's security check (15 December 2026): text typed on the site must never read
@@ -32,11 +32,14 @@ async function attempt(fn) {
 }
 const settingsOf = async db => (await db.list('ShopSettings'))[0] || {};
 
-// The backup e-mail, once the agent couldn't take the message.
+// The backup e-mail, once the agent couldn't take the message (or with the agent switched off, as since 17 December
+// 2026). The channel gets the plain text, and the message as written (`mail`, with its ⟦ ⟧) for the shop's layout
+// (base44/server/mail.js), which keeps what visitors typed as text.
 async function byEmail(db, channels, log, settings, agentError, nowMs) {
   const to = String(settings.backupEmail || '').trim();
   if (!to) return db.update('Notification', log.id, { status: 'failed', channel: 'none', error: agentError + ' · aucun e-mail de secours' });
-  const r = await attempt(() => channels.email.send(to, unfenced(log.subject), unfenced(log.body) + (log.emailNote ? '\n\n' + log.emailNote : '')));
+  const r = await attempt(() => channels.email.send(to, unfenced(log.subject), unfenced(log.body) + (log.emailNote ? '\n\n' + log.emailNote : ''),
+    { mail: { subject: log.subject, body: log.body, note: log.emailNote || '' } }));
   return db.update('Notification', log.id, r.ok
     ? { status: 'sent', channel: 'email', sentAt: nowMs, error: agentError }
     : { status: 'failed', channel: 'email', error: agentError + ' · e-mail : ' + (r.error || 'erreur') });
