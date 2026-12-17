@@ -1824,3 +1824,15 @@ test("the checkout shows one step at a time, as the story of Rayda does (16 Dece
   assert.deepEqual([...html.slice(html.indexOf('data-selection-form')).matchAll(/<(?:input|textarea)[^>]* name="([^"]+)"/g)].map((m) => m[1]).filter((name, i, all) => all.indexOf(name) === i), ['name', 'phone', 'phoneConfirm', 'email', 'address', 'city', 'postalCode', 'birthDate', 'goals', 'studentName', 'studentBirthDate', 'payment', 'promoCode']);
   for (const page of ['checkout/index.html', 'ar/checkout/index.html']) assert.match(await readFile(path.join(root, 'dist', page), 'utf8'), /<button class="g-button" type="submit">[^<]+ <span aria-hidden="true">↗<\/span><\/button>/, page);
 });
+
+test("the menu does not repeat the bar: home, coaching and « all the shop » are left out where the bar shows (16 December 2026)", async () => {
+  const css = await readFile(path.join(root, 'tabbar.css'), 'utf8');
+  assert.ok(css.includes('.g-tabbed .g-menu-groups+a.g-button,.g-tabbed .g-menu-groups~nav>a[href="/"],.g-tabbed .g-menu-groups~nav>a[href="/ar/"],.g-tabbed .g-menu-groups~nav>a[href="/coaching/"],.g-tabbed .g-menu-groups~nav>a[href="/ar/coaching/"]{display:none}'));
+  if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
+  for (const [file, home, coaching] of [['', '/', '/coaching/'], ['ar', '/ar/', '/ar/coaching/']]) {
+    const html = await readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
+    assert.match(html, new RegExp('<ul class="g-menu-groups">[\\s\\S]*?</ul><a class="g-button" href="[^"]+">[^<]+<span aria-hidden="true">↗</span></a><nav aria-label="[^"]+"><a href="' + home + '">[^<]+</a><a href="' + coaching + '">'), file);
+    assert.match(html, /<body[^>]*class="g-tabbed"/, file);
+  }
+  assert.doesNotMatch(await readFile(path.join(root, 'dist/products/collier-bazi/index.html'), 'utf8'), /<body[^>]*g-tabbed/);
+});

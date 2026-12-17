@@ -183,3 +183,7 @@
 @media(prefers-reduced-motion:reduce){
   .g-tabbar,.g-tab,.g-tab svg,.g-tab>span,.g-tab-pill::after{transition:none}
 }
+/* The menu no longer repeats the bar (16 December 2026): on a page that carries the bar, its home, coaching and
+   « all the shop » links are left out; the shop's families and the other pages stay. Pages without the bar (a
+   piece's page, the checkout, a booking) keep the whole menu. */
+.g-tabbed .g-menu-groups+a.g-button,.g-tabbed .g-menu-groups~nav>a[href="/"],.g-tabbed .g-menu-groups~nav>a[href="/ar/"],.g-tabbed .g-menu-groups~nav>a[href="/coaching/"],.g-tabbed .g-menu-groups~nav>a[href="/ar/coaching/"]{display:none}

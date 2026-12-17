@@ -382,3 +382,7 @@ Rayda: « كتاب تألقك هو اختيارك ما عملناهش pdf … ت
 - **Details:** removed the lines that said nothing or promised a later answer (« … مذكور في الكتالوج », « تُناقش مع صانعة الإبداع », « تُؤكَّد لاحقًا », « المثال المَبيع… », the « not a guarantee » line). A piece left with no detail shows no « تفاصيل القطعة » (the necklace, the Love bracelet).
 - **Still ours, to show her:** the short line under each piece's name where she sent no sentence of her own (`src/product-pitch.mjs`), and the factual details (sizes, materials).
 - Checks: 61/61, backend 28/28, functions 50/50, lint; every product page at five widths; phone captures. Backups: `backups/before-products-pass-2026-12-16/`. Undo: `git revert` the commit.
+
+## The menu no longer repeats the bar (16 December 2026, evening)
+
+Aymen: the menu repeated what the bar already holds. On pages with the bar, the menu leaves out « Accueil », « Coaching » and « Toute la boutique »; it keeps the shop's eight families, Formations, Vos Mots, Contact, the language and the networks. Pages without the bar (a piece's page, the checkout, a booking) keep the whole menu. One rule at the end of `tabbar.css`; delete it to undo. Checks: 62/62 tests (one new), 28 phone checks, the menu opened in both languages.
