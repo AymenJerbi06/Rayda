@@ -166,8 +166,9 @@ export const orderSteps = {
 
 // Exact pieces of a client's message (her Arabic, and the French translation shown on French pages),
 // joined with "…". Only on the piece the message is about; tests check every piece is a real substring.
+// Nadia's bracelet is the love bracelet, not the BaZi one (Rayda, 17 December 2026), so her words are on its page.
 export const productReviewParts = {
-  'bracelet-bazi': {
+  'bracelet-amour': {
     id: 'nadia-bracelet',
     ar: ['هزيت البراسلي ولبستها والله رجعتلي الروح'],
     fr: ['J’ai pris le bracelet et je l’ai mis : vraiment, il m’a redonné vie.']

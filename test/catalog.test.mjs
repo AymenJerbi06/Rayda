@@ -304,9 +304,10 @@ test("each review opens its real screenshot: one button per review, with profile
   assert.equal((fr.match(/Les photos de profil et le prénom de sa fille sont floutés\./g) || []).length, 1);
   assert.equal((ar.match(/صور الملف الشخصي مموّهة\./g) || []).length, 14);
   assert.equal((ar.match(/صور الملف الشخصي واسم ابنتها مموّهة\./g) || []).length, 1);
-  // The homepage's messages (all fifteen since 24 November 2026, night, one at a time) and the excerpts on the BaZi
-  // bracelet and necklace pages have their button too.
-  for (const [file, id, count] of [['index.html', 'sihem-calme', 15], ['ar/index.html', 'sihem-calme', 15], ['products/bracelet-bazi/index.html', 'nadia-bracelet', 1], ['ar/products/bracelet-bazi/index.html', 'nadia-bracelet', 1], ['products/collier-bazi/index.html', 'ichraf-collier', 1], ['ar/products/collier-bazi/index.html', 'ichraf-collier', 1]]) {
+  // The homepage's messages (all fifteen since 24 November 2026, night, one at a time) and the excerpts on the love
+  // bracelet's page (Nadia's, since 17 December 2026; on the BaZi bracelet's before) and the BaZi necklace's have
+  // their button too.
+  for (const [file, id, count] of [['index.html', 'sihem-calme', 15], ['ar/index.html', 'sihem-calme', 15], ['products/bracelet-amour/index.html', 'nadia-bracelet', 1], ['ar/products/bracelet-amour/index.html', 'nadia-bracelet', 1], ['products/collier-bazi/index.html', 'ichraf-collier', 1], ['ar/products/collier-bazi/index.html', 'ichraf-collier', 1]]) {
     const html = await readFile(path.join(root, 'dist', file), 'utf8');
     assert.equal((html.match(/class="g-capture-link"/g) || []).length, count, file);
     assert.ok(html.includes(`<a class="g-capture-link" href="${captureSrc(id)}"`), file);
@@ -906,17 +907,17 @@ test("eight groups that show every piece, one photo of each group's pieces toget
 test("coaching: slots come from Rayda's hours; a request books nothing; the first payment Rayda confirms takes the time (15 December 2026)", async () => {
   const C = await import('../src/coaching-core.js');
   const now = Date.UTC(2026, 10, 30, 8, 0); // Monday 30 November 2026, 09:00 in Tunis
-  // Rayda's session since 15 December 2026 (night): 1 h 30 at 100 TND. Settings saved before then, with the two
+  // Rayda's session since 15 December 2026 (night): 1 h 30, at 110 TND since 17 December 2026 (100 before). Settings saved before then, with the two
   // earlier lengths and no 1 h 30, take it instead; the price she sets for it stays hers.
-  assert.deepEqual(C.DEFAULT_COACHING.sessions, [{ minutes: 90, price: 100, enabled: true }]);
-  assert.deepEqual(C.currentSessions([{ minutes: 30, price: 60, enabled: true }, { minutes: 60, price: 100, enabled: true }]), [{ minutes: 90, price: 100, enabled: true }]);
+  assert.deepEqual(C.DEFAULT_COACHING.sessions, [{ minutes: 90, price: 110, enabled: true }]); // 110 TND since 17 December 2026
+  assert.deepEqual(C.currentSessions([{ minutes: 30, price: 60, enabled: true }, { minutes: 60, price: 100, enabled: true }]), [{ minutes: 90, price: 110, enabled: true }]);
   assert.deepEqual(C.currentSessions([{ minutes: 90, price: 120, enabled: true }]), [{ minutes: 90, price: 120, enabled: true }]);
-  assert.deepEqual(C.currentSessions(undefined), [{ minutes: 90, price: 100, enabled: true }]);
+  assert.deepEqual(C.currentSessions(undefined), [{ minutes: 90, price: 110, enabled: true }]);
   const oldSaved = Object.assign({}, C.DEFAULT_COACHING, { sessions: [{ minutes: 30, price: 60, enabled: true }, { minutes: 60, price: 100, enabled: true }] });
   const at = Date.UTC(2026, 10, 30, 8, 0);
   assert.equal(C.createRequest(oldSaved, [], { minutes: 60, date: '2026-12-03', start: '10:00' }, at, 'old').reason, 'session', 'the earlier lengths are no longer offered');
   const ninety = C.createRequest(oldSaved, [], { minutes: 90, date: '2026-12-03', start: '10:00' }, at, 'new');
-  assert.ok(ninety.ok); assert.equal(ninety.booking.price, 100); assert.equal(ninety.booking.end, '11:30');
+  assert.ok(ninety.ok); assert.equal(ninety.booking.price, 110); assert.equal(ninety.booking.end, '11:30'); // the default session's price
   // The rules below are checked with the earlier lengths too, beside Rayda's 1 h 30.
   const s = Object.assign({}, C.DEFAULT_COACHING, { exceptions: [{ date: '2026-12-02', closed: true }], sessions: [{ minutes: 30, price: null, enabled: true }, { minutes: 60, price: null, enabled: true }, { minutes: 90, price: 100, enabled: true }] });
   assert.deepEqual(C.tunisNow(now), { date: '2026-11-30', minutes: 540 });
@@ -978,7 +979,7 @@ test("coaching and Formations pages in both languages, linked from every page, w
     assert.equal((book.match(/ data-back>/g) || []).length, 4);
     assert.equal((book.match(/<li data-dot="[1-5]"/g) || []).length, 5);
     assert.equal((book.match(/type="submit"/g) || []).length, 1);
-    // Since 15 December 2026 (night): one session, 1 h 30, 100 TND by default (the page shows the price Rayda set).
+    // Since 15 December 2026 (night): one session, 1 h 30, 110 TND by default since 17 December (the page shows the price Rayda set).
     assert.equal((book.match(/<input type="radio" name="minutes" value="\d+"/g) || []).length, 1);
     assert.ok(book.includes('<input type="radio" name="minutes" value="90" checked />'));
     assert.doesNotMatch(book, /30 minutes|d’une heure,|30 دقيقة|أو ساعة/);

@@ -65,7 +65,7 @@ export const reviews = [
   {
     id: "nadia-bracelet", name: "ناديا جابال", source: "WhatsApp, 22 novembre 2026, 00:48 (Messenger)",
     theme: "Un nouveau souffle",
-    context: "À propos de son bracelet",
+    context: "À propos de son bracelet pour l’amour",
     ar: "عسلامه يا مدام هزيت البراسلي ولبستها والله رجعتلي الروح يعيشك",
     fr: "Bonjour Madame. J’ai pris le bracelet et je l’ai mis : vraiment, il m’a redonné vie. Merci !"
   },

@@ -230,7 +230,7 @@ __mods["src/coaching-core.js"] = (() => {
 // The rules, in short (Rayda's, 15 December 2026):
 // - Rayda sets her weekly hours, the days she is closed (or open at other hours), her session's price and a few rules
 //   (notice, how far ahead, a pause between sessions). Since 15 December 2026 (night) there is one session: 1 h 30, at
-//   100 TND by default (SESSION); before, there were two, 30 minutes and 1 hour.
+//   110 TND by default (SESSION; 100 TND until 17 December 2026); before, there were two, 30 minutes and 1 hour.
 // - Sessions are for clients in Tunisia and paid by Wafa Cash. Choosing a time sends a request: it books nothing yet.
 //   The time is the client's once Rayda confirms the Wafa Cash payment, which must reach her at least 24 hours before
 //   the session (PAY_BEFORE_HOURS). A request not paid by then lapses.
@@ -248,9 +248,9 @@ const DAY = 1440 * MINUTE;
 const PAY_BEFORE_HOURS = 24;
 const noticeHours = s => Math.max(Number(s.minNoticeHours) || 0, PAY_BEFORE_HOURS + 1);
 
-// Rayda's session since 15 December 2026 (night): an hour and a half, 100 TND (Aymen). She can change the price in the
-// admin.
-const SESSION = Object.freeze({ minutes: 90, price: 100, enabled: true });
+// Rayda's session since 15 December 2026 (night): an hour and a half, 110 TND since 17 December 2026 (Aymen; 100 TND
+// before). She can change the price in the admin; a price saved there replaces this one.
+const SESSION = Object.freeze({ minutes: 90, price: 110, enabled: true });
 // The sessions offered. Settings saved before 15 December list the two earlier lengths (30 minutes and 1 hour) and no
 // 1 h 30: those take Rayda's session instead, so the site never offers the old lengths again.
 function currentSessions(sessions) {

@@ -11,7 +11,7 @@ const labels = {
   "fawzia-bracelets": { theme: "جزء منها", context: "حول أساورها" },
   "fatma-projet": { theme: "مشروعها المنزلي", context: "رسالة وصلت لرايدا · القطعة غير محددة" },
   "dorra-projet": { theme: "مشروع يتقدّم", context: "الحافظة وسوار منذ أفريل" },
-  "nadia-bracelet": { theme: "رجعت الروح", context: "حول سوارها" },
+  "nadia-bracelet": { theme: "رجعت الروح", context: "حول سوارها للحب" },
   "warda-portefeuille": { theme: "الحافظة الحمراء", context: "حافظة حمراء اشترتها العام الماضي" },
   "nesrine-rempart": { theme: "كالحصن", context: "خلال خدمة ما بعد البيع · حول سوارها" },
   "fatma-fille": { theme: "من أجل ابنتها", context: "بعد قلادة ابنتها" },

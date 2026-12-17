@@ -386,3 +386,10 @@ Rayda: « كتاب تألقك هو اختيارك ما عملناهش pdf … ت
 ## The menu no longer repeats the bar (16 December 2026, evening)
 
 Aymen: the menu repeated what the bar already holds. On pages with the bar, the menu leaves out « Accueil », « Coaching » and « Toute la boutique »; it keeps the shop's eight families, Formations, Vos Mots, Contact, the language and the networks. Pages without the bar (a piece's page, the checkout, a booking) keep the whole menu. One rule at the end of `tabbar.css`; delete it to undo. Checks: 62/62 tests (one new), 28 phone checks, the menu opened in both languages.
+
+## Nadia's words on the love bracelet, and the coaching session at 110 TND (17 December 2026)
+
+Rayda, on a capture of the BaZi bracelet page: « حول سوارها للحب » and « هذه البراسلاي للحب موش بازي ». Aymen: « change the coaching price to 110 Dinar ».
+- **Nadia Jabal's message:** her bracelet is the love one, so her excerpt (« هزيت البراسلي ولبستها والله رجعتلي الروح ») moved from the BaZi bracelet's page to the Bracelet Énergie Amour page (`productReviewParts` in `src/product-pitch.mjs`). Her line now reads « حول سوارها للحب » / « À propos de son bracelet pour l’amour » there, on Vos mots and on the home page. The BaZi bracelet page has no client quote for now.
+- **Coaching:** the 1 h 30 session is 110 TND by default (`SESSION` in `src/coaching-core.js`, rebuilt into the 7 functions; the admin's note says 110 TND). No price had been saved in the admin, so the site and bookings take 110 once published; a price Rayda saves in the admin still replaces it. The love bracelet itself stays at 100 TND.
+- Checks: 62/62, backend 28/28, functions 50/50; love and BaZi bracelet pages in both languages at phone and desktop widths, Vos mots and the coaching page on the local preview (port 4180). Undo: `git revert` the commit.

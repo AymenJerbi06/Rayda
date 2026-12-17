@@ -63,7 +63,7 @@ await entity('ShopSettings').create({ deliveryFee: 7, backupEmail: 'secours@prev
 await entity('StockItem').create({ productId: 'bracelet-amour', stock: 2, soldOut: false });
 await entity('StockItem').create({ productId: 'fleur-de-vie', stock: 0, soldOut: true });
 await entity('PromoCode').create({ code: 'BIENVENUE10', type: 'percent', value: 10, limit: 50, used: 0, active: true });
-await entity('CoachingSettings').create({ sessions: [{ minutes: 90, price: 100, enabled: true }], example: false });
+await entity('CoachingSettings').create({ sessions: [{ minutes: 90, price: 110, enabled: true }], example: false }); // Rayda's session: 110 TND since 17 Dec 2026
 
 /* ---------------------------------------------------------------- the pages, the way Base44 serves them */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.ics': 'text/calendar' };
