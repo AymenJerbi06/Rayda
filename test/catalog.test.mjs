@@ -587,7 +587,8 @@ test("Rayda's book: three editions at 35, 42 and 45 TND, and her baccalaureate t
   // Every printed edition has its price, so "the price is given when we call you" waits, hidden, for the PDF (its
   // price is still to confirm, 3 December 2026).
   const fr = await readFile(path.join(root, 'dist/products/livre-excellence/index.html'), 'utf8');
-  assert.match(fr, /<p class="s-small s-price-hint" data-price-unknown hidden>Le prix vous est confirmé avec votre commande/);
+  // Since 16 December 2026 the book has no PDF (Rayda: it was never made as one), so no price is left to confirm.
+  assert.doesNotMatch(fr, /data-price-unknown|name="format"/);
   assert.match(js, /\[data-price-unknown\]/);
 });
 test("the learning accessories are prepared from the birth date: 100 TND for the bracelet and the cord necklace, 130 TND for the gold chain", async () => {
@@ -1043,30 +1044,29 @@ test("books come as a printed book or a PDF: the PDF is sent by email after paym
   const { priceLabel, priceLabelAr, normalizeSelection, selectionTotalWithDelivery, selectionTotalWithDeliveryAr, needsDelivery, hasDigital } = core;
   const excellence = catalog.products.find((p) => p.id === 'livre-excellence');
   const tajalliyati = catalog.products.find((p) => p.id === 'livre-tajalliyati-2027');
-  for (const book of [excellence, tajalliyati]) assert.deepEqual([...book.options.format], ['Livre imprimé', 'PDF'], book.id);
+  assert.deepEqual([...tajalliyati.options.format], ['Livre imprimé', 'PDF']);
+  assert.equal(excellence.options.format, undefined, 'no PDF of this book for now (Rayda, 16 December 2026)');
   // The printed book keeps its price; the PDF's price is still to confirm.
   assert.equal(priceLabel(excellence, 'Primaire', 'Livre imprimé'), '35 TND');
   assert.equal(priceLabel(excellence, 'Baccalauréat', 'Livre imprimé'), '45 TND');
-  assert.equal(priceLabel(excellence, 'Primaire', 'PDF'), 'Tarif à confirmer');
-  assert.equal(priceLabelAr(excellence, 'Primaire', 'PDF'), 'السعر يُؤكَّد لاحقًا');
   assert.equal(priceLabel(tajalliyati, '', 'Livre imprimé'), '60 TND');
   assert.equal(priceLabel(tajalliyati, '', 'PDF'), '50 TND'); // Rayda, 16 December: the PDF is 50 dinars
   // A book saved in a cart before formats existed is the printed book; other pieces have no format.
   const [old, wrong, other] = normalizeSelection([{ productId: 'livre-excellence', quantity: 1, variant: 'Primaire' }, { productId: 'livre-tajalliyati-2027', format: 'Kindle' }, { productId: 'cle-de-vie' }], catalog.products);
-  assert.equal(old.format, 'Livre imprimé'); assert.equal(wrong.format, 'Livre imprimé'); assert.equal(other.format, '');
+  assert.equal(old.format, ''); assert.equal(wrong.format, 'Livre imprimé'); assert.equal(other.format, ''); // the student book has no format any more
   const printed = { productId: 'livre-tajalliyati-2027', quantity: 1, format: 'Livre imprimé' };
-  const pdf = { productId: 'livre-excellence', quantity: 1, variant: 'Primaire', format: 'PDF' };
+  const pdf = { productId: 'livre-tajalliyati-2027', quantity: 1, format: 'PDF' };
   assert.equal(needsDelivery([pdf]), false); assert.equal(hasDigital([pdf]), true);
   assert.equal(needsDelivery([printed, pdf]), true); assert.equal(needsDelivery([{ productId: 'cle-de-vie', quantity: 1 }]), true);
   // The delivery fee only when something is delivered.
   assert.equal(selectionTotalWithDelivery([printed], catalog.products), '67 TND');
-  assert.equal(selectionTotalWithDelivery([pdf], catalog.products), 'Tarifs à confirmer');
-  assert.equal(selectionTotalWithDelivery([printed, pdf], catalog.products), '67 TND + tarifs à confirmer');
-  assert.equal(selectionTotalWithDeliveryAr([pdf], catalog.products), 'الأسعار تُؤكَّد لاحقًا');
+  assert.equal(selectionTotalWithDelivery([pdf], catalog.products), '50 TND');
+  assert.equal(selectionTotalWithDelivery([printed, pdf], catalog.products), '117 TND');
+  assert.equal(selectionTotalWithDeliveryAr([pdf], catalog.products), '50 د.ت');
   assert.equal(selectionTotalWithDelivery([{ ...printed, format: 'PDF' }], catalog.products), '50 TND');
   if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
   const page = (file) => readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
-  for (const [file, legend, printedLabel, pdfLabel] of [['products/livre-excellence', 'Format', 'Livre imprimé', 'PDF par e-mail'], ['products/livre-tajalliyati-2027', 'Format', 'Livre imprimé', 'PDF par e-mail'], ['ar/products/livre-excellence', 'النسخة', 'كتاب ورقي', 'PDF عبر البريد الإلكتروني'], ['ar/products/livre-tajalliyati-2027', 'النسخة', 'كتاب ورقي', 'PDF عبر البريد الإلكتروني']]) {
+  for (const [file, legend, printedLabel, pdfLabel] of [['products/livre-tajalliyati-2027', 'Format', 'Livre imprimé', 'PDF par e-mail'], ['ar/products/livre-tajalliyati-2027', 'النسخة', 'كتاب ورقي', 'PDF عبر البريد الإلكتروني']]) {
     const html = await page(file);
     assert.ok(html.includes(`<fieldset class="s-choices s-formats"><legend>${legend}</legend><div class="s-choice-list"><label class="s-choice"><input type="radio" name="format" value="Livre imprimé" checked /><span>${printedLabel}</span></label><label class="s-choice"><input type="radio" name="format" value="PDF" /><span>${pdfLabel}</span></label></div></fieldset>`), file);
     // The delivery lines follow the printed book, the email line the PDF (hidden until it is picked).
@@ -1075,6 +1075,7 @@ test("books come as a printed book or a PDF: the PDF is sent by email after paym
     assert.match(html, /<p class="s-small s-format-note" data-for-formats="PDF" hidden>/, file);
   }
   // Other pieces have no format and keep their delivery lines as they were.
+  for (const file of ['products/livre-excellence', 'ar/products/livre-excellence']) assert.doesNotMatch(await page(file), /name="format"|data-for-formats|ou le PDF|نسخة PDF/, file);
   assert.doesNotMatch(await page('products/cle-de-vie'), /name="format"|data-for-formats/);
   for (const file of ['checkout', 'ar/checkout']) {
     const html = await page(file);
@@ -1341,7 +1342,7 @@ test("Rayda's messages of 14 December: the student for her book, « الكاش �
     assert.match(html, /name="studentName"[^>]*required disabled/, file);
     assert.match(html, /name="studentBirthDate" type="date"[^>]*required disabled/, file);
   }
-  assert.ok((await page('products/livre-excellence')).includes('avec le prénom de l’élève et sa date de naissance'));
+  assert.ok((await page('products/livre-excellence')).includes('Avec le prénom de l’élève et sa date de naissance'));
   assert.ok((await page('ar/products/livre-excellence')).includes('مع اسم التلميذ وتاريخ ولادته'));
   // Her bill: her words in both languages, her price, and a line that sends visitors to her description.
   const cashFr = await page('products/billet-cash'), cashAr = await page('ar/products/billet-cash');

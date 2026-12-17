@@ -373,3 +373,12 @@ Rayda's messages, sent by Aymen with her annotated captures. Her Arabic is on th
 - **« Tajalliyati 2027 » as a PDF: 50 TND**, sent by e-mail once the Wafa Cash payment is confirmed (`formatPrices` in `src/catalog.js`; the server's copy rebuilt with `scripts/build-functions.mjs`).
 - Checks: 61/61, backend 28/28, functions 50/50, lint, syntax; phone captures in both languages; first screen at 16 phone sizes; QA on 11 pages; 28 phone checks.
 - Backups: `backups/before-rayda-texts-2026-12-16/`. Undo: `git revert` the commit.
+
+## The products one by one, and the student book without a PDF (16 December 2026, evening)
+
+Rayda: « كتاب تألقك هو اختيارك ما عملناهش pdf … تو موش متوفر »; on a detail of the Love bracelet, « شمعناها؟ »; and again, only what she sent on the product pages.
+- **« تألقك هو اختيارك »: printed only.** No PDF choice, no PDF words in its steps, details or the books' family line. Its three highlighted lines as she marked them: the second is « تمارين عملية لتفعيل القدرات المرتبطة بعملية التعلم », the third « متابعة تتواصل سنة كاملة » (read from her marks on the capture; to confirm).
+- **Highlighted lines, all 25 pieces:** the lines we had written are gone from 21 pieces, which now carry her own line « لأخذ فكرة واضحة عن القطعة نرجو منك قراءة الوصف » (`readDescription`), like the Love bracelet and Le Cash. The three BaZi pieces (bracelet, necklace, keyring) carry the three lines she approved; the student book carries hers.
+- **Details:** removed the lines that said nothing or promised a later answer (« … مذكور في الكتالوج », « تُناقش مع صانعة الإبداع », « تُؤكَّد لاحقًا », « المثال المَبيع… », the « not a guarantee » line). A piece left with no detail shows no « تفاصيل القطعة » (the necklace, the Love bracelet).
+- **Still ours, to show her:** the short line under each piece's name where she sent no sentence of her own (`src/product-pitch.mjs`), and the factual details (sizes, materials).
+- Checks: 61/61, backend 28/28, functions 50/50, lint; every product page at five widths; phone captures. Backups: `backups/before-products-pass-2026-12-16/`. Undo: `git revert` the commit.

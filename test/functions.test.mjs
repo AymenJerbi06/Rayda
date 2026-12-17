@@ -709,7 +709,7 @@ await check('shop: an order paid by Wafa Cash says so to Rayda, who asks for the
   assert.equal(order.payment, 'wafacash');
   assert.ok(mails.slice(before).some(m => m.body.includes('Paiement par Wafa Cash : demandez le reçu du transfert en confirmant la commande')));
   order.status = 'Annulée';
-  const pdf = await post('shop', { action: 'order', items: [{ productId: 'livre-excellence', quantity: 1, variant: 'Primaire', format: 'PDF' }], payment: 'cash_on_delivery', client: Object.assign({ studentName: 'Yassine', studentBirthDate: '2016-03-01', email: 'parent@example.tn' }, client) });
+  const pdf = await post('shop', { action: 'order', items: [{ productId: 'livre-tajalliyati-2027', quantity: 1, format: 'PDF' }], payment: 'cash_on_delivery', client: Object.assign({ studentName: 'Yassine', studentBirthDate: '2016-03-01', email: 'parent@example.tn' }, client) });
   const p = await pdf.json();
   assert.equal(pdf.status, 200, JSON.stringify(p)); assert.equal(p.payment, 'wafacash', 'nothing to pay on delivery');
   await settle();
