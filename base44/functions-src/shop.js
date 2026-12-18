@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
     }
     if (input.action === 'quote') {
       const q = await shop.quote(db, CATALOG, input);
-      return json({ ok: !q.problems.length, problems: q.problems, subtotal: q.subtotal, discount: q.discount, delivery: q.delivery, total: q.total, promo: q.promo ? { code: q.promo.code } : null });
+      return json({ ok: !q.problems.length, problems: q.problems, subtotal: q.subtotal, discount: q.discount, delivery: q.delivery, deliveryOffered: q.deliveryOffered, total: q.total, promo: q.promo ? { code: q.promo.code, type: q.promo.type } : null });
     }
     if (input.action === 'order') {
       const today = __mods['src/coaching-core.js'].tunisNow(Date.now()).date;

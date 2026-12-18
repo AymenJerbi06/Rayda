@@ -401,3 +401,21 @@ Aymen, with a capture of an order e-mail in Gmail: « can u make the email more 
 - **Safety:** what a visitor typed (between ⟦ ⟧) is only ever text: never a row, a total, a heading or a link. The one link is the button, taken from the site's own note.
 - **Notes:** each e-mail note now ends with the admin's address on a line of its own (`_adapter.js`, `weeklyReport.js`, `agendaReminder.js`); a note stored before, with the address inside the sentence, still gives a button. The clients' coaching e-mails are unchanged.
 - Checks: functions 51/51 (one new, on the layout), backend 28/28, catalog 62/62; every kind of message drawn at 390 and 720 px; an order on the local preview, with the e-mail as the shop function sent it. Undo: `git revert` the commit.
+
+## A free-delivery code, RAIDA77 (17 December 2026)
+
+Aymen: « a promo code for the first 50 people that write "Raida77", but put it as 51 people right now because I'm going to test it »; the discount: « free delivery (no 7 TND added to the total price but at the same time make sure that it's shown that the delivery has been removed when adding the promo code) ».
+- **A new kind of code, « Livraison offerte »** (`type: 'delivery'`): `quoteOrder` (`src/shop-core.js`) removes the delivery fee and says what it took off (`deliveryOffered`); nothing comes off the pieces. With nothing to deliver (a PDF alone) the code is refused (`promo_no_delivery`) rather than spent. Each order counts one use, up to the code's limit.
+- **Shown removed:** in the checkout the fee is struck out, then « Offerte » / « مجاني »; the code's row says « Livraison offerte (−7 TND) »; the message under the field says so too. The order keeps `deliveryOffered`; Rayda's e-mail and the admin's orders say « livraison offerte (−7 TND) ».
+- **The admin:** Codes promo › Type « Livraison offerte » (no value to give). Entities: `PromoCode.type` takes `delivery`; `Order.deliveryOffered`.
+- The code itself is made in the admin (or Base44's data) once this is live: RAIDA77, « Livraison offerte », 51 uses.
+- Checks: functions 52/52 at the time (a new check: the quote, the order, the e-mail, the uses, the refusal without delivery), catalog, backend; the checkout on the local preview in French and Arabic. Undo: `git revert` the commit.
+
+## The admin opens from its own link only (17 December 2026)
+
+Aymen: « remove the link that "Réalisé par Ayman" redirects you to, which is the admin portal. The admin portal should be accessed only using a … special link that's given to Raida and me ».
+- **The footer's credit** « Réalisé par Ayman » is plain text in both languages: no page of the site links to the admin any more (a new catalog check).
+- **The admin's own link:** `https://issolatej.com/admin/login/?cle=<key>`. The key is kept in the browser (`src/admin-api.js`) and sent with every admin call; without one, the admin's pages send the visitor to the homepage (and show nothing meanwhile). The `admin` function checks it against the secret `ADMIN_LINK_KEY` (`sameKey`, `_adapter.js`): a wrong or missing key gets 403 `cle`, and the browser forgets it. Rayda's sign-in (role admin) is still required on every call.
+- The admin's addresses in Rayda's messages carry the key (`adminLink`), so her e-mail buttons open the admin on any of her devices.
+- **To do on Base44:** add the secret `ADMIN_LINK_KEY` (a long value of your choosing, letters and digits). Until it exists, the server checks no key (the pages still stay out of sight without one).
+- Checks: functions 53/53 (a new check: no key, a wrong key, a longer key, the right key, the key without an admin login), catalog 63/63, backend 28/28; on the local preview, /admin/login/ goes to the homepage without the link and opens with it, and the key stays out of the address bar. Undo: `git revert` the commit.

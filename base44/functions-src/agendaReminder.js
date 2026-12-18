@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
   const log = await notifyRayda(base44, db, {
     kind: 'agenda', refId: monday, subject: 'Vos horaires de la semaine du ' + ddmm(monday), body,
     agentNote: 'Répondez-moi vos jours et vos heures, par exemple : « lundi 10h–13h et 15h–18h, mercredi 9h–12h, le reste fermé ».',
-    emailNote: 'Mettez-les en ligne dans l’espace admin.\n' + siteOrigin(req) + '/admin/coaching/?semaine=' + monday
+    emailNote: 'Mettez-les en ligne dans l’espace admin.\n' + adminLink(siteOrigin(req), '/admin/coaching/?semaine=' + monday)
   });
   if (log?.status === 'failed') await db.updateWhere('CoachingSettings', { id: settings.id, reminderSentFor: monday }, { reminderSentFor: before });
   return json({ ok: true, status: log?.status || null, channel: log?.channel || null });

@@ -12,8 +12,10 @@
       "type": "string",
       "enum": [
         "percent",
-        "amount"
-      ]
+        "amount",
+        "delivery"
+      ],
+      "description": "percent: off the pieces; amount: TND off the pieces; delivery: free delivery (value 0)"
     },
     "value": {
       "type": "number",

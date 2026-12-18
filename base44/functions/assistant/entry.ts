@@ -177,9 +177,10 @@ function findPromo(code, promos) {
 }
 
 // The discount on the pieces' price (never on delivery). A percentage is taken from each end of a price range; an
-// amount never goes below zero. Whole dinars, like every price on the site.
+// amount never goes below zero. Whole dinars, like every price on the site. A free-delivery code (`delivery`, since 17
+// December 2026) takes nothing off the pieces: it removes the delivery fee instead (see quoteOrder).
 function discountFor(promo, subtotal) {
-  if (!promo) return { min: 0, max: 0 };
+  if (!promo || promo.type === 'delivery') return { min: 0, max: 0 };
   const cut = value => promo.type === 'percent'
     ? Math.round(value * Math.min(100, Math.max(0, Number(promo.value) || 0)) / 100)
     : Math.min(value, Math.max(0, Number(promo.value) || 0));
@@ -204,15 +205,22 @@ function quoteOrder({ items, products, stockMap, promoCode, promos, deliveryFee 
     ? { min: sum.min + line.unit.min * line.qty, max: sum.max + line.unit.max * line.qty, unknown: sum.unknown }
     : Object.assign(sum, { unknown: true }), { min: 0, max: 0, unknown: false });
   const promoCheck = promoCode ? findPromo(promoCode, promos) : { ok: false, reason: 'none' };
+  const fee = needsDelivery(selection) ? deliveryFee : 0;
+  // A free-delivery code (RAIDA77, 17 December 2026) removes the delivery fee and says what it took off
+  // (`deliveryOffered`), so the checkout can show the fee struck out. With nothing to deliver (a PDF alone) it has
+  // nothing to give: it is refused rather than spent.
+  const freeDelivery = promoCheck.ok && promoCheck.promo.type === 'delivery';
+  if (freeDelivery && !fee) Object.assign(promoCheck, { ok: false, reason: 'no_delivery' });
   const discount = promoCheck.ok ? discountFor(promoCheck.promo, subtotal) : { min: 0, max: 0 };
-  const delivery = needsDelivery(selection) ? deliveryFee : 0;
+  const deliveryOffered = promoCheck.ok && freeDelivery ? fee : 0;
+  const delivery = fee - deliveryOffered;
   const total = { min: subtotal.min - discount.min + delivery, max: subtotal.max - discount.max + delivery, unknown: subtotal.unknown };
   const problems = stockProblems(countedItems(selection, products), stockMap);
   if (!selection.length) problems.push({ reason: 'empty' });
   if (promoCode && !promoCheck.ok) problems.push({ reason: 'promo_' + promoCheck.reason, code: promoCode });
   return {
-    selection, lines, subtotal, discount, delivery, total, problems,
-    promo: promoCheck.ok ? { id: promoCheck.promo.id, code: promoCheck.promo.code } : null,
+    selection, lines, subtotal, discount, delivery, deliveryOffered, total, problems,
+    promo: promoCheck.ok ? { id: promoCheck.promo.id, code: promoCheck.promo.code, type: promoCheck.promo.type === 'delivery' ? 'delivery' : promoCheck.promo.type === 'amount' ? 'amount' : 'percent' } : null,
     needsBirthDate: lines.some(line => line.custom),
     // « Votre excellence est votre choix »: the student's first name and birth date.
     needsStudent: lines.some(line => line.student),
@@ -955,7 +963,7 @@ async function createOrder(db, catalog, input, nowMs) {
           priceMax: line.unit ? line.unit.max : undefined, priceToConfirm: !line.unit || line.unit.min !== line.unit.max
         })),
         promoCode: q.promo ? q.promo.code : undefined, discount: q.discount.min, discountMax: q.discount.max,
-        deliveryFee: q.delivery, total: q.total.min, totalMax: q.total.max, priceToConfirm: q.total.unknown || q.total.min !== q.total.max,
+        deliveryFee: q.delivery, deliveryOffered: q.deliveryOffered || undefined, total: q.total.min, totalMax: q.total.max, priceToConfirm: q.total.unknown || q.total.min !== q.total.max,
         payment: paymentOf(input, q), lang: input.lang === 'ar' ? 'ar' : 'fr'
       });
       return { ok: true, order, quote: q };
@@ -1001,8 +1009,10 @@ function orderMessage(order) {
     const price = item.priceToConfirm && item.price === 0 && item.priceMax == null ? 'prix à confirmer' : range(item.price * item.qty, item.priceMax != null ? item.priceMax * item.qty : null);
     lines.push('• ' + item.name + (what ? ' (' + what + ')' : '') + ' × ' + item.qty + ' : ' + price);
   }
-  if (order.promoCode) lines.push('Code promo ' + order.promoCode + ' : −' + range(order.discount, order.discountMax));
+  // A free-delivery code (17 December 2026) says so, and the delivery line shows it was removed.
+  if (order.promoCode) lines.push('Code promo ' + order.promoCode + ' : ' + (order.deliveryOffered ? 'livraison offerte (−' + tnd(order.deliveryOffered) + ')' : '−' + range(order.discount, order.discountMax)));
   if (order.deliveryFee) lines.push('Livraison : ' + tnd(order.deliveryFee));
+  else if (order.deliveryOffered) lines.push('Livraison : offerte (0 TND au lieu de ' + tnd(order.deliveryOffered) + ')');
   lines.push('Total : ' + range(order.total, order.totalMax) + (order.priceToConfirm ? ' (prix à confirmer avec la cliente)' : ''));
   lines.push(order.payment === 'wafacash' ? 'Paiement par Wafa Cash : demandez le reçu du transfert en confirmant la commande' : order.payment === 'paid_online' ? 'Payé en ligne' : 'Paiement à la livraison');
   lines.push('Cliente : ' + typed(order.name) + ' · ' + phoneText(order.phone) + (order.city ? ' · ' + typed(order.city) : ''));
@@ -1420,9 +1430,10 @@ async function handle(db, input, nowMs, deps = {}) {
     case 'promos': return { ok: true, promos: (await db.list('PromoCode')).sort(newest) };
     case 'addPromo': {
       const code = text(input.code, 40).toUpperCase().replace(/\s+/g, '');
-      const type = input.type === 'amount' ? 'amount' : 'percent';
-      const value = amount(input.value), limit = whole(input.limit);
-      if (!code || !value || (type === 'percent' && value > 100) || !limit) return fail('fields');
+      // `delivery` (17 December 2026): free delivery, no value to give.
+      const type = input.type === 'amount' ? 'amount' : input.type === 'delivery' ? 'delivery' : 'percent';
+      const value = type === 'delivery' ? 0 : amount(input.value), limit = whole(input.limit);
+      if (!code || (!value && type !== 'delivery') || (type === 'percent' && value > 100) || !limit) return fail('fields');
       if ((await db.list('PromoCode')).some(p => String(p.code).toUpperCase() === code)) return fail('exists');
       return { ok: true, promo: await db.create('PromoCode', { code, type, value, limit, used: 0, active: true }) };
     }
@@ -2066,6 +2077,20 @@ function channels(base44) {
 function notifyRayda(base44, db, payload) { return notify.notify(db, channels(base44), payload, Date.now()); }
 // The site's own address, for links in messages and e-mails (SITE_URL: https://issolatej.com).
 const siteOrigin = req => (secret('SITE_URL') || new URL(req.url).origin).replace(/\/$/, '');
+// The admin's own link (17 December 2026): with the secret ADMIN_LINK_KEY set, the admin opens only from
+// …/admin/login/?cle=<the key>, which Aymen gives to Rayda. The admin function checks the key on each call
+// (`sameKey`, the same time whatever the guess), and the addresses of the admin in Rayda's messages carry it, so their
+// buttons open the admin on any of her devices.
+function sameKey(given, expected) {
+  const a = String(given ?? ''), b = String(expected ?? '');
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < b.length; i++) diff |= (a.charCodeAt(i) || 0) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+function adminLink(origin, path) {
+  const key = secret('ADMIN_LINK_KEY');
+  return origin + path + (key ? (path.includes('?') ? '&' : '?') + 'cle=' + encodeURIComponent(key) : '');
+}
 // What Rayda reads under each kind of message, by channel: on WhatsApp how to answer her agent, by e-mail where to
 // do it in the admin. An e-mail note ends with the admin's address on a line of its own: the e-mail shows it as a
 // button (base44/server/mail.js).
@@ -2073,25 +2098,25 @@ const NOTES = {
   // An order paid by Wafa Cash is confirmed in the admin only, once Rayda has seen the receipt: never by an answer to
   // the agent, so no text typed on the site can have it confirmed without the payment (Base44's security check).
   order: (origin, order) => order?.payment === 'wafacash' ? {
-    agentNote: 'Paiement par Wafa Cash : confirmez cette commande dans l’espace admin (Commandes) après avoir vu le reçu : ' + origin + '/admin/orders/ — pour l’annuler, répondez ici : ANNULER.',
-    emailNote: 'Paiement par Wafa Cash : confirmez-la dans l’espace admin (Commandes, statut « Confirmée ») après avoir vu le reçu du transfert. Le stock baisse à la confirmation.\n' + origin + '/admin/orders/'
+    agentNote: 'Paiement par Wafa Cash : confirmez cette commande dans l’espace admin (Commandes) après avoir vu le reçu : ' + adminLink(origin, '/admin/orders/') + ' — pour l’annuler, répondez ici : ANNULER.',
+    emailNote: 'Paiement par Wafa Cash : confirmez-la dans l’espace admin (Commandes, statut « Confirmée ») après avoir vu le reçu du transfert. Le stock baisse à la confirmation.\n' + adminLink(origin, '/admin/orders/')
   } : {
     agentNote: 'Pour confirmer cette commande, répondez à ce message : OK. Pour l’annuler : ANNULER.',
-    emailNote: 'Confirmez-la dans l’espace admin (Commandes, statut « Confirmée »). Le stock baisse à la confirmation.\n' + origin + '/admin/orders/'
+    emailNote: 'Confirmez-la dans l’espace admin (Commandes, statut « Confirmée »). Le stock baisse à la confirmation.\n' + adminLink(origin, '/admin/orders/')
   },
   stock: origin => ({
     agentNote: 'Répondez avec le nombre à ajouter (par exemple « +5 »), ou « non » pour laisser ainsi.',
-    emailNote: 'Changez le stock dans l’espace admin.\n' + origin + '/admin/products/'
+    emailNote: 'Changez le stock dans l’espace admin.\n' + adminLink(origin, '/admin/products/')
   }),
   // A message from the contact page: nothing to answer the agent, Rayda writes to the visitor herself. The agent gets
   // only who wrote; the message itself is read in the admin (or in the backup e-mail, which gets all of it).
   contact: origin => ({
-    agentNote: 'Lisez son message dans l’espace admin (Paramètres, Messages à Rayda) : ' + origin + '/admin/settings/ — puis répondez-lui directement, par téléphone ou par e-mail. Ce message n’attend rien de l’agent.',
+    agentNote: 'Lisez son message dans l’espace admin (Paramètres, Messages à Rayda) : ' + adminLink(origin, '/admin/settings/') + ' — puis répondez-lui directement, par téléphone ou par e-mail. Ce message n’attend rien de l’agent.',
     emailNote: 'Répondez à la personne directement, par téléphone ou à son adresse e-mail : une réponse à cet e-mail ne lui parvient pas.'
   }),
   coaching: origin => ({
-    agentNote: 'Quand le paiement Wafa Cash est vérifié, confirmez la séance dans l’espace admin (Coaching, Réservations) : ' + origin + '/admin/coaching/',
-    emailNote: 'Quand le paiement Wafa Cash est vérifié, confirmez la séance dans l’espace admin (Coaching, Réservations).\n' + origin + '/admin/coaching/'
+    agentNote: 'Quand le paiement Wafa Cash est vérifié, confirmez la séance dans l’espace admin (Coaching, Réservations) : ' + adminLink(origin, '/admin/coaching/'),
+    emailNote: 'Quand le paiement Wafa Cash est vérifié, confirmez la séance dans l’espace admin (Coaching, Réservations).\n' + adminLink(origin, '/admin/coaching/')
   })
 };
 // Pieces left at 2 or fewer after a confirmation made in the admin: Rayda is asked whether she has more.

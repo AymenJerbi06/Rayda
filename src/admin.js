@@ -2,7 +2,7 @@
 // settings, all read and saved on Base44 through the « admin » function (src/admin-api.js). The coaching agenda and the
 // courses have their own script (src/admin-coaching.js).
 import { call, token, takeTokenFromAddress, signInWithGoogle, signInWithEmail, signOut, forgetToken } from './backend.js';
-import { admin, reasonText, esc, money, flashSaved, twoStep, loadError } from './admin-api.js';
+import { admin, reasonText, esc, money, flashSaved, twoStep, loadError, ACCESS } from './admin-api.js';
 
 const page = document.body.dataset.adminPage;
 const dateTime = value => (value ? new Intl.DateTimeFormat('fr-TN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Africa/Tunis' }).format(new Date(value)) : '—');
@@ -188,16 +188,21 @@ async function promoCodes() {
     if (!r.ok) { loadError(reasonText(r)); return; }
     const list = r.data.promos;
     document.querySelector('[data-promo-empty]').hidden = list.length > 0;
-    body.innerHTML = list.map(p => '<tr><td><b>' + esc(p.code) + '</b></td><td>' + (p.type === 'percent' ? p.value + ' %' : money(p.value)) + '</td><td>' + (p.used || 0) + ' / ' + p.limit + '</td><td><label class="a-switch"><input type="checkbox" data-promo-active="' + esc(p.id) + '" ' + (p.active !== false ? 'checked' : '') + ' aria-label="Code ' + esc(p.code) + ' actif" /><span></span></label></td><td class="a-row-actions"><button type="button" class="a-icon-btn danger" data-remove-promo="' + esc(p.id) + '" title="Supprimer">✕</button></td></tr>').join('');
+    body.innerHTML = list.map(p => '<tr><td><b>' + esc(p.code) + '</b></td><td>' + (p.type === 'delivery' ? 'Livraison offerte' : p.type === 'percent' ? p.value + ' %' : money(p.value)) + '</td><td>' + (p.used || 0) + ' / ' + p.limit + '</td><td><label class="a-switch"><input type="checkbox" data-promo-active="' + esc(p.id) + '" ' + (p.active !== false ? 'checked' : '') + ' aria-label="Code ' + esc(p.code) + ' actif" /><span></span></label></td><td class="a-row-actions"><button type="button" class="a-icon-btn danger" data-remove-promo="' + esc(p.id) + '" title="Supprimer">✕</button></td></tr>').join('');
     body.querySelectorAll('[data-promo-active]').forEach(toggle => toggle.addEventListener('change', async () => { await admin('promoActive', { id: toggle.dataset.promoActive, active: toggle.checked }); }));
     body.querySelectorAll('[data-remove-promo]').forEach(button => twoStep(button, '?', async () => { await admin('removePromo', { id: button.dataset.removePromo }); load(); }));
   }
   const form = document.querySelector('[data-add-promo-form]');
   const error = form.querySelector('[data-promo-error]');
+  // « Livraison offerte » (17 December 2026) has no value to give: its field steps aside.
+  const valueField = form.querySelector('[data-promo-value]');
+  const syncType = () => { const free = form.elements.type.value === 'delivery'; valueField.hidden = free; form.elements.value.required = !free; form.elements.value.disabled = free; };
+  form.elements.type.addEventListener('change', syncType);
+  form.addEventListener('reset', () => setTimeout(syncType));
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const f = form.elements;
-    const r = await admin('addPromo', { code: f.code.value, type: f.type.value, value: f.value.value, limit: f.limit.value });
+    const r = await admin('addPromo', { code: f.code.value, type: f.type.value, value: f.type.value === 'delivery' ? 0 : f.value.value, limit: f.limit.value });
     error.textContent = r.ok ? '' : reasonText(r);
     error.hidden = r.ok;
     if (!r.ok) return;
@@ -231,7 +236,7 @@ async function orders() {
       const personal = [o.birthDate ? 'Naissance : ' + esc(o.birthDate) : '', o.goals ? 'Objectifs : ' + esc(o.goals) : '', student].filter(Boolean).join('<br />');
       // How the client pays (15 December 2026): on delivery, or by Wafa Cash, whose receipt Rayda asks for when she confirms.
       const pay = o.payment === 'wafacash' ? '<b>Wafa Cash</b> : demandez le reçu en confirmant' : o.payment === 'paid_online' ? 'Payé en ligne' : 'Paiement à la livraison';
-      const extra = [o.promoCode ? 'Code ' + esc(o.promoCode) + ' : −' + money(o.discount) : '', o.deliveryFee ? 'Livraison ' + money(o.deliveryFee) : '', pay].filter(Boolean).join(' · ');
+      const extra = [o.promoCode ? 'Code ' + esc(o.promoCode) + ' : ' + (o.deliveryOffered ? 'livraison offerte (−' + money(o.deliveryOffered) + ')' : '−' + money(o.discount)) : '', o.deliveryFee ? 'Livraison ' + money(o.deliveryFee) : '', pay].filter(Boolean).join(' · ');
       const options = STATUSES.map(s => '<option value="' + s + '"' + (s === o.status ? ' selected' : '') + '>' + s + '</option>').join('');
       return '<tr' + (o.status === 'Annulée' ? ' class="is-muted"' : '') + '><td><b>' + esc(o.number) + '</b></td><td><b>' + esc(o.name) + '</b><br />' + esc(o.phone) + (personal ? '<small class="a-note">' + personal + '</small>' : '') + '</td><td>' + where + '</td><td>' + lines + '</td><td>' + orderAmount(o) + (extra ? '<small class="a-note">' + extra + '</small>' : '') + '</td><td><select class="a-field a-inline-select" data-order-status="' + esc(o.id) + '" data-was="' + esc(o.status) + '">' + options + '</select></td><td>' + dateTime(o.created_date) + '</td></tr>';
     }).join('');
@@ -317,7 +322,9 @@ async function settings() {
 }
 
 /* ---------------------------------------------------------------- Start ---------------------------------------------------------------- */
-if (!page) loginPage();
+// Without the admin's own link, the page is already on its way to the homepage (src/admin-api.js).
+if (!ACCESS) { /* leaving */ }
+else if (!page) loginPage();
 else guard().then(ok => {
   if (!ok) return;
   if (page === 'dashboard') dashboard();

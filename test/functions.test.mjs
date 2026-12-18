@@ -126,7 +126,7 @@ const minutesAgo = m => Date.now() - m * 60000;
 await check('shop: a quote with a promo code, without the code\'s record', async () => {
   const r = await (await post('shop', { action: 'quote', items: [{ productId: 'collier-cle', quantity: 1, variant: 'Collier long' }], promoCode: 'bienvenue10' })).json();
   assert.equal(r.ok, true); assert.equal(r.discount.min, 6); assert.equal(r.total.min, 56);
-  assert.deepEqual(r.promo, { code: 'BIENVENUE10' });
+  assert.deepEqual(r.promo, { code: 'BIENVENUE10', type: 'percent' }); // the code and its kind, never its record
 });
 await check('shop: an order is saved and holds its piece; with no agent yet, Rayda is told by the backup e-mail, with the admin\'s link', async () => {
   const res = await post('shop', { action: 'order', items: [{ productId: 'collier-cle', quantity: 1, variant: 'Collier long' }], promoCode: 'BIENVENUE10', client });
@@ -182,6 +182,54 @@ await check('Rayda\'s e-mail layout: what a visitor typed stays text, never a ro
   // A link a visitor could slip into a line of the shop is never a button: only the note's are.
   const typedLink = raydaMail({ subject: 'Test', body: 'Adresse : ⟦https://evil.example/x⟧', note: '' });
   assert.equal(/<a /.test(typedLink), false);
+});
+await check('a free-delivery code (RAIDA77, 17 December): the fee is removed and shown removed, counted per use, refused without delivery', async () => {
+  const made = await admin({ action: 'addPromo', code: 'Raida 77', type: 'delivery', limit: 2 });
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  assert.deepEqual([made.body.promo.code, made.body.promo.type, made.body.promo.value, made.body.promo.limit, made.body.promo.used], ['RAIDA77', 'delivery', 0, 2, 0]);
+  const bracelet = [{ productId: 'bracelet-amour', quantity: 1 }];
+  const q = await (await post('shop', { action: 'quote', items: bracelet, promoCode: 'raida77' })).json();
+  assert.equal(q.ok, true, JSON.stringify(q.problems));
+  assert.deepEqual([q.delivery, q.deliveryOffered, q.discount.min, q.total.min, q.total.min === q.subtotal.min], [0, 7, 0, 100, true]);
+  assert.deepEqual(q.promo, { code: 'RAIDA77', type: 'delivery' });
+  // Nothing to deliver (a PDF alone): the code gives nothing, so it is refused rather than spent.
+  const pdf = await (await post('shop', { action: 'quote', items: [{ productId: 'livre-tajalliyati-2027', quantity: 1, format: 'PDF' }], promoCode: 'RAIDA77' })).json();
+  assert.ok(pdf.problems.some(p => p.reason === 'promo_no_delivery')); assert.equal(pdf.promo, null); assert.equal(pdf.deliveryOffered, 0);
+  const before = mails.length;
+  const res = await post('shop', { action: 'order', items: bracelet, promoCode: 'RAIDA77', client });
+  const r = await res.json();
+  assert.equal(res.status, 200, JSON.stringify(r)); assert.equal(r.total, 100);
+  await settle();
+  const order = tables.Order.at(-1);
+  assert.deepEqual([order.promoCode, order.discount, order.deliveryFee, order.deliveryOffered, order.total], ['RAIDA77', 0, 0, 7, 100]);
+  const mail = mails.slice(before).find(m => m.to === 'backup@example.tn');
+  assert.match(mail.body, />Code promo RAIDA77<\/td>[\s\S]*?>livraison offerte \(−7 TND\)<\/td>/);
+  assert.match(mail.body, />Livraison<\/td>[\s\S]*?>offerte \(0 TND au lieu de 7 TND\)<\/td>/);
+  assert.equal(tables.PromoCode.find(p => p.code === 'RAIDA77').used, 1);
+  order.status = 'Annulée';
+  await post('shop', { action: 'order', items: bracelet, promoCode: 'RAIDA77', client }); await settle();
+  tables.Order.at(-1).status = 'Annulée';
+  const third = await post('shop', { action: 'order', items: bracelet, promoCode: 'RAIDA77', client });
+  assert.equal(third.status, 409); assert.ok((await third.json()).problems.some(p => p.reason === 'promo_used_up'), 'two uses allowed, the third refused');
+});
+await check('the admin\'s own link (17 December): with ADMIN_LINK_KEY set, a call without its key is refused, and Rayda\'s e-mail buttons carry it', async () => {
+  const saved = secretValues;
+  secretValues = Object.assign({}, saved, { ADMIN_LINK_KEY: 'cle-de-test-1234' });
+  try {
+    const none = await admin({ action: 'me' });
+    assert.deepEqual([none.status, none.body.error], [403, 'cle']);
+    assert.equal((await admin({ action: 'me', cle: 'cle-de-test-1235' })).status, 403, 'a wrong key');
+    assert.equal((await admin({ action: 'me', cle: 'cle-de-test-12345' })).status, 403, 'a longer key');
+    assert.equal((await admin({ action: 'me', cle: 'cle-de-test-1234' })).status, 200);
+    assert.equal((await admin({ action: 'me', cle: 'cle-de-test-1234' }, { 'x-test-user': '1' })).status, 403, 'the key alone opens nothing');
+    const before = mails.length;
+    const res = await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1 }], client });
+    assert.equal(res.status, 200); await settle();
+    const mail = mails.slice(before).find(m => m.to === 'backup@example.tn');
+    assert.match(mail.body, /<a href="https:\/\/issolatej\.base44\.app\/admin\/orders\/\?cle=cle-de-test-1234"[^>]*>Ouvrir les commandes<\/a>/);
+    tables.Order.at(-1).status = 'Annulée';
+  } finally { secretValues = saved; }
+  assert.equal((await admin({ action: 'me' })).status, 200, 'without the secret, as before');
 });
 await check('shop: the public state says the piece is sold out, and not how many are left', async () => {
   const r = await (await post('shop', { action: 'state' })).json();

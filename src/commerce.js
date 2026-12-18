@@ -347,10 +347,14 @@ function totalLabel(total) {
 const productName = id => { const p = products.find(product => product.id === id); return p ? (isAr ? window.STORE_PRODUCT_NAMES_AR?.[p.id] || p.name : p.name) : id; };
 const PROMO_WORDS = isAr ? {
   promo_unknown: 'هذا الرمز غير موجود. تثبّتوا من كتابته.', promo_inactive: 'هذا الرمز لم يعد صالحًا.',
-  promo_used_up: 'استُعمل هذا الرمز بالعدد الأقصى المسموح به.', applied: (code, off) => 'تمّ تطبيق الرمز ' + code + ' : −' + off + '.'
+  promo_used_up: 'استُعمل هذا الرمز بالعدد الأقصى المسموح به.', applied: (code, off) => 'تمّ تطبيق الرمز ' + code + ' : −' + off + '.',
+  promo_no_delivery: 'هذا الرمز يمنح التوصيل مجانًا، ولا ينطبق على طلب دون توصيل.',
+  delivery: (code, off) => 'تمّ تطبيق الرمز ' + code + ' : التوصيل مجاني (−' + off + ').'
 } : {
   promo_unknown: 'Ce code n’existe pas. Vérifiez son orthographe.', promo_inactive: 'Ce code n’est plus actif.',
-  promo_used_up: 'Ce code a déjà été utilisé autant de fois que prévu.', applied: (code, off) => 'Code ' + code + ' appliqué : −' + off + '.'
+  promo_used_up: 'Ce code a déjà été utilisé autant de fois que prévu.', applied: (code, off) => 'Code ' + code + ' appliqué : −' + off + '.',
+  promo_no_delivery: 'Ce code offre la livraison : il ne s’applique pas à une commande sans livraison.',
+  delivery: (code, off) => 'Code ' + code + ' appliqué : livraison offerte (−' + off + ').'
 };
 function problemText(problem) {
   const name = problem.productId ? productName(problem.productId) : '';
@@ -397,18 +401,29 @@ async function refreshQuote() {
   if (run !== quoteRun || !r.ok) return; // unreachable: the browser's own sums stay
   const q = r.data;
   if (!q.total) return;
-  document.querySelectorAll('[data-delivery-fee]').forEach(el => { el.textContent = moneyAuto(q.delivery); });
+  // A free-delivery code (17 December 2026): the fee shows struck out, then « Offerte », and the code's row says so.
+  const offered = q.deliveryOffered || 0;
+  document.querySelectorAll('[data-delivery-fee]').forEach(el => {
+    el.textContent = '';
+    el.closest('.s-total')?.classList.toggle('is-offered', !!offered);
+    if (!offered) { el.textContent = moneyAuto(q.delivery); return; }
+    const was = document.createElement('s');
+    was.textContent = moneyAuto(offered);
+    el.append(was, ' ' + (isAr ? 'مجاني' : 'Offerte'));
+  });
   const discountRow = document.querySelector('[data-discount-row]');
   if (discountRow) {
     discountRow.hidden = !q.promo;
     if (q.promo) {
       discountRow.querySelector('[data-discount-code]').textContent = q.promo.code;
-      discountRow.querySelector('[data-discount]').textContent = '−' + (q.discount.min === q.discount.max ? moneyAuto(q.discount.min) : moneyAuto(q.discount.min) + ' – ' + moneyAuto(q.discount.max));
+      discountRow.querySelector('[data-discount]').textContent = q.promo.type === 'delivery'
+        ? (isAr ? 'توصيل مجاني (−' + moneyAuto(offered) + ')' : 'Livraison offerte (−' + moneyAuto(offered) + ')')
+        : '−' + (q.discount.min === q.discount.max ? moneyAuto(q.discount.min) : moneyAuto(q.discount.min) + ' – ' + moneyAuto(q.discount.max));
     }
   }
   document.querySelectorAll('[data-checkout-grand-total]').forEach(el => { el.textContent = totalLabel(q.total); });
   const promoProblem = (q.problems || []).find(problem => String(problem.reason).startsWith('promo_'));
-  if (appliedCode) showPromo(promoProblem ? PROMO_WORDS[promoProblem.reason] || PROMO_WORDS.promo_unknown : q.promo ? PROMO_WORDS.applied(q.promo.code, moneyAuto(q.discount.min)) : '', !promoProblem);
+  if (appliedCode) showPromo(promoProblem ? PROMO_WORDS[promoProblem.reason] || PROMO_WORDS.promo_unknown : q.promo ? (q.promo.type === 'delivery' ? PROMO_WORDS.delivery(q.promo.code, moneyAuto(offered)) : PROMO_WORDS.applied(q.promo.code, moneyAuto(q.discount.min))) : '', !promoProblem);
   if (promoProblem) appliedCode = '';
   // A piece that ran out since it was chosen is said at once, not only when ordering.
   const stockProblem = (q.problems || []).find(problem => problem.reason === 'sold_out' || problem.reason === 'not_enough');

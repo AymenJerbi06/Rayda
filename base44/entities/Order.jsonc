@@ -142,6 +142,11 @@
       "type": "number",
       "minimum": 0
     },
+    "deliveryOffered": {
+      "type": "number",
+      "minimum": 0,
+      "description": "The delivery fee a free-delivery code took off (17 December 2026)"
+    },
     "total": {
       "type": "number",
       "minimum": 0

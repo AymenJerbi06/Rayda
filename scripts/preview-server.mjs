@@ -59,6 +59,7 @@ for (const name of ['shop', 'admin', 'assistant', 'coaching', 'weeklyReport', 'a
   handlers[name] = (await import(pathToFileURL(file).href)).default;
 }
 // A shop to try things with: the backup e-mail set, one counted piece, a promo code, and Rayda's prices.
+await entity('PromoCode').create({ code: 'RAIDA77', type: 'delivery', value: 0, limit: 51, used: 0, active: true }); // free delivery (17 Dec 2026)
 await entity('ShopSettings').create({ deliveryFee: 7, backupEmail: 'secours@preview.test', notifyAgent: true });
 await entity('StockItem').create({ productId: 'bracelet-amour', stock: 2, soldOut: false });
 await entity('StockItem').create({ productId: 'fleur-de-vie', stock: 0, soldOut: true });

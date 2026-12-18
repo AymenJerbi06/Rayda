@@ -141,3 +141,9 @@ button.g-button.a-full{width:100%;justify-content:center}
 /* A message from the contact page, read in full in « Messages à Rayda » (15 December 2026). */
 .a-message summary{cursor:pointer}
 .a-message p{margin:8px 0 2px;max-width:62ch;white-space:normal;line-height:1.5;color:#21362f}
+
+/* A field that steps aside (the value of a « Livraison offerte » code, 17 December 2026). */
+.a-field[hidden]{display:none}
+
+/* The admin shows only once its own link is in this browser (src/admin-api.js, 17 December 2026). */
+html:not(.a-open) body{visibility:hidden}

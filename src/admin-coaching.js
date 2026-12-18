@@ -1,7 +1,7 @@
 // The admin's coaching and courses pages (and the next sessions on the dashboard), read and saved on Base44 through
 // the « admin » function: whatever Rayda saves here, the coaching page shows at once, from the same server.
 import { rangesFor, bookingState, tunisNow, addDays, weekday, toMinutes, fromMinutes, weekOf, DEFAULT_COACHING, currentSessions } from './coaching-core.js';
-import { admin, reasonText, esc, money, flashSaved, twoStep, loadError } from './admin-api.js';
+import { admin, reasonText, esc, money, flashSaved, twoStep, loadError, ACCESS } from './admin-api.js';
 
 const page = document.body.dataset.adminPage;
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
@@ -307,6 +307,7 @@ async function coursesPage() {
   await load();
 }
 
-if (page === 'coaching') coachingPage();
+if (!ACCESS) { /* leaving: no admin link in this browser (src/admin-api.js) */ }
+else if (page === 'coaching') coachingPage();
 else if (page === 'dashboard') dashboard();
 else if (page === 'courses') coursesPage();

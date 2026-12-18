@@ -2,8 +2,35 @@
 // (or the sign-in expired), any page goes back to the sign-in page, then returns where it was.
 import { call } from './backend.js';
 
+// The admin opens from its own link only (17 December 2026; Aymen: « The admin portal should be accessed only using a
+// … special link that's given to Raida and me »): https://issolatej.com/admin/login/?cle=… The key is kept in this
+// browser and travels with every call; the admin function checks it against the secret ADMIN_LINK_KEY. Without a key,
+// the admin's pages send the visitor to the homepage; with a wrong one, the server refuses and the key is forgotten.
+// Rayda's sign-in (role admin) is still checked on every call: the key only keeps the admin out of sight.
+const KEY = 'is-admin-cle';
+let held = '';
+function accessKey() {
+  const params = new URLSearchParams(location.search);
+  const given = params.get('cle');
+  if (given) {
+    held = given;
+    try { localStorage.setItem(KEY, given); } catch { /* kept for this page only */ }
+    params.delete('cle');
+    history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
+  }
+  try { return held || localStorage.getItem(KEY) || ''; } catch { return held; }
+}
+function leave() {
+  try { localStorage.removeItem(KEY); } catch { /* nothing kept */ }
+  location.replace('/');
+}
+export const ACCESS = accessKey();
+if (ACCESS) document.documentElement.classList.add('a-open');
+else location.replace('/');
+
 export async function admin(action, payload) {
-  const r = await call('admin', Object.assign({ action }, payload || {}), { auth: true });
+  const r = await call('admin', Object.assign({ action, cle: ACCESS }, payload || {}), { auth: true });
+  if (r.status === 403 && r.data?.error === 'cle') { leave(); return new Promise(() => {}); }
   if (r.status === 401 || r.status === 403) {
     const back = location.pathname + location.search;
     location.replace('/admin/login/?' + (r.status === 403 ? 'acces=refuse&' : '') + 'retour=' + encodeURIComponent(back));

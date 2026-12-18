@@ -11,6 +11,9 @@ Deno.serve(async (req) => {
   if (user.role !== 'admin') return json({ error: 'forbidden' }, 403);
   const db = makeDb(base44);
   const input = await readBody(req);
+  // The admin's own link (17 December 2026): once ADMIN_LINK_KEY is set, every call carries its key (`cle`).
+  const linkKey = secret('ADMIN_LINK_KEY');
+  if (linkKey && !sameKey(input.cle, linkKey)) return json({ error: 'cle' }, 403);
   try {
     if (input.action === 'me') return json({ ok: true, user: { name: user.full_name || '', email: user.email || '' } });
     const result = await admin.handle(db, input, Date.now(), {

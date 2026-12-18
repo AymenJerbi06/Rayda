@@ -87,9 +87,10 @@ export async function handle(db, input, nowMs, deps = {}) {
     case 'promos': return { ok: true, promos: (await db.list('PromoCode')).sort(newest) };
     case 'addPromo': {
       const code = text(input.code, 40).toUpperCase().replace(/\s+/g, '');
-      const type = input.type === 'amount' ? 'amount' : 'percent';
-      const value = amount(input.value), limit = whole(input.limit);
-      if (!code || !value || (type === 'percent' && value > 100) || !limit) return fail('fields');
+      // `delivery` (17 December 2026): free delivery, no value to give.
+      const type = input.type === 'amount' ? 'amount' : input.type === 'delivery' ? 'delivery' : 'percent';
+      const value = type === 'delivery' ? 0 : amount(input.value), limit = whole(input.limit);
+      if (!code || (!value && type !== 'delivery') || (type === 'percent' && value > 100) || !limit) return fail('fields');
       if ((await db.list('PromoCode')).some(p => String(p.code).toUpperCase() === code)) return fail('exists');
       return { ok: true, promo: await db.create('PromoCode', { code, type, value, limit, used: 0, active: true }) };
     }

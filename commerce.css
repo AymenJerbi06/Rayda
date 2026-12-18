@@ -366,3 +366,6 @@ body.s-dialog-open{overflow:hidden}.s-selection,.s-lightbox{color:var(--ink);bac
   .s-guide-stem::after,.s-guide-mark::before{transition:none}
   .s-checkout-form.is-stepping>[data-guide].is-here,.s-checkout-form .is-refused{animation:none}
 }
+/* A free-delivery code (17 December 2026): the fee struck out, then « Offerte » in the site's green. */
+.s-checkout-totals>.s-total.is-offered strong{color:var(--green)}
+.s-checkout-totals>.s-total.is-offered strong s{color:var(--ink);opacity:.55;font-weight:500;margin-inline-end:.35em}

@@ -175,7 +175,7 @@ export async function createOrder(db, catalog, input, nowMs) {
           priceMax: line.unit ? line.unit.max : undefined, priceToConfirm: !line.unit || line.unit.min !== line.unit.max
         })),
         promoCode: q.promo ? q.promo.code : undefined, discount: q.discount.min, discountMax: q.discount.max,
-        deliveryFee: q.delivery, total: q.total.min, totalMax: q.total.max, priceToConfirm: q.total.unknown || q.total.min !== q.total.max,
+        deliveryFee: q.delivery, deliveryOffered: q.deliveryOffered || undefined, total: q.total.min, totalMax: q.total.max, priceToConfirm: q.total.unknown || q.total.min !== q.total.max,
         payment: paymentOf(input, q), lang: input.lang === 'ar' ? 'ar' : 'fr'
       });
       return { ok: true, order, quote: q };
@@ -221,8 +221,10 @@ export function orderMessage(order) {
     const price = item.priceToConfirm && item.price === 0 && item.priceMax == null ? 'prix à confirmer' : range(item.price * item.qty, item.priceMax != null ? item.priceMax * item.qty : null);
     lines.push('• ' + item.name + (what ? ' (' + what + ')' : '') + ' × ' + item.qty + ' : ' + price);
   }
-  if (order.promoCode) lines.push('Code promo ' + order.promoCode + ' : −' + range(order.discount, order.discountMax));
+  // A free-delivery code (17 December 2026) says so, and the delivery line shows it was removed.
+  if (order.promoCode) lines.push('Code promo ' + order.promoCode + ' : ' + (order.deliveryOffered ? 'livraison offerte (−' + tnd(order.deliveryOffered) + ')' : '−' + range(order.discount, order.discountMax)));
   if (order.deliveryFee) lines.push('Livraison : ' + tnd(order.deliveryFee));
+  else if (order.deliveryOffered) lines.push('Livraison : offerte (0 TND au lieu de ' + tnd(order.deliveryOffered) + ')');
   lines.push('Total : ' + range(order.total, order.totalMax) + (order.priceToConfirm ? ' (prix à confirmer avec la cliente)' : ''));
   lines.push(order.payment === 'wafacash' ? 'Paiement par Wafa Cash : demandez le reçu du transfert en confirmant la commande' : order.payment === 'paid_online' ? 'Payé en ligne' : 'Paiement à la livraison');
   lines.push('Cliente : ' + typed(order.name) + ' · ' + phoneText(order.phone) + (order.city ? ' · ' + typed(order.city) : ''));

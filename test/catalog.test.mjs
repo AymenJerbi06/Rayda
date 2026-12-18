@@ -1837,3 +1837,11 @@ test("the menu does not repeat the bar: home, coaching and « all the shop » ar
   }
   assert.doesNotMatch(await readFile(path.join(root, 'dist/products/collier-bazi/index.html'), 'utf8'), /<body[^>]*g-tabbed/);
 });
+
+test('no public page links to the admin: it opens from its own link only (17 December 2026)', async () => {
+  for (const page of ['index.html', 'ar/index.html', 'products/bracelet-amour/index.html', 'ar/products/bracelet-amour/index.html', 'coaching/index.html', 'contact/index.html', 'checkout/index.html']) {
+    const html = await readFile(path.join(root, 'dist', page), 'utf8');
+    assert.equal(/href="\/admin/.test(html), false, page + ' links to the admin');
+    assert.ok(html.includes('Réalisé par Ayman'), page + ' keeps the credit, as text');
+  }
+});

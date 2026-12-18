@@ -66,9 +66,10 @@ export function findPromo(code, promos) {
 }
 
 // The discount on the pieces' price (never on delivery). A percentage is taken from each end of a price range; an
-// amount never goes below zero. Whole dinars, like every price on the site.
+// amount never goes below zero. Whole dinars, like every price on the site. A free-delivery code (`delivery`, since 17
+// December 2026) takes nothing off the pieces: it removes the delivery fee instead (see quoteOrder).
 export function discountFor(promo, subtotal) {
-  if (!promo) return { min: 0, max: 0 };
+  if (!promo || promo.type === 'delivery') return { min: 0, max: 0 };
   const cut = value => promo.type === 'percent'
     ? Math.round(value * Math.min(100, Math.max(0, Number(promo.value) || 0)) / 100)
     : Math.min(value, Math.max(0, Number(promo.value) || 0));
@@ -93,15 +94,22 @@ export function quoteOrder({ items, products, stockMap, promoCode, promos, deliv
     ? { min: sum.min + line.unit.min * line.qty, max: sum.max + line.unit.max * line.qty, unknown: sum.unknown }
     : Object.assign(sum, { unknown: true }), { min: 0, max: 0, unknown: false });
   const promoCheck = promoCode ? findPromo(promoCode, promos) : { ok: false, reason: 'none' };
+  const fee = needsDelivery(selection) ? deliveryFee : 0;
+  // A free-delivery code (RAIDA77, 17 December 2026) removes the delivery fee and says what it took off
+  // (`deliveryOffered`), so the checkout can show the fee struck out. With nothing to deliver (a PDF alone) it has
+  // nothing to give: it is refused rather than spent.
+  const freeDelivery = promoCheck.ok && promoCheck.promo.type === 'delivery';
+  if (freeDelivery && !fee) Object.assign(promoCheck, { ok: false, reason: 'no_delivery' });
   const discount = promoCheck.ok ? discountFor(promoCheck.promo, subtotal) : { min: 0, max: 0 };
-  const delivery = needsDelivery(selection) ? deliveryFee : 0;
+  const deliveryOffered = promoCheck.ok && freeDelivery ? fee : 0;
+  const delivery = fee - deliveryOffered;
   const total = { min: subtotal.min - discount.min + delivery, max: subtotal.max - discount.max + delivery, unknown: subtotal.unknown };
   const problems = stockProblems(countedItems(selection, products), stockMap);
   if (!selection.length) problems.push({ reason: 'empty' });
   if (promoCode && !promoCheck.ok) problems.push({ reason: 'promo_' + promoCheck.reason, code: promoCode });
   return {
-    selection, lines, subtotal, discount, delivery, total, problems,
-    promo: promoCheck.ok ? { id: promoCheck.promo.id, code: promoCheck.promo.code } : null,
+    selection, lines, subtotal, discount, delivery, deliveryOffered, total, problems,
+    promo: promoCheck.ok ? { id: promoCheck.promo.id, code: promoCheck.promo.code, type: promoCheck.promo.type === 'delivery' ? 'delivery' : promoCheck.promo.type === 'amount' ? 'amount' : 'percent' } : null,
     needsBirthDate: lines.some(line => line.custom),
     // « Votre excellence est votre choix »: the student's first name and birth date.
     needsStudent: lines.some(line => line.student),
