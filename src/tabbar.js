@@ -170,11 +170,21 @@
   // travel are needed each way, so a finger resting on the screen does not make it flicker; the bounce at the top and
   // at the foot of a phone's page is not a scroll.
   var lastY = Math.max(0, window.pageYOffset || 0), travelled = 0, held = false;
+  // How much of the screen's foot the bar takes, for what must stop just above it (the coaching booking's step buttons,
+  // coaching.css; 17 December 2026): read again whenever the pane changes shape or steps aside.
+  var room = function () {
+    var r = bar.getBoundingClientRect();
+    var used = r.height && r.top < window.innerHeight ? Math.ceil(window.innerHeight - r.top) : 0;
+    document.documentElement.style.setProperty('--g-tabbar-room', used + 'px');
+  };
+  room();
+  window.addEventListener('resize', room);
+  bar.addEventListener('transitionend', function (event) { if (event.target === bar) room(); });
   var compact = function (on) {
     if (bar.classList.contains('is-compact') === on) return;
     bar.classList.toggle('is-compact', on);
     ask();
-    setTimeout(ask, 420); // the pane has a new height: read what is under it again
+    setTimeout(function () { ask(); room(); }, 420); // the pane has a new height: read what is under it again
   };
   var follow = function () {
     var y = Math.max(0, window.pageYOffset || 0), dy = y - lastY;
@@ -202,7 +212,7 @@
     if (element.isContentEditable || element.tagName === 'TEXTAREA' || element.tagName === 'SELECT') return true;
     return element.tagName === 'INPUT' && !/^(button|submit|reset|checkbox|radio|range|color|file|image|hidden)$/i.test(element.type);
   };
-  var mark = function () { document.body.classList.toggle('g-typing', typing(document.activeElement)); };
+  var mark = function () { document.body.classList.toggle('g-typing', typing(document.activeElement)); setTimeout(room, 360); };
   document.addEventListener('focusin', mark);
   document.addEventListener('focusout', function () { setTimeout(mark, 0); });
 }());

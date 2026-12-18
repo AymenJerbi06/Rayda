@@ -152,15 +152,45 @@ async function bookPage() {
   // On a phone the step's buttons stay at the bottom of the screen while its answer is longer than the screen; they
   // get a shadow only while they float over it (their own place, marked by .c-bar-end, is still below the screen).
   // The site's "back to top" button steps aside meanwhile.
+  // With the site's bar at the foot of the screen (body.g-tabbed), they float just above it, and only once the step's
+  // card has come up far enough to hold them there: until then (on arrival, only the card's top shows) they keep their
+  // own place (.is-low) instead of waiting half under the bar, then rise from behind it.
+  const phone = window.matchMedia('(max-width: 979px)');
   let pinTick = false;
   function markPinned() {
     pinTick = false;
     const bar = panels[state.step - 1].querySelector('.c-panel-actions');
     const end = bar && bar.nextElementSibling;
-    if (end) bar.classList.toggle('is-stuck', end.getBoundingClientRect().top > window.innerHeight + 0.5);
+    if (!end) return;
+    const tabbed = phone.matches && document.body.classList.contains('g-tabbed');
+    if (tabbed) {
+      // The bar's height, measured by src/tabbar.js (0 while it steps aside); the buttons stop 1px into it.
+      const room = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--g-tabbar-room'));
+      const foot = window.innerHeight - Math.max(0, (Number.isFinite(room) ? room : 76) - 1);
+      // As high as a sticky element may go: the top of the step's card, less its own margin.
+      const box = bar.parentElement;
+      const highest = box.getBoundingClientRect().top + (parseFloat(getComputedStyle(box).paddingTop) || 0) + (parseFloat(getComputedStyle(bar).marginTop) || 0);
+      const low = highest + bar.offsetHeight > foot + 0.5;
+      if (low !== bar.classList.contains('is-low')) {
+        const before = bar.getBoundingClientRect().top;
+        bar.classList.toggle('is-low', low);
+        const rise = before - bar.getBoundingClientRect().top;
+        // Rising into place: from just under the screen's edge, however far below their own place was.
+        if (!low && rise > 0 && !reduce.matches && bar.animate) {
+          bar.animate([{ transform: `translateY(${Math.min(rise, window.innerHeight - foot + bar.offsetHeight)}px)` }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,.9,.25,1.08)' });
+        }
+      }
+    } else bar.classList.remove('is-low');
+    // Stuck when its own place is below what it floats over: the screen's foot, or the bar's top when the bar is there.
+    const over = parseFloat(getComputedStyle(bar).bottom) || 0;
+    bar.classList.toggle('is-stuck', !bar.classList.contains('is-low') && end.getBoundingClientRect().top > window.innerHeight - Math.max(0, over) + 0.5);
   }
   window.addEventListener('scroll', () => { if (!pinTick) { pinTick = true; requestAnimationFrame(markPinned); } }, { passive: true });
   window.addEventListener('resize', markPinned);
+  // The bar grows, shrinks or steps aside (the buttons' bottom follows it), and the fonts can change the card's height.
+  root.addEventListener('transitionend', event => { if (event.propertyName === 'bottom' && event.target.classList.contains('c-panel-actions')) markPinned(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(markPinned);
+  markPinned();
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(([entry]) => document.body.classList.toggle('c-booking-on', entry.isIntersecting), { rootMargin: '0px 0px -30% 0px' }).observe(card);
   }

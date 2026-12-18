@@ -293,6 +293,12 @@ button.g-text-link{background:none}
   .c-panel-actions.is-stuck{border-color:#e2dacd;box-shadow:0 -14px 26px -18px color-mix(in srgb,var(--forest) 55%,transparent)}
   .c-panel-actions .g-button{flex:1 1 0;min-width:0;margin:0;padding-inline:16px;white-space:normal;text-wrap:balance;line-height:1.3}
   body.c-booking-on .g-top{opacity:0;visibility:hidden;pointer-events:none}
+  /* The bar stays on the coaching page (17 December 2026; Aymen: « when I click on coaching page the bar disappears »):
+     the step's buttons stop just above it, at the height src/tabbar.js measures, and come down when it steps aside. */
+  body.g-tabbed .c-panel-actions{bottom:calc(var(--g-tabbar-room,76px) - 1px);padding-bottom:12px;transition:box-shadow .25s ease,border-color .25s ease,bottom .3s cubic-bezier(.2,.7,.2,1)}
+  /* Until the step's card has come up far enough to hold them above the bar, they keep their own place (src/coaching.js,
+     .is-low): on arrival only the card's top shows, and they would wait half under the bar. */
+  body.g-tabbed .c-panel-actions.is-low{position:static}
 }
 @media(max-width:1024px){
   .c-player{grid-template-columns:1fr}

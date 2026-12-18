@@ -1512,8 +1512,9 @@ test("the homepage in a visitor's order and a bar at the bottom of phones (15 De
   // the pill under it. Since that night the basket is in the phone's header, with the language, the networks and the
   // clients' words (« Avis »), and no longer in the bar.
   const { tabBar, tabBarHidden, avisLink } = await import('../src/tab-bar.mjs');
-  for (const page of ['products/billet-cash', 'checkout', 'coaching', 'coaching/paiement']) assert.ok(tabBarHidden(page) && tabBar('fr', page) === '' && tabBar('ar', page) === '', page);
-  for (const page of ['', 'boutique', 'collections/all', 'parcours/amour', 'coaching/confirmation', 'formations', 'contact', 'vos-mots', 'a-propos']) assert.ok(!tabBarHidden(page), page);
+  for (const page of ['products/billet-cash', 'checkout', 'coaching/paiement']) assert.ok(tabBarHidden(page) && tabBar('fr', page) === '' && tabBar('ar', page) === '', page);
+  // The coaching page keeps the bar since 17 December 2026; its step buttons stop above it.
+  for (const page of ['', 'boutique', 'collections/all', 'parcours/amour', 'coaching', 'coaching/confirmation', 'formations', 'contact', 'vos-mots', 'a-propos']) assert.ok(!tabBarHidden(page), page);
   const links = html => [...html.matchAll(/<a class="g-tab" href="([^"]+)"( aria-current="page")?>[\s\S]*?<span>([^<]+)<\/span><\/a>/g)].map(m => m[1] + ' ' + m[3] + (m[2] ? ' *' : ''));
   assert.deepEqual(links(tabBar('fr', '')), ['/ Accueil *', '/collections/all/ Boutique', '/coaching/ Coaching']);
   assert.deepEqual(links(tabBar('fr', 'parcours/amour')), ['/ Accueil', '/collections/all/ Boutique *', '/coaching/ Coaching']);
@@ -1538,7 +1539,7 @@ test("the homepage in a visitor's order and a bar at the bottom of phones (15 De
   }
   if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
   const page = file => readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
-  for (const [file, bar] of [['', true], ['collections/all', true], ['coaching/confirmation', true], ['contact', true], ['products/billet-cash', false], ['coaching', false], ['checkout', false], ['coaching/paiement', false], ['ar', true], ['ar/boutique', true], ['ar/products/billet-cash', false], ['ar/checkout', false]]) {
+  for (const [file, bar] of [['', true], ['collections/all', true], ['coaching/confirmation', true], ['contact', true], ['products/billet-cash', false], ['coaching', true], ['checkout', false], ['coaching/paiement', false], ['ar', true], ['ar/boutique', true], ['ar/coaching', true], ['ar/products/billet-cash', false], ['ar/checkout', false]]) {
     const html = await page(file);
     assert.equal(html.includes('<nav class="g-tabbar"'), bar, file);
     // The phone's header: the language, the networks, the clients' words and the basket, on every page.

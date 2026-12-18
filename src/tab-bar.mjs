@@ -3,9 +3,10 @@
 // instead, with the language, the networks and the clients' words (« Avis »), and the bar is a floating pane of glass
 // that takes the tone of what passes under it, with a soft pill that glides to the tab you press (tabbar.css,
 // src/tabbar.js).
-// It is on every page but a product's (its own bar to buy sits at the bottom there), the coaching booking (its step's
-// buttons sit there) and the two pages where one pays (the checkout and the coaching payment); those keep the Menu
-// button in the header. Since that night (Aymen: « let's try the Glass bar just like the phone ») tablets and
+// It is on every page but a product's (its own bar to buy sits at the bottom there) and the two pages where one pays
+// (the checkout and the coaching payment); those keep the Menu button in the header. Since 17 December 2026 it stays on
+// the coaching page too (Aymen: « when I click on coaching page the bar disappears »): the booking's step buttons stop
+// just above it (coaching.css, src/tabbar.js). Since that night (Aymen: « let's try the Glass bar just like the phone ») tablets and
 // computers show it too, a little larger (tabbar.css).
 // The icons are drawn with the same line as the header's: the four squares of « Boutique » are the header's own.
 const icons = {
@@ -20,9 +21,8 @@ const words = {
   ar: { label: 'اختصارات', home: ['الرئيسية', '/ar/'], shop: ['المتجر', '/ar/boutique/'], coaching: ['الكوتشينغ', '/ar/coaching/'], menu: 'القائمة', menuLabel: 'فتح القائمة', avis: 'الآراء', avisLabel: 'آراء الزبائن', avisHref: '/ar/vos-mots/' }
 };
 
-// The pages without the bar: a product (its bar to buy), the coaching booking (its step's buttons), the checkout and the
-// coaching payment.
-export const tabBarHidden = page => /^(products\/|checkout$|coaching$|coaching\/paiement$)/.test(page);
+// The pages without the bar: a product (its bar to buy), the checkout and the coaching payment.
+export const tabBarHidden = page => /^(products\/|checkout$|coaching\/paiement$)/.test(page);
 
 // `page` is the page's route as the two page shells know it ('' for the homepage, 'boutique', 'collections/bracelets'…).
 // The pill sits under the tab of the page you are on (--at, 0 to 2), and rests hidden elsewhere.

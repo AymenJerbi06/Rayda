@@ -419,3 +419,11 @@ Aymen: « remove the link that "Réalisé par Ayman" redirects you to, which is 
 - The admin's addresses in Rayda's messages carry the key (`adminLink`), so her e-mail buttons open the admin on any of her devices.
 - **To do on Base44:** add the secret `ADMIN_LINK_KEY` (a long value of your choosing, letters and digits). Until it exists, the server checks no key (the pages still stay out of sight without one).
 - Checks: functions 53/53 (a new check: no key, a wrong key, a longer key, the right key, the key without an admin login), catalog 63/63, backend 28/28; on the local preview, /admin/login/ goes to the homepage without the link and opens with it, and the key stays out of the address bar. Undo: `git revert` the commit.
+
+## The bar stays on the coaching page (17 December 2026, night)
+
+Aymen: « when I click on coaching page the bar disappears can u fix that ».
+- **The bar at the bottom of phones and tablets** (Accueil, Boutique, Coaching, Menu) now shows on the coaching page too, with « Coaching » marked, in French and Arabic. It still steps aside on a product page (its own bar to buy), at the checkout and on the coaching payment page (`tabBarHidden` in `src/tab-bar.mjs`).
+- **The booking's buttons** (« Choisir le jour », « Voir les heures libres », …) stop just above the bar while the step runs past the screen, and follow it when it shrinks; while a field is being typed in, the bar steps aside and they sit at the screen's foot as before. `src/tabbar.js` measures the bar's height into `--g-tabbar-room`; `coaching.css` places the buttons with it.
+- **On arrival,** when only the top of the booking card shows, the buttons keep their own place (`.is-low`, `src/coaching.js`) instead of waiting half under the bar; after a short scroll they rise from behind it (still, with reduced motion).
+- Checks: catalog 63/63 (the coaching pages now expect the bar), backend 28/28, functions 53/53; on the local preview at 390 × 844 in French and Arabic (arrival, scrolling in 12 px steps: never more than the planned 1 px under the bar, back to the top, the whole booking to the details step, typing), and at 820 × 1180. Undo: `git revert` the commit, or put `coaching` back in `tabBarHidden`.
