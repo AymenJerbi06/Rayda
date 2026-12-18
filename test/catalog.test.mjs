@@ -500,7 +500,10 @@ test("Rayda's notes: wallet name and price, her name in Arabic, no promised call
     // Her name ends in alif; the only "رايدة" left is inside a client's own message, quoted word for word.
     const stray = (html.match(/[^<>]*رايدة[^<>]*/g) || []).filter((text) => !reviews.includes(text.trim().replace(/^«\s*/, '').slice(0, 30)));
     assert.deepEqual(stray, [], file);
-    assert.doesNotMatch(html, /Rayda vous appelle|Rayda vous recontacte|تتصل بكم رايد|تتواصل رايد/, file);
+    // No call is promised in the order's steps (Rayda, 14 December: the client types the address). Since 17 December
+    // (Aymen) Rayda calls once a Wafa Cash payment is made, and only the Wafa Cash texts say so.
+    const outsideWafa = html.replace(/<div class="s-wafa" data-wafa-box hidden>[\s\S]*?<\/div>|<p data-result-wafa hidden>[\s\S]*?<\/p>|<p class="s-small" data-if-digital hidden>[^<]*<\/p>/g, '');
+    assert.doesNotMatch(outsideWafa, /Rayda vous appelle|Rayda vous recontacte|تتصل بكم رايد|تتواصل رايد/, file);
   }
   for (const file of ['dist/checkout/index.html', 'dist/ar/checkout/index.html']) {
     const html = await readFile(path.join(root, file), 'utf8');
@@ -1421,9 +1424,13 @@ test("WhatsApp leaves the site: no number anywhere, and the contact page sends t
 test("checkout: pay on delivery or by Wafa Cash, to Raida Ghrab in Sfax, the receipt asked for when Rayda confirms (15 December 2026)", async () => {
   if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
   const page = (file) => readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
-  for (const [file, cod, wafa, keep] of [
-    ['checkout', 'À la livraison', 'Wafa Cash', 'Rayda vous le demande quand elle confirme votre commande.'],
-    ['ar/checkout', 'عند الاستلام', 'وفا كاش (Wafa Cash)', 'احتفظوا بالوصل: تطلبه منكم رايدا عند تأكيد طلبكم.']
+  // Paid within 48 hours, then Rayda calls to confirm (Aymen, 17 December 2026): on the option, in its box, for the PDF
+  // and in the confirmation, which names the last moment.
+  for (const [file, cod, wafa, keep, within, call, result] of [
+    ['checkout', 'À la livraison', 'Wafa Cash', 'gardez le reçu, elle vous le demande.', 'Un transfert à Rayda depuis une agence Wafa Cash, dans les 48 heures.</small>',
+      '(Tunisie), <b>dans les 48 heures</b> qui suivent votre commande.</p><p>Rayda vous appelle ensuite pour la confirmer', 'dans les 48 heures, soit avant le <b data-result-payby></b>. Rayda vous appelle ensuite pour confirmer votre commande'],
+    ['ar/checkout', 'عند الاستلام', 'وفا كاش (Wafa Cash)', 'احتفظوا بالوصل، فهي تطلبه منكم.', 'تحويل إلى رايدا من إحدى وكالات وفا كاش، في أجل 48 ساعة.</small>',
+      'تونس، <b>في أجل 48 ساعة</b> من طلبكم.</p><p>بعدها تتصل بكم رايدا لتأكيد الطلب', 'في أجل 48 ساعة، أي قبل <b data-result-payby></b>. بعدها تتصل بكم رايدا لتأكيد طلبكم']
   ]) {
     const html = await page(file);
     assert.match(html, /<div class="s-payment" data-payment-fields role="radiogroup"/, file);
@@ -1433,7 +1440,14 @@ test("checkout: pay on delivery or by Wafa Cash, to Raida Ghrab in Sfax, the rec
     assert.match(html, /<b( dir="ltr")? data-wafa-name>Raida Ghrab<\/b>/, file);
     assert.ok(html.includes(keep), file);
     assert.match(html, /<p data-result-wafa hidden>/, file);
-    assert.doesNotMatch(html, /Rayda vous appelle|تتصل بكم رايدا/, file);
+    for (const text of [within, call, result]) assert.ok(html.includes(text), file + ': ' + text);
+    assert.match(html, /<p class="s-small" data-if-digital hidden>[^<]*(48 heures|48 ساعة)[^<]*<\/p>/, file);
+    assert.match(html, /<span data-result-cod>/, file);
+  }
+  {
+    const js = await readFile(path.join(root, 'src/commerce.js'), 'utf8');
+    assert.ok(js.includes('const PAY_WITHIN_HOURS = 48;'));
+    assert.ok(js.includes("el.hidden = r.data.payment === 'wafacash';"), '« Rayda la confirme très vite » only when paid on delivery');
   }
   assert.ok((await page('checkout')).includes('Paiement à la livraison ou par Wafa Cash, au choix.'));
   const js = await readFile(path.join(root, 'src/commerce.js'), 'utf8');

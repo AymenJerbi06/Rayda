@@ -319,6 +319,20 @@ if (productRoot) {
 
 // What every page may know from the shop's server: the pieces that are « épuisé », the delivery fee and the courses.
 // One call per page, shared.
+// A Wafa Cash payment is due within 48 hours of the order (Aymen, 17 December 2026: « pay within 48 hours before
+// Rayda calls you to confirm the order »). The last moment is shown in Tunis time (UTC+1 all year, no summer time),
+// with the site's own day and month names.
+const PAY_WITHIN_HOURS = 48;
+const PAY_WORDS = isAr
+  ? { days: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], months: ['جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان', 'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'], at: ' على الساعة ' }
+  : { days: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'], months: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'], at: ' à ' };
+function payByLabel(ms) {
+  const t = new Date(ms + 3600e3);
+  const day = !isAr && t.getUTCDate() === 1 ? '1er' : String(t.getUTCDate());
+  const time = String(t.getUTCHours()).padStart(2, '0') + ':' + String(t.getUTCMinutes()).padStart(2, '0');
+  return PAY_WORDS.days[t.getUTCDay()] + ' ' + day + ' ' + PAY_WORDS.months[t.getUTCMonth()] + PAY_WORDS.at + time;
+}
+
 // The Wafa Cash box shows who to send the money to, once Wafa Cash is chosen. The name and the city are Rayda's
 // settings (the shop's state); the page starts with the same defaults.
 function showWafa(box) { box.querySelector('[data-wafa-box]').hidden = !box.querySelector('input[value="wafacash"]:checked'); }
@@ -489,10 +503,13 @@ if (selectionForm) {
     appliedCode = '';
     showPromo('');
     result.querySelectorAll('[data-order-number]').forEach(el => { el.textContent = r.data.number || ''; });
-    // Paid by Wafa Cash: the amount to send and to whom, under the order's number.
+    // Paid by Wafa Cash: the amount to send, to whom and by when (48 hours: Rayda calls once it is paid), under the
+    // order's number. « Rayda la confirme très vite » is for an order paid on delivery.
     const wafaLine = result.querySelector('[data-result-wafa]');
+    result.querySelectorAll('[data-result-cod]').forEach(el => { el.hidden = r.data.payment === 'wafacash'; });
     if (wafaLine) {
       wafaLine.hidden = r.data.payment !== 'wafacash';
+      wafaLine.querySelectorAll('[data-result-payby]').forEach(el => { el.textContent = payByLabel(Date.now() + PAY_WITHIN_HOURS * 3600e3); });
       const max = r.data.totalMax;
       wafaLine.querySelector('[data-result-total]').textContent = max != null && max !== r.data.total ? moneyAuto(r.data.total) + ' – ' + moneyAuto(max) : moneyAuto(r.data.total);
     }
