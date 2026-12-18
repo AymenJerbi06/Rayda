@@ -226,7 +226,7 @@ await check('the admin\'s own link (17 December): with ADMIN_LINK_KEY set, a cal
     const res = await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1 }], client });
     assert.equal(res.status, 200); await settle();
     const mail = mails.slice(before).find(m => m.to === 'backup@example.tn');
-    assert.match(mail.body, /<a href="https:\/\/issolatej\.base44\.app\/admin\/orders\/\?cle=cle-de-test-1234"[^>]*>Ouvrir les commandes<\/a>/);
+    assert.match(mail.body, /<a href="https:\/\/issolatej\.base44\.app\/admin\/orders\/#cle=cle-de-test-1234"[^>]*>Ouvrir les commandes<\/a>/);
     tables.Order.at(-1).status = 'Annulée';
   } finally { secretValues = saved; }
   assert.equal((await admin({ action: 'me' })).status, 200, 'without the secret, as before');

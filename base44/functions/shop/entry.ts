@@ -2078,9 +2078,9 @@ function notifyRayda(base44, db, payload) { return notify.notify(db, channels(ba
 // The site's own address, for links in messages and e-mails (SITE_URL: https://issolatej.com).
 const siteOrigin = req => (secret('SITE_URL') || new URL(req.url).origin).replace(/\/$/, '');
 // The admin's own link (17 December 2026): with the secret ADMIN_LINK_KEY set, the admin opens only from
-// …/admin/login/?cle=<the key>, which Aymen gives to Rayda. The admin function checks the key on each call
-// (`sameKey`, the same time whatever the guess), and the addresses of the admin in Rayda's messages carry it, so their
-// buttons open the admin on any of her devices.
+// …/admin/login/#cle=<the key>, which Aymen gives to Rayda. The admin function checks the key on each call
+// (`sameKey`, the same time whatever the guess), and the addresses of the admin in Rayda's messages carry it after « # »
+// (never sent to a server), so their buttons open the admin on any of her devices.
 function sameKey(given, expected) {
   const a = String(given ?? ''), b = String(expected ?? '');
   let diff = a.length ^ b.length;
@@ -2089,7 +2089,7 @@ function sameKey(given, expected) {
 }
 function adminLink(origin, path) {
   const key = secret('ADMIN_LINK_KEY');
-  return origin + path + (key ? (path.includes('?') ? '&' : '?') + 'cle=' + encodeURIComponent(key) : '');
+  return origin + path + (key ? '#cle=' + encodeURIComponent(key) : '');
 }
 // What Rayda reads under each kind of message, by channel: on WhatsApp how to answer her agent, by e-mail where to
 // do it in the admin. An e-mail note ends with the admin's address on a line of its own: the e-mail shows it as a

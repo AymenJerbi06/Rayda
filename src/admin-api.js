@@ -3,20 +3,23 @@
 import { call } from './backend.js';
 
 // The admin opens from its own link only (17 December 2026; Aymen: « The admin portal should be accessed only using a
-// … special link that's given to Raida and me »): https://issolatej.com/admin/login/?cle=… The key is kept in this
-// browser and travels with every call; the admin function checks it against the secret ADMIN_LINK_KEY. Without a key,
-// the admin's pages send the visitor to the homepage; with a wrong one, the server refuses and the key is forgotten.
-// Rayda's sign-in (role admin) is still checked on every call: the key only keeps the admin out of sight.
+// … special link that's given to Raida and me »): https://issolatej.com/admin/login/#cle=… The key rides after « # »,
+// which a browser never sends to a server or in a Referer, so it stays out of logs. It is kept in this browser and
+// travels with every call; the admin function checks it against the secret ADMIN_LINK_KEY. Without a key, the admin's
+// pages send the visitor to the homepage; with a wrong one, the server refuses and the key is forgotten. Rayda's
+// sign-in (role admin) is still checked on every call: the key keeps the admin out of sight, it opens nothing alone.
+// A key given after « ? » is taken too, and taken out of the address the same way.
 const KEY = 'is-admin-cle';
 let held = '';
 function accessKey() {
-  const params = new URLSearchParams(location.search);
-  const given = params.get('cle');
+  const query = new URLSearchParams(location.search);
+  const fragment = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const given = fragment.get('cle') || query.get('cle');
   if (given) {
     held = given;
     try { localStorage.setItem(KEY, given); } catch { /* kept for this page only */ }
-    params.delete('cle');
-    history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
+    query.delete('cle'); fragment.delete('cle');
+    history.replaceState(null, '', location.pathname + (query.toString() ? '?' + query : '') + (fragment.toString() ? '#' + fragment : ''));
   }
   try { return held || localStorage.getItem(KEY) || ''; } catch { return held; }
 }
