@@ -25,6 +25,10 @@
     "wafaCity": {
       "type": "string",
       "description": "The city the Wafa Cash payment is sent to (empty: Sfax)"
+    },
+    "pdfFiles": {
+      "type": "object",
+      "description": "The books sold as PDF: for each product id, its file in the app's private storage ({ uri, name, size, at }), uploaded in the admin's settings"
     }
   },
   "rls": {

@@ -29,6 +29,26 @@ export async function call(name, body, { auth = false, timeout = 25000 } = {}) {
   }
 }
 
+// A file into the app's private storage (Base44's UploadPrivateFile, the route its own SDK posts to), with Rayda's
+// sign-in: a book's PDF, from the admin's settings (20 December 2026). Never throws: { ok, uri } or { ok: false, status }.
+export async function uploadPrivateFile(file, { timeout = 600000 } = {}) {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeout) : null;
+  try {
+    const res = await fetch(base() + '/api/apps/' + encodeURIComponent(appId()) + '/integration-endpoints/Core/UploadPrivateFile', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + token(), 'X-App-Id': appId() }, body: form, signal: controller?.signal
+    });
+    const data = await res.json().catch(() => ({}));
+    return res.ok && data?.file_uri ? { ok: true, uri: String(data.file_uri) } : { ok: false, status: res.status };
+  } catch {
+    return { ok: false, status: 0 };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 // ---- Rayda's sign-in, through Base44 (the same routes Base44's own sign-in pages use).
 // Back from Google, Base44 brings the token in the address: keep it and take it out of the address.
 export function takeTokenFromAddress() {

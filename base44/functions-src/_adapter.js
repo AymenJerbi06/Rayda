@@ -174,10 +174,13 @@ function channels(base44) {
   return {
     relay: relayChannel(),
     email: {
-      // Rayda's messages (`mail`) in the shop's layout (17 December 2026); the clients' e-mails as lines of text.
-      async send(to, subject, body, { rtl = false, mail } = {}) {
-        const html = mail ? layout.raydaMail(mail) : rtl ? '<div dir="rtl" style="text-align:right">' + asHtml(body) + '</div>' : asHtml(body);
-        await base44.asServiceRole.integrations.Core.SendEmail({ to, subject: String(subject ?? '').replace(/[\r\n]+/g, ' '), body: html });
+      // Rayda's messages (`mail`) in the shop's layout (17 December 2026); the clients' e-mails as lines of text, except
+      // the PDF a client bought (20 December 2026), laid out by base44/server/mail.js (`html`, with its text version).
+      async send(to, subject, body, { rtl = false, mail, html: laidOut } = {}) {
+        const html = laidOut || (mail ? layout.raydaMail(mail) : rtl ? '<div dir="rtl" style="text-align:right">' + asHtml(body) + '</div>' : asHtml(body));
+        const message = { to, subject: String(subject ?? '').replace(/[\r\n]+/g, ' '), body: html };
+        if (laidOut && body) message.text = String(body);
+        await base44.asServiceRole.integrations.Core.SendEmail(message);
         return { ok: true };
       }
     }

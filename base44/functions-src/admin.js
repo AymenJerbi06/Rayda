@@ -1,8 +1,8 @@
 // ---- « admin »: Rayda only. Her Base44 login (role admin) travels with each request from the admin pages.
 // POST { action, ... }: me · orders · orderStatus · catalog · stock · addProduct · removeProduct · addBundle ·
-// removeBundle · promos · addPromo · promoActive · removePromo · settings · saveSettings · notifications · testNotify ·
-// coaching · saveCoaching · confirmBooking · cancelBooking · confirmWeek · courses · saveCourse · removeCourse
-// (base44/server/admin.js)
+// removeBundle · promos · addPromo · promoActive · removePromo · settings · saveSettings · savePdfFile · notifications ·
+// testNotify · pdfMail · sendPdf · coaching · saveCoaching · confirmBooking · cancelBooking · confirmWeek · courses ·
+// saveCourse · removeCourse (base44/server/admin.js)
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const base44 = createClientFromRequest(req);
@@ -26,7 +26,11 @@ Deno.serve(async (req) => {
       lowStock: low => later(notifyRayda(base44, db, Object.assign(lowStockMessage(low), NOTES.stock(siteOrigin(req))))),
       // A coaching payment she has checked: the session is confirmed and the e-mails go out (the client, and the others
       // who asked for that time).
-      confirmSession: id => confirmSession(base44, db, id, siteOrigin(req), Date.now())
+      confirmSession: id => confirmSession(base44, db, id, siteOrigin(req), Date.now()),
+      // A client's PDF (20 December 2026): the links in her e-mail start with the site's address, and the e-mail is sent
+      // laid out (html) with its text version.
+      origin: siteOrigin(req),
+      sendMail: (to, subject, html, text) => channels(base44).email.send(to, subject, text, { html })
     });
     return json(result, result.ok === false ? 409 : 200);
   } catch (error) {

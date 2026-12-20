@@ -23,6 +23,9 @@ const ADMIN_PASSWORD = process.env.PREVIEW_PASSWORD || randomBytes(9).toString('
 
 /* ---------------------------------------------------------------- the stand-in for Base44 */
 const tables = {}; let n = 0; const mails = [];
+// The app's private storage (20 December 2026: a book's PDF, uploaded from the admin's settings): kept in memory, and
+// its signed addresses point back here (/__preview/files/…).
+const storedFiles = new Map();
 // Secrets for a preview, as JSON (PREVIEW_SECRETS='{"RELAIS_URL":"…","RELAIS_TOKEN":"…"}'), to try the agent's relay.
 const secretValues = JSON.parse(process.env.PREVIEW_SECRETS || '{}');
 const copy = v => (v == null ? v : JSON.parse(JSON.stringify(v)));
@@ -41,7 +44,14 @@ const entity = name => {
 globalThis.__b44 = {
   createClientFromRequest: req => ({
     auth: { me: async () => { if ((req.headers.get('authorization') || '') === 'Bearer ' + ADMIN_TOKEN) return ADMIN; throw new Error('401'); } },
-    asServiceRole: { entities: new Proxy({}, { get: (_, name) => entity(name) }), integrations: { Core: { SendEmail: async m => { mails.push(Object.assign({ at: new Date().toISOString() }, m)); console.log('[e-mail]', m.to, '·', m.subject); } } } }
+    asServiceRole: { entities: new Proxy({}, { get: (_, name) => entity(name) }), integrations: { Core: {
+      SendEmail: async m => { mails.push(Object.assign({ at: new Date().toISOString() }, m)); console.log('[e-mail]', m.to, '·', m.subject); },
+      CreateFileSignedUrl: async ({ file_uri, expires_in }) => {
+        if (!storedFiles.has(file_uri)) throw new Error('no such file');
+        if (expires_in != null && (expires_in < 60 || expires_in > 3600)) throw new Error('expires_in must be 60 to 3600');
+        return { signed_url: 'http://127.0.0.1:' + port + '/__preview/files/' + encodeURIComponent(file_uri) };
+      }
+    } } }
   }),
   secrets: { get: k => secretValues[k] },
   waitUntil: p => { p.catch(e => console.log('[after the answer]', e.message)); }
@@ -49,7 +59,7 @@ globalThis.__b44 = {
 globalThis.Deno = { serve: fn => fn };
 const work = mkdtempSync(path.join(tmpdir(), 'issolatej-preview-'));
 const handlers = {};
-for (const name of ['shop', 'admin', 'assistant', 'coaching', 'weeklyReport', 'agendaReminder', 'notifyWatchdog']) {
+for (const name of ['shop', 'admin', 'assistant', 'coaching', 'weeklyReport', 'agendaReminder', 'notifyWatchdog', 'livre']) {
   const src = readFileSync(path.join(root, 'base44/functions', name, 'entry.ts'), 'utf8')
     .replace('import { createClientFromRequest } from "npm:@base44/sdk";', 'const { createClientFromRequest } = globalThis.__b44;')
     .replace('import { secrets, waitUntil } from "base44:runtime";', 'const { secrets, waitUntil } = globalThis.__b44;')
@@ -88,9 +98,29 @@ const server = createServer(async (req, res) => {
       const chunks = []; for await (const c of req) chunks.push(c);
       const request = new Request(url.href, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) });
       const answer = await handlers[name](request);
-      res.writeHead(answer.status, { 'Content-Type': 'application/json' });
+      // The answer's own headers (a redirect's Location, a page's type), JSON when it names none.
+      const headers = Object.fromEntries(answer.headers.entries());
+      res.writeHead(answer.status, Object.assign({ 'Content-Type': 'application/json' }, headers));
       res.end(Buffer.from(await answer.arrayBuffer()));
       return;
+    }
+    // Base44's UploadPrivateFile, as the admin's settings page calls it with Rayda's sign-in.
+    if (/^\/api\/apps\/[^/]+\/integration-endpoints\/Core\/UploadPrivateFile$/.test(url.pathname) && req.method === 'POST') {
+      if ((req.headers.authorization || '') !== 'Bearer ' + ADMIN_TOKEN) { res.writeHead(401, { 'Content-Type': 'application/json' }); res.end('{"detail":"signed out"}'); return; }
+      const chunks = []; for await (const c of req) chunks.push(c);
+      const form = await new Request(url.href, { method: 'POST', headers: { 'content-type': req.headers['content-type'] || '' }, body: Buffer.concat(chunks) }).formData();
+      const upload = form.get('file');
+      if (!upload || typeof upload === 'string') { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end('{"detail":"file"}'); return; }
+      const uri = 'private/preview/' + randomBytes(6).toString('hex') + '/' + String(upload.name || 'file').replace(/[^\w.\- ]+/g, '_');
+      storedFiles.set(uri, { name: upload.name, type: upload.type || 'application/octet-stream', bytes: Buffer.from(await upload.arrayBuffer()) });
+      console.log('[file]', uri, storedFiles.get(uri).bytes.length, 'bytes');
+      res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ file_uri: uri })); return;
+    }
+    if (url.pathname.startsWith('/__preview/files/')) {
+      const stored = storedFiles.get(decodeURIComponent(url.pathname.slice('/__preview/files/'.length)));
+      if (!stored) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'Content-Type': stored.type, 'Content-Length': stored.bytes.length, 'Content-Disposition': 'inline; filename="' + String(stored.name).replace(/"/g, '') + '"' });
+      res.end(stored.bytes); return;
     }
     // Base44's sign-in routes, as the admin uses them.
     if (/^\/api\/apps\/[^/]+\/auth\/login$/.test(url.pathname) && req.method === 'POST') {

@@ -147,3 +147,24 @@ button.g-button.a-full{width:100%;justify-content:center}
 
 /* The admin shows only once its own link is in this browser (src/admin-api.js, 17 December 2026). */
 html:not(.a-open) body{visibility:hidden}
+
+/* Books sold as PDF (20 December 2026): the files in the settings, the send block in an order, the e-mail's preview */
+.a-pdf-list{display:grid;gap:12px}
+.a-pdf-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:#fbf8f3}
+.a-pdf-row .a-note{max-width:520px}
+.a-file-btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;min-height:44px}
+.a-file-btn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.a-file-btn.is-busy{opacity:.7;pointer-events:none}
+.a-btn-small{padding:10px 16px;font:700 12.5px/1.1 var(--sans);min-height:40px}
+.a-btn-forest{background:var(--forest);color:var(--paper);border:1px solid var(--forest);border-radius:999px;cursor:pointer}
+.a-btn-forest:hover{filter:brightness(1.12)}
+.a-btn-forest.is-armed{background:#8a3a2f;border-color:#8a3a2f}
+.a-btn-forest:disabled{opacity:.65;cursor:default}
+.a-pdf-send{margin-top:10px;display:grid;gap:6px;justify-items:start}
+.a-pdf-actions{display:flex;flex-wrap:wrap;gap:8px}
+.a-pdf-note{color:var(--forest);font-weight:600}
+.a-mail-view{position:fixed;inset:0;z-index:60;background:rgba(18,30,25,.55);display:flex;align-items:center;justify-content:center;padding:14px}
+.a-mail-box{background:var(--paper);border-radius:20px;width:min(700px,100%);max-height:94vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px -20px #0009}
+.a-mail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);font-size:13.5px;line-height:1.5;word-break:break-word}
+.a-mail-box iframe{flex:1;width:100%;min-height:62vh;border:0;background:#ece6de}
+.a-mail-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line)}

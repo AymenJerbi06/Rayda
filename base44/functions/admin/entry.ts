@@ -647,7 +647,121 @@ function raydaMail({ subject = '', body = '', note = '' } = {}) {
     `</table></td></tr></table></div>`;
 }
 
-return { mailLines, raydaMail };
+// ---------------------------------------------------------------- the client's PDF (20 December 2026)
+// The e-mail a client gets with the PDF she bought, sent by Rayda from the admin's orders: the shop's layout, in the
+// language she ordered in, a button that downloads each book, then her order (number, the book, total, payment, her
+// name and phone, her e-mail). Every value comes from the order the site saved and is written out as text; the only
+// links are the download addresses the server made for this order.
+const PDF_WORDS = {
+  fr: {
+    dir: 'ltr', brand: 'LA BOUTIQUE DE RAYDA', label: 'Votre livre en PDF',
+    subject: (book, number) => 'Votre livre ' + book + ' en PDF — commande ' + number,
+    title: book => 'Votre livre ' + book + ' est prêt',
+    titleMany: 'Vos livres sont prêts',
+    hello: first => (first ? 'Bonjour ' + first + ',' : 'Bonjour,'),
+    intro: 'Merci pour votre commande. Votre livre vous attend : appuyez sur le bouton pour le télécharger.',
+    introMany: 'Merci pour votre commande. Vos livres vous attendent : appuyez sur chaque bouton pour les télécharger.',
+    button: 'Télécharger mon livre (PDF)', buttonOf: name => 'Télécharger ' + name + ' (PDF)',
+    file: size => 'Fichier PDF' + (size ? ' · ' + (Math.round(size / 104857.6) / 10).toString().replace('.', ',') + ' Mo' : ''),
+    keep: 'Enregistrez-le sur votre téléphone ou votre ordinateur : vous pourrez l’ouvrir à tout moment, et l’imprimer si vous le souhaitez. Ce lien reste le vôtre : vous pourrez y revenir plus tard.',
+    order: 'Votre commande', number: 'Commande', format: 'PDF', qty: 'Quantité', total: 'Total', client: 'Cliente', email: 'E-mail',
+    pay: { wafacash: 'Paiement : Wafa Cash', paid_online: 'Paiement : en ligne', cash_on_delivery: 'Paiement à la livraison' },
+    help: 'Une question ? Écrivez à Rayda depuis la page Contact du site : une réponse à cet e-mail ne lui parvient pas.',
+    contact: 'Écrire à Rayda', foot: 'Envoyé par la boutique issolatej.com.',
+    money: n => n + ' TND'
+  },
+  ar: {
+    dir: 'rtl', brand: 'متجر رايدا', label: 'كتابك بصيغة PDF',
+    subject: (book, number) => 'كتابك ' + book + ' بصيغة PDF — الطلب ' + number,
+    title: book => 'كتابك ' + book + ' جاهز',
+    titleMany: 'كتبك جاهزة',
+    hello: first => (first ? 'مرحبًا ' + first + '،' : 'مرحبًا،'),
+    intro: 'شكرًا على طلبك. كتابك في انتظارك: اضغط على الزر لتحميله.',
+    introMany: 'شكرًا على طلبك. كتبك في انتظارك: اضغط على كل زر لتحميلها.',
+    button: 'تحميل كتابي (PDF)', buttonOf: name => 'تحميل ' + name + ' (PDF)',
+    file: size => 'ملف PDF' + (size ? ' · ' + (Math.round(size / 104857.6) / 10) + ' ميغابايت' : ''),
+    keep: 'احفظه في هاتفك أو حاسوبك: يمكنك فتحه متى شئت، وطباعته إن رغبت. يبقى هذا الرابط لك، ويمكنك العودة إليه لاحقًا.',
+    order: 'طلبك', number: 'رقم الطلب', format: 'PDF', qty: 'الكمية', total: 'المجموع', client: 'الطلب باسم', email: 'البريد الإلكتروني',
+    pay: { wafacash: 'الدفع: وفا كاش', paid_online: 'الدفع: عبر الإنترنت', cash_on_delivery: 'الدفع عند الاستلام' },
+    help: 'لأي سؤال، راسلوا رايدا من صفحة التواصل في الموقع: الرد على هذا البريد لا يصلها.',
+    contact: 'راسلوا رايدا', foot: 'أُرسل من متجر issolatej.com.',
+    money: n => n + ' د.ت'
+  }
+};
+const firstName = name => String(name ?? '').trim().split(/\s+/)[0] || '';
+const bookName = (item, lang) => (lang === 'ar' && item.nameAr ? item.nameAr : item.name || item.productId || '');
+// The book's name as a title: « Livre « Tajalliyati 2027 » » reads « Tajalliyati 2027 » after « Votre livre »
+// (in Arabic «تجلياتي 2027», without the spaces).
+const bookTitle = (item, lang) => {
+  const name = bookName(item, lang);
+  const inner = /«\s*([^»]+?)\s*»/.exec(name);
+  // Kept on one line (non-breaking spaces), as French typography wants inside « ».
+  return inner ? (lang === 'ar' ? '«' + inner[1] + '»' : '«\u00a0' + inner[1].replace(/ /g, '\u00a0') + '\u00a0»') : name;
+};
+
+// { subject, html, text } for an order and its books: [{ item, link, size }] (item: the order's line, with nameAr).
+function pdfMail({ order = {}, books = [], lang = 'fr', origin = '' } = {}) {
+  const W = PDF_WORDS[lang === 'ar' ? 'ar' : 'fr'];
+  const rtl = W.dir === 'rtl', align = rtl ? 'right' : 'left', end = rtl ? 'left' : 'right';
+  const one = books.length === 1;
+  const subject = W.subject(one ? bookTitle(books[0].item, lang) : books.map(b => bookTitle(b.item, lang)).join(', '), String(order.number || ''));
+  const title = one ? W.title(bookTitle(books[0].item, lang)) : W.titleMany;
+  const contactUrl = origin ? origin + (rtl ? '/ar/contact/' : '/contact/') : '';
+  const safeLink = url => (/^https?:\/\/[^\s"'<>]+$/.test(url) ? url : '');
+  const button = (url, label) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto;"><tr><td align="center" style="background:${FOREST};${leaf(20)}">` +
+    `<a href="${esc(url)}" style="display:inline-block;padding:16px 26px;${font(16, { weight: 700, line: 1.25, color: CREAM })}text-decoration:none;">${esc(label)}</a></td></tr></table>`;
+  const downloads = books.map(b => {
+    const url = safeLink(b.link);
+    return `<div style="margin-top:20px;text-align:center;">${url ? button(url, one ? W.button : W.buttonOf(bookTitle(b.item, lang))) : ''}` +
+      `<div style="${font(12, { color: MUTED, line: 1.4 })}margin-top:8px;">${esc(W.file(b.size))}</div></div>`;
+  }).join('');
+  const total = order.total != null ? W.money(order.total) : '';
+  const rows = books.map(({ item }) => `<tr><td style="padding:12px 0;border-bottom:1px solid ${LINE};vertical-align:top;text-align:${align};">` +
+    `<div style="${font(15, { weight: 600, line: 1.35 })}">${esc(bookName(item, lang))}</div>` +
+    `<div style="${font(13, { color: MUTED, line: 1.4 })}margin-top:3px;">${esc(W.format + ' — ' + W.qty + (rtl ? ': ' : ' : ') + (item.qty || 1))}</div></td>` +
+    `<td align="${end}" style="padding:12px 0;padding-${rtl ? 'right' : 'left'}:14px;border-bottom:1px solid ${LINE};vertical-align:top;white-space:nowrap;${font(15, { weight: 600, line: 1.35 })}">${esc(item.price != null ? W.money(item.price * (item.qty || 1)) : '')}</td></tr>`).join('');
+  const totalRow = total ? `<tr><td style="padding:14px 0 0;text-align:${align};${font(15, { weight: 600 })}">${esc(W.total)}</td><td align="${end}" style="padding:14px 0 0;white-space:nowrap;${font(24, { family: SERIF, line: 1.1, color: FOREST })}">${esc(total)}</td></tr>` : '';
+  const pay = W.pay[order.payment] || '';
+  // A detail's value arrives written out already (valueHtml): the phone and the e-mail stay left to right in Arabic too.
+  const detail = (label, valueHtml) => `<tr><td style="padding:10px 0;border-bottom:1px solid ${LINE};text-align:${align};">` +
+    `<div style="${font(12, { color: MUTED, line: 1.3 })}">${esc(label)}</div><div style="${font(15, { line: 1.45 })}margin-top:2px;">${valueHtml}</div></td></tr>`;
+  const ltr = value => `<span dir="ltr" style="unicode-bidi:embed;">${esc(value)}</span>`;
+  const name = String(order.name || '').trim(), phone = String(order.phone || '').trim();
+  const clientLine = [name, phone].filter(Boolean).join(' · ');
+  const clientHtml = [name ? `<span dir="auto">${esc(name)}</span>` : '', phone ? ltr(phone) : ''].filter(Boolean).join(' · ');
+  const details = detail(W.number, ltr(String(order.number || ''))) + (clientLine ? detail(W.client, clientHtml) : '') + (order.email ? detail(W.email, ltr(String(order.email))) : '');
+  const help = `<div style="margin-top:24px;background:${CREAM};${leaf(20)}padding:18px;text-align:${align};"><div style="${font(14, { line: 1.55 })}">${esc(W.help)}</div>` +
+    (contactUrl ? `<div style="margin-top:10px;"><a href="${esc(contactUrl)}" style="${font(14, { weight: 600, color: FOREST })}text-decoration:underline;">${esc(W.contact)}</a></div>` : '') + '</div>';
+  const html = `<div lang="${lang === 'ar' ? 'ar' : 'fr'}" dir="${W.dir}" style="margin:0;padding:0;background:${CREAM};">` +
+    `<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:${CREAM};">${esc(title)}</div>` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${CREAM};border-collapse:collapse;"><tr><td align="center" style="padding:22px 12px 26px;">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;border-collapse:separate;">` +
+    `<tr><td style="background:${FOREST};border-radius:${rtl ? '8px 30px 0 0' : '30px 8px 0 0'};padding:24px 26px 0;text-align:${align};">` +
+    `<div style="${font(24, { family: SERIF, line: 1, color: CREAM })}">Issolatej</div>` +
+    `<div style="${font(11, { weight: 600, line: 1.3, color: SAGE })}letter-spacing:${rtl ? '0' : '.14em'};margin-top:6px;">${esc(W.brand)}</div></td></tr>` +
+    `<tr><td style="background:${FOREST};padding:22px 26px 28px;text-align:${align};">` +
+    `<div><span style="display:inline-block;background:${SAGE};${leaf(12)}padding:6px 12px;${font(12, { weight: 600, line: 1.2, color: FOREST })}">${esc(W.label)}</span></div>` +
+    `<div style="${font(28, { family: SERIF, line: 1.2, color: PAPER })}margin-top:12px;">${esc(title)}</div></td></tr>` +
+    `<tr><td style="background:${PAPER};border-radius:${rtl ? '0 0 8px 30px' : '0 0 30px 8px'};padding:26px 26px 26px;text-align:${align};">` +
+    `<div style="${font(16, { weight: 600, line: 1.5 })}" dir="auto">${esc(W.hello(firstName(order.name)))}</div>` +
+    `<div style="${font(15, { line: 1.6 })}margin-top:8px;">${esc(one ? W.intro : W.introMany)}</div>` +
+    downloads +
+    `<div style="${font(13, { color: MUTED, line: 1.55 })}margin-top:16px;">${esc(W.keep)}</div>` +
+    `<div style="margin-top:26px;${font(12, { weight: 600, color: MUTED, line: 1.3 })}letter-spacing:${rtl ? '0' : '.08em'};">${esc(rtl ? W.order : W.order.toUpperCase())}</div>` +
+    `<div style="margin-top:4px;">${table(rows + totalRow)}</div>` +
+    (pay ? `<div style="margin-top:18px;background:#e6efe0;${leaf(16)}padding:13px 16px;${font(14, { weight: 600, line: 1.4 })}">${esc(pay)}</div>` : '') +
+    `<div style="margin-top:8px;">${table(details)}</div>` + help + `</td></tr>` +
+    `<tr><td style="padding:16px 10px 0;text-align:center;${font(12, { color: MUTED })}">${esc(W.foot)}</td></tr>` +
+    `</table></td></tr></table></div>`;
+  const text = [W.hello(firstName(order.name)), '', one ? W.intro : W.introMany, '']
+    .concat(books.map(b => (one ? W.button : W.buttonOf(bookTitle(b.item, lang))) + ' : ' + b.link))
+    .concat(['', W.keep, '', W.number + ' : ' + (order.number || ''), books.map(({ item }) => bookName(item, lang) + ' — ' + W.format + ' × ' + (item.qty || 1)).join('\n'),
+      total ? W.total + ' : ' + total : '', pay, clientLine ? W.client + ' : ' + clientLine : '', order.email ? W.email + ' : ' + order.email : '', '', W.help + (contactUrl ? ' ' + contactUrl : '')])
+    .filter(line => line !== undefined).join('\n');
+  return { subject, html, text };
+}
+
+return { mailLines, raydaMail, pdfMail };
 })();
 
 __mods["base44/server/notify.js"] = (() => {
@@ -1346,6 +1460,7 @@ __mods["base44/server/admin.js"] = (() => {
 // agenda and the courses. The function checks her Base44 login (role admin) before anything here runs; this file
 // only reads and writes the records, over the same `db` interface as the shop and the coaching:
 //   list · get · create · update · updateWhere · remove(entity, id)
+const { pdfMail } = __mods["base44/server/mail.js"];
 const { setOrderStatus, wafaOf } = __mods["base44/server/shop.js"];
 const { cancel: cancelBooking, confirmWeek } = __mods["base44/server/coaching.js"];
 const text = (value, max) => String(value ?? '').trim().slice(0, max);
@@ -1377,12 +1492,63 @@ async function setStock(db, productId, stock, soldOut) {
 // Only what the coaching pages read; anything else sent is ignored.
 const COACHING_FIELDS = ['sessions', 'weekly', 'exceptions', 'stepMinutes', 'bufferMinutes', 'minNoticeHours', 'horizonDays', 'confirmWeeks'];
 
-const settingsView = s => ({ deliveryFee: s.deliveryFee ?? 7, backupEmail: s.backupEmail || '', notifyAgent: s.notifyAgent !== false, wafa: wafaOf(s), wafaName: s.wafaName || '', wafaCity: s.wafaCity || '' });
+// Books sold as PDF (20 December 2026; Aymen: « she wants to send a pdf version of tajaliyati to … make the sending
+// email beautiful too and has the order details »). Rayda uploads each book's file once, in the settings, to the app's
+// private storage; from an order she then sends it in one tap. The client's e-mail carries a link made for that order
+// (a key of 128 random bits), which the « livre » function turns into a fresh signed address of the file each time it
+// is opened (Base44's signed addresses last an hour at most). The file itself is never public.
+const PDF_FILES_MAX = 20;
+const pdfProducts = products => (products || []).filter(p => p && p.formatPrices && Object.prototype.hasOwnProperty.call(p.formatPrices, 'PDF'));
+// An order's PDFs: the lines saved as `digital` (books ordered as PDF), in their order; the « livre » link's `i` counts them.
+const digitalItems = order => (order?.items || []).filter(item => item && (item.digital || item.format === 'PDF'));
+const PDF_KEY = /^[a-f0-9]{32}$/;
+function newPdfKey() { return [...globalThis.crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); }
+const pdfLink = (origin, key, index = 0) => origin + '/functions/livre?k=' + key + (index ? '&i=' + index : '');
+// What the admin may see of the files: their names, sizes and dates, never where they are kept.
+const pdfFilesView = files => Object.fromEntries(Object.entries(files || {}).filter(([, f]) => f && f.uri).map(([id, f]) => [id, { name: f.name || '', size: f.size || 0, at: f.at || 0 }]));
+
+const settingsView = s => ({ deliveryFee: s.deliveryFee ?? 7, backupEmail: s.backupEmail || '', notifyAgent: s.notifyAgent !== false, wafa: wafaOf(s), wafaName: s.wafaName || '', wafaCity: s.wafaCity || '', pdfFiles: pdfFilesView(s.pdfFiles) });
+
+// The client's e-mail for an order's PDFs, ready to send, with the key its links carry (made and saved the first time).
+async function pdfMailFor(db, input, deps) {
+  const order = await db.get('Order', String(input.id || ''));
+  if (!order) return fail('missing');
+  if (order.status === 'Annulée') return fail('cancelled');
+  const items = digitalItems(order);
+  if (!items.length) return fail('no_pdf');
+  const email = text(order.email, 200).toLowerCase();
+  if (!isEmail(email)) return fail('email');
+  const files = ((await first(db, 'ShopSettings')) || {}).pdfFiles || {};
+  const missing = items.filter(item => !files[item.productId]?.uri);
+  if (missing.length) return { ok: false, reason: 'no_file', books: missing.map(item => item.name || item.productId) };
+  if (!deps.origin) return fail('unavailable');
+  let saved = order;
+  if (!PDF_KEY.test(String(order.pdfKey || ''))) saved = await db.update('Order', order.id, { pdfKey: newPdfKey() });
+  const names = Object.fromEntries((deps.products || []).map(p => [p.id, p.nameAr]));
+  const books = items.map((item, index) => ({ item: Object.assign({ nameAr: names[item.productId] }, item), link: pdfLink(deps.origin, saved.pdfKey, index), size: files[item.productId].size || 0 }));
+  const mail = pdfMail({ order: Object.assign({}, saved, { email }), books, lang: saved.lang === 'ar' ? 'ar' : 'fr', origin: deps.origin });
+  return { ok: true, order: saved, email, mail, check: pdfLink(deps.origin, saved.pdfKey, 0) };
+}
 
 async function handle(db, input, nowMs, deps = {}) {
   switch (input.action) {
     /* ---------------- orders */
     case 'orders': return { ok: true, orders: (await db.list('Order')).sort(newest) };
+    // An order's PDF e-mail: `pdfMail` shows it (and the link it carries, to try before sending), `sendPdf` sends it to
+    // the e-mail the client gave and notes when. Sending again sends the same links.
+    case 'pdfMail': {
+      const r = await pdfMailFor(db, input, deps);
+      if (!r.ok) return r;
+      return { ok: true, to: r.email, subject: r.mail.subject, html: r.mail.html, link: r.check };
+    }
+    case 'sendPdf': {
+      const r = await pdfMailFor(db, input, deps);
+      if (!r.ok) return r;
+      if (!deps.sendMail) return fail('unavailable');
+      try { await deps.sendMail(r.email, r.mail.subject, r.mail.html, r.mail.text); }
+      catch { return fail('send'); }
+      return { ok: true, order: await db.update('Order', r.order.id, { pdfSentAt: nowMs, pdfSentTo: r.email }) };
+    }
     case 'orderStatus': {
       const r = await setOrderStatus(db, String(input.id || ''), input.status, deps.products, nowMs);
       // Confirmed here rather than through her agent: the agent tells her what is running low.
@@ -1456,6 +1622,20 @@ async function handle(db, input, nowMs, deps = {}) {
       const saved = await saveOne(db, 'ShopSettings', data);
       return { ok: true, settings: settingsView(saved) };
     }
+    // A book's PDF, uploaded from the settings page to the app's private storage: where Base44 keeps it (`uri`), its
+    // name and size. Only for a piece sold as PDF; a new file replaces the old one for the links already sent too.
+    case 'savePdfFile': {
+      const productId = text(input.productId, 80);
+      if (!pdfProducts(deps.products).some(p => p.id === productId)) return fail('product');
+      const uri = text(input.uri, 500);
+      if (!uri || /^https?:/i.test(uri) || /[\r\n<>"]/.test(uri)) return fail('file');
+      const s = (await first(db, 'ShopSettings')) || {};
+      const files = Object.assign({}, s.pdfFiles || {});
+      files[productId] = { uri, name: text(input.name, 160) || 'livre.pdf', size: whole(input.size) || 0, at: nowMs };
+      if (Object.keys(files).length > PDF_FILES_MAX) return fail('file');
+      const saved = await saveOne(db, 'ShopSettings', { pdfFiles: files });
+      return { ok: true, settings: settingsView(saved) };
+    }
     case 'notifications': {
       if (deps.confirmRelayed) { try { await deps.confirmRelayed(); } catch { /* the list still shows */ } }
       return { ok: true, notifications: (await db.list('Notification')).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 100) };
@@ -1516,7 +1696,7 @@ async function handle(db, input, nowMs, deps = {}) {
   }
 }
 
-return { setStock, handle };
+return { setStock, pdfProducts, digitalItems, PDF_KEY, newPdfKey, pdfLink, handle };
 })();
 
 __mods["base44/server/stats.js"] = (() => {
@@ -1886,7 +2066,7 @@ async function handle(db, catalog, input, nowMs) {
 return { ACTIONS, handle };
 })();
 
-const CATALOG = [{"id":"bracelet-bazi","name":"Bracelet BaZi sur mesure","custom":true,"price":{"min":180,"max":180,"currency":"TND","confirmationRequired":false},"options":{"variant":["Composition sur mesure"]},"availability":"made-to-order"},{"id":"collier-bazi","name":"Collier BaZi complet","custom":true,"price":{"min":320,"max":320,"currency":"TND","confirmationRequired":false},"options":{"variant":["Composition sur mesure"]},"availability":"made-to-order"},{"id":"bracelet-amour","name":"Bracelet Énergie Amour","custom":false,"price":{"min":100,"max":100,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-pierre","name":"Porte-clés BaZi","custom":true,"price":{"min":200,"max":200,"currency":"TND","confirmationRequired":false},"options":{},"availability":"made-to-order"},{"id":"portefeuille-hafidha","name":"Portefeuille Hafidha El Mel","custom":true,"price":{"min":120,"max":120,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"carte-million-dollar","name":"Carte Million Dollar dorée","custom":false,"price":{"min":45,"max":50,"currency":"TND","confirmationRequired":false},"variantPrices":{"Petite · 16 × 5,5 cm":45,"Grande · 19 × 6 cm":50},"options":{"variant":["Petite · 16 × 5,5 cm","Grande · 19 × 6 cm"]},"availability":"quote"},{"id":"billet-cash","name":"Le Cash","custom":false,"price":{"min":20,"max":20,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"decor-abondance","name":"Décor Abondance doré","custom":false,"price":{"min":60,"max":60,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"cle-de-vie","name":"Clé de Vie dorée · Ankh","custom":false,"price":{"min":70,"max":70,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"fleur-de-vie","name":"Décor Fleur de Vie dorée","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"pendentif-voiture-fleur","name":"Pendentif voiture · Fleur de Vie","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"pendentif-voiture-ankh","name":"Pendentif voiture · Clé de Vie","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"livre-tajalliyati-2027","name":"Livre « Tajalliyati 2027 »","custom":false,"price":{"min":60,"max":60,"currency":"TND","confirmationRequired":false},"formatPrices":{"PDF":50},"options":{"format":["Livre imprimé","PDF"]},"availability":"quote"},{"id":"livre-excellence","name":"Livre « Votre excellence est votre choix »","custom":false,"student":true,"price":{"min":35,"max":45,"currency":"TND","confirmationRequired":false},"variantPrices":{"Primaire":35,"Collège et lycée":42,"Baccalauréat":45},"options":{"variant":["Primaire","Collège et lycée","Baccalauréat"]},"availability":"quote"},{"id":"accessoires-apprentissage","name":"Accessoires Énergie d’apprentissage","custom":true,"price":{"min":100,"max":130,"currency":"TND","confirmationRequired":false},"variantPrices":{"Bracelet":100,"Collier sur cordon":100,"Collier sur chaîne dorée":130},"options":{"variant":["Bracelet","Collier sur cordon","Collier sur chaîne dorée"]},"availability":"made-to-order"},{"id":"bouteille-verre","name":"Bouteille d’eau en verre","custom":false,"price":{"min":55,"max":55,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"collier-cle","name":"Collier Clé","custom":false,"price":{"min":45,"max":55,"currency":"TND","confirmationRequired":false},"variantPrices":{"Collier standard":45,"Collier long":55},"options":{"variant":["Collier standard","Collier long"]},"availability":"quote"},{"id":"pieces-feng-shui","name":"Pièces chinoises Feng Shui","custom":false,"price":{"min":45,"max":45,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"grenouille-fortune","name":"Grenouille de la fortune","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"trophee-amour","name":"Trophée d’Amour","custom":false,"price":{"min":115,"max":115,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"bouteille-amour","name":"Bouteille de l’Amour","custom":false,"price":{"min":55,"max":55,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-amour","name":"Porte-clés Amour","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-chance","name":"Porte-clés Chance","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-voyage","name":"Porte-clés Voyage","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-protection","name":"Porte-clés Protection","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"}];
+const CATALOG = [{"id":"bracelet-bazi","name":"Bracelet BaZi sur mesure","nameAr":"سوار BaZi حسب الطلب","custom":true,"price":{"min":180,"max":180,"currency":"TND","confirmationRequired":false},"options":{"variant":["Composition sur mesure"]},"availability":"made-to-order"},{"id":"collier-bazi","name":"Collier BaZi complet","nameAr":"قلادة BaZi كاملة","custom":true,"price":{"min":320,"max":320,"currency":"TND","confirmationRequired":false},"options":{"variant":["Composition sur mesure"]},"availability":"made-to-order"},{"id":"bracelet-amour","name":"Bracelet Énergie Amour","nameAr":"سوار طاقة الحب","custom":false,"price":{"min":100,"max":100,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-pierre","name":"Porte-clés BaZi","nameAr":"حامل مفاتيح بازي","custom":true,"price":{"min":200,"max":200,"currency":"TND","confirmationRequired":false},"options":{},"availability":"made-to-order"},{"id":"portefeuille-hafidha","name":"Portefeuille Hafidha El Mel","nameAr":"حافظة المال","custom":true,"price":{"min":120,"max":120,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"carte-million-dollar","name":"Carte Million Dollar dorée","nameAr":"بطاقة مليون دولار الذهبية","custom":false,"price":{"min":45,"max":50,"currency":"TND","confirmationRequired":false},"variantPrices":{"Petite · 16 × 5,5 cm":45,"Grande · 19 × 6 cm":50},"options":{"variant":["Petite · 16 × 5,5 cm","Grande · 19 × 6 cm"]},"availability":"quote"},{"id":"billet-cash","name":"Le Cash","nameAr":"الكاش","custom":false,"price":{"min":20,"max":20,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"decor-abondance","name":"Décor Abondance doré","nameAr":"ديكور الوفرة الذهبي","custom":false,"price":{"min":60,"max":60,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"cle-de-vie","name":"Clé de Vie dorée · Ankh","nameAr":"مفتاح الحياة الذهبي · عنخ","custom":false,"price":{"min":70,"max":70,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"fleur-de-vie","name":"Décor Fleur de Vie dorée","nameAr":"ديكور زهرة الحياة الذهبي","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"pendentif-voiture-fleur","name":"Pendentif voiture · Fleur de Vie","nameAr":"ميدالية سيارة · زهرة الحياة","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"pendentif-voiture-ankh","name":"Pendentif voiture · Clé de Vie","nameAr":"ميدالية سيارة · مفتاح الحياة","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"livre-tajalliyati-2027","name":"Livre « Tajalliyati 2027 »","nameAr":"كتاب «تجلياتي 2027»","custom":false,"price":{"min":60,"max":60,"currency":"TND","confirmationRequired":false},"formatPrices":{"PDF":50},"options":{"format":["Livre imprimé","PDF"]},"availability":"quote"},{"id":"livre-excellence","name":"Livre « Votre excellence est votre choix »","nameAr":"كتاب «تألقك هو اختيارك»","custom":false,"student":true,"price":{"min":35,"max":45,"currency":"TND","confirmationRequired":false},"variantPrices":{"Primaire":35,"Collège et lycée":42,"Baccalauréat":45},"options":{"variant":["Primaire","Collège et lycée","Baccalauréat"]},"availability":"quote"},{"id":"accessoires-apprentissage","name":"Accessoires Énergie d’apprentissage","nameAr":"أكسسوارات تفعيل طاقة التعلم","custom":true,"price":{"min":100,"max":130,"currency":"TND","confirmationRequired":false},"variantPrices":{"Bracelet":100,"Collier sur cordon":100,"Collier sur chaîne dorée":130},"options":{"variant":["Bracelet","Collier sur cordon","Collier sur chaîne dorée"]},"availability":"made-to-order"},{"id":"bouteille-verre","name":"Bouteille d’eau en verre","nameAr":"قارورة ماء من البلور","custom":false,"price":{"min":55,"max":55,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"collier-cle","name":"Collier Clé","nameAr":"قلادة المفتاح","custom":false,"price":{"min":45,"max":55,"currency":"TND","confirmationRequired":false},"variantPrices":{"Collier standard":45,"Collier long":55},"options":{"variant":["Collier standard","Collier long"]},"availability":"quote"},{"id":"pieces-feng-shui","name":"Pièces chinoises Feng Shui","nameAr":"قطع نقدية صينية للفنج شوي","custom":false,"price":{"min":45,"max":45,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"grenouille-fortune","name":"Grenouille de la fortune","nameAr":"ضفدع المال","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"trophee-amour","name":"Trophée d’Amour","nameAr":"رمز الحب","custom":false,"price":{"min":115,"max":115,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"bouteille-amour","name":"Bouteille de l’Amour","nameAr":"قارورة الحب","custom":false,"price":{"min":55,"max":55,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-amour","name":"Porte-clés Amour","nameAr":"ميدالية الحب","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-chance","name":"Porte-clés Chance","nameAr":"ميدالية الحظ","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-voyage","name":"Porte-clés Voyage","nameAr":"ميدالية السفر","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-protection","name":"Porte-clés Protection","nameAr":"ميدالية الحماية","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"}];
 
 // ---- Base44 glue, shared by every function
 // The `db` interface the rules expect, on Base44's entities with the service role (the functions check who may do
@@ -2064,10 +2244,13 @@ function channels(base44) {
   return {
     relay: relayChannel(),
     email: {
-      // Rayda's messages (`mail`) in the shop's layout (17 December 2026); the clients' e-mails as lines of text.
-      async send(to, subject, body, { rtl = false, mail } = {}) {
-        const html = mail ? layout.raydaMail(mail) : rtl ? '<div dir="rtl" style="text-align:right">' + asHtml(body) + '</div>' : asHtml(body);
-        await base44.asServiceRole.integrations.Core.SendEmail({ to, subject: String(subject ?? '').replace(/[\r\n]+/g, ' '), body: html });
+      // Rayda's messages (`mail`) in the shop's layout (17 December 2026); the clients' e-mails as lines of text, except
+      // the PDF a client bought (20 December 2026), laid out by base44/server/mail.js (`html`, with its text version).
+      async send(to, subject, body, { rtl = false, mail, html: laidOut } = {}) {
+        const html = laidOut || (mail ? layout.raydaMail(mail) : rtl ? '<div dir="rtl" style="text-align:right">' + asHtml(body) + '</div>' : asHtml(body));
+        const message = { to, subject: String(subject ?? '').replace(/[\r\n]+/g, ' '), body: html };
+        if (laidOut && body) message.text = String(body);
+        await base44.asServiceRole.integrations.Core.SendEmail(message);
         return { ok: true };
       }
     }
@@ -2158,9 +2341,9 @@ async function confirmSession(base44, db, id, origin, nowMs) {
 
 // ---- « admin »: Rayda only. Her Base44 login (role admin) travels with each request from the admin pages.
 // POST { action, ... }: me · orders · orderStatus · catalog · stock · addProduct · removeProduct · addBundle ·
-// removeBundle · promos · addPromo · promoActive · removePromo · settings · saveSettings · notifications · testNotify ·
-// coaching · saveCoaching · confirmBooking · cancelBooking · confirmWeek · courses · saveCourse · removeCourse
-// (base44/server/admin.js)
+// removeBundle · promos · addPromo · promoActive · removePromo · settings · saveSettings · savePdfFile · notifications ·
+// testNotify · pdfMail · sendPdf · coaching · saveCoaching · confirmBooking · cancelBooking · confirmWeek · courses ·
+// saveCourse · removeCourse (base44/server/admin.js)
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const base44 = createClientFromRequest(req);
@@ -2184,7 +2367,11 @@ Deno.serve(async (req) => {
       lowStock: low => later(notifyRayda(base44, db, Object.assign(lowStockMessage(low), NOTES.stock(siteOrigin(req))))),
       // A coaching payment she has checked: the session is confirmed and the e-mails go out (the client, and the others
       // who asked for that time).
-      confirmSession: id => confirmSession(base44, db, id, siteOrigin(req), Date.now())
+      confirmSession: id => confirmSession(base44, db, id, siteOrigin(req), Date.now()),
+      // A client's PDF (20 December 2026): the links in her e-mail start with the site's address, and the e-mail is sent
+      // laid out (html) with its text version.
+      origin: siteOrigin(req),
+      sendMail: (to, subject, html, text) => channels(base44).email.send(to, subject, text, { html })
     });
     return json(result, result.ok === false ? 409 : 200);
   } catch (error) {

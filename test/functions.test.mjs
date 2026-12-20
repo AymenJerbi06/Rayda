@@ -39,7 +39,15 @@ globalThis.__b44 = {
         throw new Error('401');
       }
     },
-    asServiceRole: { entities: new Proxy({}, { get: (_, name) => entity(name) }), integrations: { Core: { SendEmail: async m => { if (secretValues.EMAIL_DOWN) throw new Error('email down'); mails.push(m); } } } }
+    asServiceRole: { entities: new Proxy({}, { get: (_, name) => entity(name) }), integrations: { Core: {
+      SendEmail: async m => { if (secretValues.EMAIL_DOWN) throw new Error('email down'); mails.push(m); },
+      // Base44's signed addresses of private files last 60 to 3600 seconds.
+      CreateFileSignedUrl: async ({ file_uri, expires_in }) => {
+        if (!String(file_uri).startsWith('private/')) throw new Error('not a private file');
+        if (expires_in != null && (expires_in < 60 || expires_in > 3600)) throw new Error('expires_in must be 60 to 3600');
+        return { signed_url: 'https://storage.example/signed/' + encodeURIComponent(file_uri) + '?exp=' + (expires_in || 300) };
+      }
+    } } }
   }),
   secrets: { get: k => secretValues[k] },
   waitUntil: p => { background.push(p); }
@@ -48,7 +56,7 @@ const settle = async () => { while (background.length) await Promise.all(backgro
 const handlers = {};
 globalThis.Deno = { serve: fn => fn };
 const dir = mkdtempSync(path.join(tmpdir(), 'b44-'));
-for (const name of ['shop', 'admin', 'assistant', 'coaching', 'weeklyReport', 'agendaReminder', 'notifyWatchdog']) {
+for (const name of ['shop', 'admin', 'assistant', 'coaching', 'weeklyReport', 'agendaReminder', 'notifyWatchdog', 'livre']) {
   const src = readFileSync(new URL(`../base44/functions/${name}/entry.ts`, import.meta.url), 'utf8')
     .replace('import { createClientFromRequest } from "npm:@base44/sdk";', 'const { createClientFromRequest } = globalThis.__b44;')
     .replace('import { secrets, waitUntil } from "base44:runtime";', 'const { secrets, waitUntil } = globalThis.__b44;')
@@ -403,7 +411,7 @@ await check('admin: a promo code, refused twice under the same name', async () =
 await check('admin: settings check the backup e-mail and the delivery fee', async () => {
   assert.equal((await admin({ action: 'saveSettings', backupEmail: 'pas-un-email' })).body.reason, 'backupEmail');
   const r = await admin({ action: 'saveSettings', deliveryFee: 8, backupEmail: 'Backup@Example.tn' });
-  assert.deepEqual(r.body.settings, { deliveryFee: 8, backupEmail: 'backup@example.tn', notifyAgent: true, wafa: { name: 'Raida Ghrab', city: 'Sfax' }, wafaName: '', wafaCity: '' });
+  assert.deepEqual(r.body.settings, { deliveryFee: 8, backupEmail: 'backup@example.tn', notifyAgent: true, wafa: { name: 'Raida Ghrab', city: 'Sfax' }, wafaName: '', wafaCity: '', pdfFiles: {} });
   // Wafa Cash: the name and city a client sends to, shown by the checkout and the coaching (15 December).
   const wafa = await admin({ action: 'saveSettings', wafaName: '  Raida Ghrab  ', wafaCity: 'Sfax' });
   assert.deepEqual(wafa.body.settings.wafa, { name: 'Raida Ghrab', city: 'Sfax' });
@@ -907,6 +915,111 @@ await check('Base44\'s security check (15 December, third rescan): a form\'s tok
   assert.deepEqual(asks, [200, 200, 200, 200, 200, 409]);
   await settle();
   for (const b of tables.CoachingBooking.filter(b => b.date === day)) b.status = 'cancelled';
+});
+
+
+// ---------------------------------------------------------------- a client's PDF (20 December 2026)
+const getLivre = (query, method = 'GET', headers = {}) => handlers.livre(new Request(site + '/functions/livre' + query, { method, headers }));
+async function pdfOrder(extra = {}) {
+  const res = await post('shop', Object.assign({ action: 'order', items: [{ productId: 'livre-tajalliyati-2027', quantity: 1, format: 'PDF' }], payment: 'wafacash', client: Object.assign({}, client, { name: 'Fatma guidara', email: 'Fatma.G@Example.fr' }), lang: 'fr' }, extra));
+  assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
+  await settle();
+  return tables.Order.at(-1);
+}
+
+await check('PDF: the book\'s file is saved for a piece sold as PDF only, and the admin sees its name and size, never where it is kept', async () => {
+  const bracelet = await admin({ action: 'savePdfFile', productId: 'bracelet-amour', uri: 'private/app/x.pdf', name: 'x.pdf', size: 10 });
+  assert.equal(bracelet.status, 409); assert.equal(bracelet.body.reason, 'product');
+  const web = await admin({ action: 'savePdfFile', productId: 'livre-tajalliyati-2027', uri: 'https://example.com/x.pdf', name: 'x.pdf', size: 10 });
+  assert.equal(web.status, 409); assert.equal(web.body.reason, 'file');
+  const anyone = await post('admin', { action: 'savePdfFile', productId: 'livre-tajalliyati-2027', uri: 'private/app/x.pdf' }, { 'x-test-user': '1' });
+  assert.equal(anyone.status, 403);
+});
+
+await check('PDF: Rayda sees the e-mail first, then sends it; the client gets the shop\'s layout with her order and a link that opens the book', async () => {
+  const order = await pdfOrder();
+  assert.equal(order.items[0].digital, true);
+  // No file yet: nothing can be sent.
+  const early = await admin({ action: 'sendPdf', id: order.id });
+  assert.equal(early.status, 409); assert.equal(early.body.reason, 'no_file');
+  const saved = await admin({ action: 'savePdfFile', productId: 'livre-tajalliyati-2027', uri: 'private/app/tajalliyati-2027.pdf', name: 'Tajalliyati 2027 - livre complet.pdf', size: 12500938 });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(Object.keys(saved.body.settings.pdfFiles), ['livre-tajalliyati-2027']);
+  assert.equal(saved.body.settings.pdfFiles['livre-tajalliyati-2027'].size, 12500938);
+  assert.ok(!JSON.stringify(saved.body.settings).includes('private/app'), 'where the file is kept stays on the server');
+  const before = mails.length;
+  const shown = await admin({ action: 'pdfMail', id: order.id });
+  assert.equal(shown.status, 200, JSON.stringify(shown.body));
+  assert.equal(mails.length, before, 'showing sends nothing');
+  const key = tables.Order.find(o => o.id === order.id).pdfKey;
+  assert.match(key, /^[a-f0-9]{32}$/);
+  assert.equal(shown.body.to, 'fatma.g@example.fr');
+  assert.equal(shown.body.link, site + '/functions/livre?k=' + key);
+  assert.equal(shown.body.subject, 'Votre livre «\u00a0Tajalliyati\u00a02027\u00a0» en PDF — commande ' + order.number);
+  for (const piece of ['Bonjour Fatma,', 'Votre livre «\u00a0Tajalliyati\u00a02027\u00a0» est prêt', 'href="' + site + '/functions/livre?k=' + key + '"', 'Télécharger mon livre (PDF)', 'Fichier PDF · 11,9 Mo',
+    '>Livre « Tajalliyati 2027 »</div>', 'PDF — Quantité : 1', '>50 TND</td>', 'Paiement : Wafa Cash', '>Cliente</div>', 'Fatma guidara</span> · <span dir="ltr" style="unicode-bidi:embed;">' + order.phone + '</span>', 'fatma.g@example.fr', order.number, site + '/contact/']) {
+    assert.ok(shown.body.html.includes(piece.replace(/&/g, '&amp;')), 'the e-mail shows ' + piece);
+  }
+  const sent = await admin({ action: 'sendPdf', id: order.id });
+  assert.equal(sent.status, 200, JSON.stringify(sent.body));
+  const mail = mails.at(-1);
+  assert.equal(mails.length, before + 1);
+  assert.equal(mail.to, 'fatma.g@example.fr');
+  assert.equal(mail.subject, shown.body.subject);
+  assert.equal(mail.body, shown.body.html, 'the e-mail sent is the one shown');
+  assert.ok(mail.text.includes('Télécharger mon livre (PDF) : ' + site + '/functions/livre?k=' + key), 'with its text version');
+  const row = tables.Order.find(o => o.id === order.id);
+  assert.equal(row.pdfSentTo, 'fatma.g@example.fr'); assert.ok(row.pdfSentAt > 0);
+  assert.equal(row.pdfKey, key, 'sending again keeps the same link');
+  // The link: a test answers in JSON; opened, it sends the browser to a fresh signed address of the private file.
+  const test = await getLivre('?k=' + key + '&check=1');
+  assert.equal(test.status, 200); assert.deepEqual(await test.json(), { ok: true, name: 'Tajalliyati 2027 - livre complet.pdf', size: 12500938 });
+  const open = await getLivre('?k=' + key);
+  assert.equal(open.status, 302);
+  assert.equal(open.headers.get('location'), 'https://storage.example/signed/' + encodeURIComponent('private/app/tajalliyati-2027.pdf') + '?exp=600');
+  assert.equal(open.headers.get('cache-control'), 'no-store');
+  await settle();
+  assert.equal(tables.Order.find(o => o.id === order.id).pdfDownloads, 1);
+  // A wrong key, a made-up one, another book of the order, or a POST: no book.
+  for (const query of ['?k=' + key.replace(/^./, c => (c === 'a' ? 'b' : 'a')), '?k=nope', '?k=' + key + '&i=1', '']) {
+    const r = await getLivre(query);
+    assert.equal(r.status, 404, query); assert.match(r.headers.get('content-type'), /text\/html/);
+    assert.ok((await r.text()).includes(site + '/contact/'));
+  }
+  assert.equal((await getLivre('?k=' + key, 'POST')).status, 405);
+  // Cancelled: the link stops, and nothing more can be sent.
+  tables.Order.find(o => o.id === order.id).status = 'Annulée';
+  assert.equal((await getLivre('?k=' + key)).status, 404);
+  const late = await admin({ action: 'sendPdf', id: order.id });
+  assert.equal(late.status, 409); assert.equal(late.body.reason, 'cancelled');
+});
+
+await check('PDF: an order in Arabic gets the e-mail in Arabic; what a client typed stays text; an order without a PDF, or a failed e-mail, sends nothing', async () => {
+  const ar = await pdfOrder({ lang: 'ar', client: Object.assign({}, client, { name: '<b>فاطمة</b> ق', email: 'f@example.tn' }) });
+  const shown = await admin({ action: 'pdfMail', id: ar.id });
+  assert.equal(shown.status, 200, JSON.stringify(shown.body));
+  assert.equal(shown.body.subject, 'كتابك «تجلياتي 2027» بصيغة PDF — الطلب ' + ar.number);
+  assert.ok(shown.body.html.includes('dir="rtl"') && shown.body.html.includes('تحميل كتابي (PDF)') && shown.body.html.includes('>50 د.ت</td>'));
+  assert.ok(shown.body.html.includes('&lt;b&gt;فاطمة&lt;/b&gt;') && !shown.body.html.includes('<b>فاطمة'), 'a name is only text');
+  assert.ok(shown.body.html.includes(site + '/ar/contact/'));
+  tables.Order.find(o => o.id === ar.id).status = 'Annulée';
+  const bracelet = await post('shop', { action: 'order', items: [{ productId: 'bracelet-amour', quantity: 1 }], client, payment: 'cash_on_delivery' });
+  assert.equal(bracelet.status, 200);
+  await settle();
+  const plain = tables.Order.at(-1);
+  const none = await admin({ action: 'sendPdf', id: plain.id });
+  assert.equal(none.status, 409); assert.equal(none.body.reason, 'no_pdf');
+  plain.status = 'Annulée';
+  const order = await pdfOrder({ client: Object.assign({}, client, { name: 'Amel', email: 'amel@example.tn' }) });
+  const before = mails.length;
+  secretValues = Object.assign({}, secretValues, { EMAIL_DOWN: '1' });
+  try {
+    const down = await admin({ action: 'sendPdf', id: order.id });
+    assert.equal(down.status, 409); assert.equal(down.body.reason, 'send');
+  } finally { delete secretValues.EMAIL_DOWN; }
+  assert.equal(mails.length, before);
+  assert.equal(tables.Order.find(o => o.id === order.id).pdfSentAt, undefined);
+  tables.Order.find(o => o.id === order.id).status = 'Annulée';
 });
 
 console.log(`function checks: ${pass} passed, ${fail} failed`);

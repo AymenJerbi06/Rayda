@@ -47,7 +47,11 @@ export const REASONS = {
   exists: 'Ce code existe déjà.', fields: 'Vérifiez les champs : un nom, une valeur et une limite sont nécessaires.',
   backupEmail: 'Cette adresse e-mail n’est pas valide.', deliveryFee: 'Indiquez un montant de livraison valide.',
   not_enough: 'Il ne reste plus assez de pièces en stock pour rétablir cette commande.', stock_changed: 'Le stock vient de changer : réessayez.',
-  missing: 'Cet élément n’existe plus.', status: 'Statut inconnu.', unavailable: 'Indisponible pour le moment.'
+  missing: 'Cet élément n’existe plus.', status: 'Statut inconnu.', unavailable: 'Indisponible pour le moment.',
+  // A book's PDF (20 December 2026).
+  no_file: 'Ajoutez d’abord le PDF du livre dans Paramètres (Livres en PDF).', no_pdf: 'Cette commande n’a pas de livre en PDF.',
+  email: 'L’adresse e-mail de cette commande n’est pas valide : écrivez à la cliente pour l’avoir.', cancelled: 'Cette commande est annulée : rien n’est envoyé.',
+  send: 'L’e-mail n’est pas parti. Réessayez dans un instant.', product: 'Cette pièce ne se vend pas en PDF.', file: 'Ce fichier n’a pas pu être enregistré.'
 };
 export const reasonText = r => REASONS[r?.data?.reason] || (r?.status === 0 ? 'Le serveur ne répond pas. Vérifiez la connexion et réessayez.' : 'L’enregistrement n’a pas abouti. Réessayez.');
 

@@ -1,7 +1,7 @@
 // Rayda's admin: sign-in, then the dashboard, the products and their stock, the promo codes, the orders and the
 // settings, all read and saved on Base44 through the « admin » function (src/admin-api.js). The coaching agenda and the
 // courses have their own script (src/admin-coaching.js).
-import { call, token, takeTokenFromAddress, signInWithGoogle, signInWithEmail, signOut, forgetToken } from './backend.js';
+import { call, token, takeTokenFromAddress, signInWithGoogle, signInWithEmail, signOut, forgetToken, uploadPrivateFile } from './backend.js';
 import { admin, reasonText, esc, money, flashSaved, twoStep, loadError, ACCESS } from './admin-api.js';
 
 const page = document.body.dataset.adminPage;
@@ -14,6 +14,10 @@ function statusBadge(status) {
   const cls = status === 'Livrée' || status === 'Confirmée' ? 'ok' : status === 'Annulée' ? 'off' : 'warn';
   return '<span class="a-badge ' + cls + '">' + esc(status) + '</span>';
 }
+// Books sold as PDF (20 December 2026): the pieces with a PDF price, an order's PDF lines, a file's size in Mo.
+const pdfProducts = () => catalogProducts().filter(p => p.formatPrices && Object.prototype.hasOwnProperty.call(p.formatPrices, 'PDF'));
+const pdfLines = o => (o.items || []).filter(item => item && (item.digital || item.format === 'PDF'));
+const megabytes = bytes => (Math.round((Number(bytes) || 0) / 104857.6) / 10).toLocaleString('fr-FR') + ' Mo';
 // An amount still to confirm shows as a range.
 const orderAmount = o => (o.totalMax != null && o.totalMax !== o.total ? money(o.total) + ' – ' + money(o.totalMax) : money(o.total)) + (o.priceToConfirm ? ' <small class="a-note">à confirmer</small>' : '');
 
@@ -230,6 +234,13 @@ async function orders() {
       }).join('<br />');
       let where = esc([o.address, o.city, o.postalCode].filter(Boolean).join(', ')) || '—';
       if (o.email) where += '<br />PDF par e-mail : ' + esc(o.email);
+      // A book bought as PDF (20 December 2026): whether its e-mail went out, whether her link opened it, and the two
+      // buttons: see the e-mail, then send it (asked twice). Not for a cancelled order.
+      if (o.email && pdfLines(o).length && o.status !== 'Annulée') {
+        const state = o.pdfSentAt ? '<span class="a-badge ok">PDF envoyé le ' + dateTime(o.pdfSentAt) + '</span>' : '<span class="a-badge warn">PDF pas encore envoyé</span>';
+        const opened = o.pdfDownloads ? '<small class="a-note">Lien ouvert ' + esc(String(o.pdfDownloads)) + ' fois, la dernière le ' + dateTime(o.pdfDownloadedAt) + '</small>' : '';
+        where += '<div class="a-pdf-send">' + state + opened + '<div class="a-pdf-actions"><button type="button" class="a-btn-ghost a-btn-small" data-pdf-preview="' + esc(o.id) + '">Voir l’e-mail</button><button type="button" class="a-btn-small a-btn-forest" data-pdf-send="' + esc(o.id) + '" data-pdf-to="' + esc(o.email) + '">' + (o.pdfSentAt ? 'Renvoyer le PDF' : 'Envoyer le PDF') + '</button></div><small class="a-note a-pdf-note" data-pdf-note="' + esc(o.id) + '" role="status" hidden></small></div>';
+      }
       // For a piece made for the client: the birth date, and the goals (the wallet), which only Rayda reads.
       // For the book « Votre excellence est votre choix »: the student it is prepared for.
       const student = o.studentName ? 'Élève : ' + esc(o.studentName) + (o.studentBirthDate ? ', né(e) le ' + esc(o.studentBirthDate) : '') : '';
@@ -247,9 +258,56 @@ async function orders() {
       if (!r.ok) { select.value = select.dataset.was; loadError(reasonText(r)); return; }
       load();
     }));
+    const noteOf = id => body.querySelector('[data-pdf-note="' + CSS.escape(id) + '"]');
+    const say = (id, text) => { const note = noteOf(id); if (note) { note.textContent = text; note.hidden = !text; } };
+    body.querySelectorAll('[data-pdf-preview]').forEach(button => button.addEventListener('click', async () => {
+      button.disabled = true;
+      const r = await admin('pdfMail', { id: button.dataset.pdfPreview });
+      button.disabled = false;
+      if (!r.ok) { say(button.dataset.pdfPreview, reasonText(r)); return; }
+      say(button.dataset.pdfPreview, '');
+      showMail(r.data);
+    }));
+    body.querySelectorAll('[data-pdf-send]').forEach(button => twoStep(button, 'Envoyer à ' + button.dataset.pdfTo + ' ? Touchez encore', async () => {
+      button.disabled = true;
+      button.textContent = 'Envoi…';
+      const id = button.dataset.pdfSend;
+      const r = await admin('sendPdf', { id });
+      if (!r.ok) { button.disabled = false; button.textContent = 'Envoyer le PDF'; say(id, reasonText(r)); return; }
+      await load();
+      say(id, 'Envoyé à ' + (r.data.order?.pdfSentTo || button.dataset.pdfTo) + '.');
+    }));
   }
   await load();
   setInterval(load, 60000);
+}
+
+// The client's e-mail as she will see it, before Rayda sends it, with a test of its link (the server answers whether
+// the link opens the book, without downloading it). Closed with its button, Échap, or a tap outside.
+function showMail(data) {
+  document.querySelector('[data-mail-view]')?.remove();
+  const box = document.createElement('div');
+  box.className = 'a-mail-view';
+  box.setAttribute('data-mail-view', '');
+  box.innerHTML = '<div class="a-mail-box" role="dialog" aria-modal="true" aria-label="L’e-mail du PDF"><div class="a-mail-head"><div><b>À :</b> ' + esc(data.to) + '<br /><b>Objet :</b> ' + esc(data.subject) + '</div><button type="button" class="a-icon-btn" data-mail-close aria-label="Fermer">✕</button></div><iframe title="L’e-mail tel que la cliente le verra" sandbox=""></iframe><div class="a-mail-foot"><button type="button" class="a-btn-ghost a-btn-small" data-mail-test>Tester le lien du livre</button><small class="a-note" data-mail-test-result role="status"></small></div></div>';
+  box.querySelector('iframe').srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0">' + data.html + '</body></html>';
+  const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = event => { if (event.key === 'Escape') close(); };
+  box.addEventListener('click', event => { if (event.target === box) close(); });
+  box.querySelector('[data-mail-close]').addEventListener('click', close);
+  box.querySelector('[data-mail-test]').addEventListener('click', async event => {
+    const button = event.currentTarget, result = box.querySelector('[data-mail-test-result]');
+    button.disabled = true;
+    result.textContent = 'Test…';
+    let answer = null;
+    try { answer = await (await fetch(data.link + '&check=1', { cache: 'no-store' })).json(); } catch { answer = null; }
+    button.disabled = false;
+    result.textContent = answer?.ok ? 'Le lien ouvre bien « ' + answer.name + ' » (' + megabytes(answer.size) + ').'
+      : answer?.reason === 'file' ? 'Le lien ne trouve pas le fichier : ajoutez le PDF dans Paramètres.' : 'Le lien ne répond pas pour le moment.';
+  });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(box);
+  box.querySelector('[data-mail-close]').focus();
 }
 
 /* ---------------------------------------------------------------- Settings and the messages to Rayda ---------------------------------------------------------------- */
@@ -284,6 +342,7 @@ async function settings() {
   const r = await admin('settings');
   if (!r.ok) { loadError(reasonText(r)); return; }
   const s = r.data.settings;
+  drawPdfFiles(s.pdfFiles || {});
   delivery.elements.deliveryFee.value = s.deliveryFee;
   delivery.elements.wafaName.value = s.wafaName || '';
   delivery.elements.wafaCity.value = s.wafaCity || '';
@@ -319,6 +378,42 @@ async function settings() {
     loadMessages();
   });
   loadMessages();
+}
+
+// Livres en PDF (20 December 2026): each piece sold as PDF, its file (name, size, date), and a button to choose a new
+// one. The file goes straight to Base44's private storage with Rayda's sign-in, then the shop notes it.
+function drawPdfFiles(files) {
+  const list = document.querySelector('[data-pdf-list]');
+  if (!list) return;
+  const error = document.querySelector('[data-pdf-error]'), saved = document.querySelector('[data-pdf-saved]');
+  const books = pdfProducts();
+  list.innerHTML = books.length ? books.map(p => {
+    const file = files[p.id];
+    const about = file ? esc(file.name) + ' · ' + megabytes(file.size) + ' · ajouté le ' + dateTime(file.at) : 'Aucun fichier pour l’instant : une commande de ce livre ne peut pas encore être envoyée.';
+    return '<div class="a-pdf-row"><div><b>' + esc(p.name) + '</b><small class="a-note">' + about + '</small></div><label class="a-btn-ghost a-btn-small a-file-btn">' + (file ? 'Remplacer le PDF' : 'Choisir le PDF') + '<input type="file" accept="application/pdf,.pdf" data-pdf-input="' + esc(p.id) + '" /></label></div>';
+  }).join('') : '<p class="a-empty-note">Aucune pièce ne se vend en PDF.</p>';
+  list.querySelectorAll('[data-pdf-input]').forEach(input => input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    const label = input.closest('label');
+    const show = text => { error.textContent = text; error.hidden = !text; };
+    saved.hidden = true;
+    if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') { show('Choisissez un fichier PDF.'); input.value = ''; return; }
+    show('');
+    label.classList.add('is-busy');
+    label.firstChild.textContent = 'Envoi du fichier (' + megabytes(file.size) + ')…';
+    const up = await uploadPrivateFile(file);
+    const r = up.ok ? await admin('savePdfFile', { productId: input.dataset.pdfInput, uri: up.uri, name: file.name, size: file.size }) : null;
+    if (!up.ok || !r.ok) {
+      label.classList.remove('is-busy');
+      label.firstChild.textContent = 'Choisir le PDF';
+      input.value = '';
+      show(up.ok ? reasonText(r) : up.status === 413 ? 'Ce fichier est trop lourd pour Base44.' : 'Le fichier n’a pas pu être envoyé. Vérifiez la connexion et réessayez.');
+      return;
+    }
+    drawPdfFiles(r.data.settings.pdfFiles || {});
+    saved.hidden = false;
+  }));
 }
 
 /* ---------------------------------------------------------------- Start ---------------------------------------------------------------- */

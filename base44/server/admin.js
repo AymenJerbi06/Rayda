@@ -2,6 +2,7 @@
 // agenda and the courses. The function checks her Base44 login (role admin) before anything here runs; this file
 // only reads and writes the records, over the same `db` interface as the shop and the coaching:
 //   list · get · create · update · updateWhere · remove(entity, id)
+import { pdfMail } from './mail.js';
 import { setOrderStatus, wafaOf } from './shop.js';
 import { cancel as cancelBooking, confirmWeek } from './coaching.js';
 
@@ -34,12 +35,63 @@ export async function setStock(db, productId, stock, soldOut) {
 // Only what the coaching pages read; anything else sent is ignored.
 const COACHING_FIELDS = ['sessions', 'weekly', 'exceptions', 'stepMinutes', 'bufferMinutes', 'minNoticeHours', 'horizonDays', 'confirmWeeks'];
 
-const settingsView = s => ({ deliveryFee: s.deliveryFee ?? 7, backupEmail: s.backupEmail || '', notifyAgent: s.notifyAgent !== false, wafa: wafaOf(s), wafaName: s.wafaName || '', wafaCity: s.wafaCity || '' });
+// Books sold as PDF (20 December 2026; Aymen: « she wants to send a pdf version of tajaliyati to … make the sending
+// email beautiful too and has the order details »). Rayda uploads each book's file once, in the settings, to the app's
+// private storage; from an order she then sends it in one tap. The client's e-mail carries a link made for that order
+// (a key of 128 random bits), which the « livre » function turns into a fresh signed address of the file each time it
+// is opened (Base44's signed addresses last an hour at most). The file itself is never public.
+const PDF_FILES_MAX = 20;
+export const pdfProducts = products => (products || []).filter(p => p && p.formatPrices && Object.prototype.hasOwnProperty.call(p.formatPrices, 'PDF'));
+// An order's PDFs: the lines saved as `digital` (books ordered as PDF), in their order; the « livre » link's `i` counts them.
+export const digitalItems = order => (order?.items || []).filter(item => item && (item.digital || item.format === 'PDF'));
+export const PDF_KEY = /^[a-f0-9]{32}$/;
+export function newPdfKey() { return [...globalThis.crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); }
+export const pdfLink = (origin, key, index = 0) => origin + '/functions/livre?k=' + key + (index ? '&i=' + index : '');
+// What the admin may see of the files: their names, sizes and dates, never where they are kept.
+const pdfFilesView = files => Object.fromEntries(Object.entries(files || {}).filter(([, f]) => f && f.uri).map(([id, f]) => [id, { name: f.name || '', size: f.size || 0, at: f.at || 0 }]));
+
+const settingsView = s => ({ deliveryFee: s.deliveryFee ?? 7, backupEmail: s.backupEmail || '', notifyAgent: s.notifyAgent !== false, wafa: wafaOf(s), wafaName: s.wafaName || '', wafaCity: s.wafaCity || '', pdfFiles: pdfFilesView(s.pdfFiles) });
+
+// The client's e-mail for an order's PDFs, ready to send, with the key its links carry (made and saved the first time).
+async function pdfMailFor(db, input, deps) {
+  const order = await db.get('Order', String(input.id || ''));
+  if (!order) return fail('missing');
+  if (order.status === 'Annulée') return fail('cancelled');
+  const items = digitalItems(order);
+  if (!items.length) return fail('no_pdf');
+  const email = text(order.email, 200).toLowerCase();
+  if (!isEmail(email)) return fail('email');
+  const files = ((await first(db, 'ShopSettings')) || {}).pdfFiles || {};
+  const missing = items.filter(item => !files[item.productId]?.uri);
+  if (missing.length) return { ok: false, reason: 'no_file', books: missing.map(item => item.name || item.productId) };
+  if (!deps.origin) return fail('unavailable');
+  let saved = order;
+  if (!PDF_KEY.test(String(order.pdfKey || ''))) saved = await db.update('Order', order.id, { pdfKey: newPdfKey() });
+  const names = Object.fromEntries((deps.products || []).map(p => [p.id, p.nameAr]));
+  const books = items.map((item, index) => ({ item: Object.assign({ nameAr: names[item.productId] }, item), link: pdfLink(deps.origin, saved.pdfKey, index), size: files[item.productId].size || 0 }));
+  const mail = pdfMail({ order: Object.assign({}, saved, { email }), books, lang: saved.lang === 'ar' ? 'ar' : 'fr', origin: deps.origin });
+  return { ok: true, order: saved, email, mail, check: pdfLink(deps.origin, saved.pdfKey, 0) };
+}
 
 export async function handle(db, input, nowMs, deps = {}) {
   switch (input.action) {
     /* ---------------- orders */
     case 'orders': return { ok: true, orders: (await db.list('Order')).sort(newest) };
+    // An order's PDF e-mail: `pdfMail` shows it (and the link it carries, to try before sending), `sendPdf` sends it to
+    // the e-mail the client gave and notes when. Sending again sends the same links.
+    case 'pdfMail': {
+      const r = await pdfMailFor(db, input, deps);
+      if (!r.ok) return r;
+      return { ok: true, to: r.email, subject: r.mail.subject, html: r.mail.html, link: r.check };
+    }
+    case 'sendPdf': {
+      const r = await pdfMailFor(db, input, deps);
+      if (!r.ok) return r;
+      if (!deps.sendMail) return fail('unavailable');
+      try { await deps.sendMail(r.email, r.mail.subject, r.mail.html, r.mail.text); }
+      catch { return fail('send'); }
+      return { ok: true, order: await db.update('Order', r.order.id, { pdfSentAt: nowMs, pdfSentTo: r.email }) };
+    }
     case 'orderStatus': {
       const r = await setOrderStatus(db, String(input.id || ''), input.status, deps.products, nowMs);
       // Confirmed here rather than through her agent: the agent tells her what is running low.
@@ -111,6 +163,20 @@ export async function handle(db, input, nowMs, deps = {}) {
       if ('wafaName' in input) data.wafaName = text(input.wafaName, 80);
       if ('wafaCity' in input) data.wafaCity = text(input.wafaCity, 60);
       const saved = await saveOne(db, 'ShopSettings', data);
+      return { ok: true, settings: settingsView(saved) };
+    }
+    // A book's PDF, uploaded from the settings page to the app's private storage: where Base44 keeps it (`uri`), its
+    // name and size. Only for a piece sold as PDF; a new file replaces the old one for the links already sent too.
+    case 'savePdfFile': {
+      const productId = text(input.productId, 80);
+      if (!pdfProducts(deps.products).some(p => p.id === productId)) return fail('product');
+      const uri = text(input.uri, 500);
+      if (!uri || /^https?:/i.test(uri) || /[\r\n<>"]/.test(uri)) return fail('file');
+      const s = (await first(db, 'ShopSettings')) || {};
+      const files = Object.assign({}, s.pdfFiles || {});
+      files[productId] = { uri, name: text(input.name, 160) || 'livre.pdf', size: whole(input.size) || 0, at: nowMs };
+      if (Object.keys(files).length > PDF_FILES_MAX) return fail('file');
+      const saved = await saveOne(db, 'ShopSettings', { pdfFiles: files });
       return { ok: true, settings: settingsView(saved) };
     }
     case 'notifications': {

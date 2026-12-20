@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { productsAr } from '../src/catalog-ar.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // In the order they run: a module comes after the ones it imports (notify.js before shop.js and coaching.js, which
@@ -32,8 +33,9 @@ function catalog() {
   vm.runInNewContext(readFileSync(path.join(root, 'src/catalog.js'), 'utf8'), sandbox);
   const list = sandbox.window.STORE_CATALOG.products || sandbox.window.STORE_CATALOG;
   // `student`: the book « Votre excellence est votre choix » asks for the student's first name and birth date.
+  // `nameAr`: the piece's Arabic name (src/catalog-ar.mjs), for the e-mails of clients who ordered in Arabic.
   return list.map(({ id, name, custom, student, price, variantPrices, formatPrices, options, availability }) =>
-    ({ id, name, custom, student, price, variantPrices, formatPrices, options, availability }));
+    ({ id, name, nameAr: productsAr[id]?.name, custom, student, price, variantPrices, formatPrices, options, availability }));
 }
 
 const bundle = '// ---- shared rules, inlined from the repository (do not edit here; edit the sources and rebuild)\nconst __mods = {};\n' +
@@ -47,7 +49,7 @@ import { secrets, waitUntil } from "base44:runtime";
 `;
 
 const adapter = readFileSync(path.join(root, 'base44/functions-src/_adapter.js'), 'utf8');
-for (const name of ['shop', 'admin', 'assistant', 'coaching', 'weeklyReport', 'agendaReminder', 'notifyWatchdog']) {
+for (const name of ['shop', 'admin', 'assistant', 'coaching', 'weeklyReport', 'agendaReminder', 'notifyWatchdog', 'livre']) {
   const handler = readFileSync(path.join(root, 'base44/functions-src', name + '.js'), 'utf8');
   const out = header(name) + bundle + '\n' + adapter + '\n' + handler;
   mkdirSync(path.join(root, 'base44/functions', name), { recursive: true });

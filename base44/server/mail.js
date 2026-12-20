@@ -192,3 +192,117 @@ export function raydaMail({ subject = '', body = '', note = '' } = {}) {
     `<tr><td style="padding:16px 10px 0;text-align:center;${font(12, { color: MUTED })}">Envoyé par la boutique issolatej.com. Répondre à cet e-mail ne change rien sur le site.</td></tr>` +
     `</table></td></tr></table></div>`;
 }
+
+// ---------------------------------------------------------------- the client's PDF (20 December 2026)
+// The e-mail a client gets with the PDF she bought, sent by Rayda from the admin's orders: the shop's layout, in the
+// language she ordered in, a button that downloads each book, then her order (number, the book, total, payment, her
+// name and phone, her e-mail). Every value comes from the order the site saved and is written out as text; the only
+// links are the download addresses the server made for this order.
+const PDF_WORDS = {
+  fr: {
+    dir: 'ltr', brand: 'LA BOUTIQUE DE RAYDA', label: 'Votre livre en PDF',
+    subject: (book, number) => 'Votre livre ' + book + ' en PDF — commande ' + number,
+    title: book => 'Votre livre ' + book + ' est prêt',
+    titleMany: 'Vos livres sont prêts',
+    hello: first => (first ? 'Bonjour ' + first + ',' : 'Bonjour,'),
+    intro: 'Merci pour votre commande. Votre livre vous attend : appuyez sur le bouton pour le télécharger.',
+    introMany: 'Merci pour votre commande. Vos livres vous attendent : appuyez sur chaque bouton pour les télécharger.',
+    button: 'Télécharger mon livre (PDF)', buttonOf: name => 'Télécharger ' + name + ' (PDF)',
+    file: size => 'Fichier PDF' + (size ? ' · ' + (Math.round(size / 104857.6) / 10).toString().replace('.', ',') + ' Mo' : ''),
+    keep: 'Enregistrez-le sur votre téléphone ou votre ordinateur : vous pourrez l’ouvrir à tout moment, et l’imprimer si vous le souhaitez. Ce lien reste le vôtre : vous pourrez y revenir plus tard.',
+    order: 'Votre commande', number: 'Commande', format: 'PDF', qty: 'Quantité', total: 'Total', client: 'Cliente', email: 'E-mail',
+    pay: { wafacash: 'Paiement : Wafa Cash', paid_online: 'Paiement : en ligne', cash_on_delivery: 'Paiement à la livraison' },
+    help: 'Une question ? Écrivez à Rayda depuis la page Contact du site : une réponse à cet e-mail ne lui parvient pas.',
+    contact: 'Écrire à Rayda', foot: 'Envoyé par la boutique issolatej.com.',
+    money: n => n + ' TND'
+  },
+  ar: {
+    dir: 'rtl', brand: 'متجر رايدا', label: 'كتابك بصيغة PDF',
+    subject: (book, number) => 'كتابك ' + book + ' بصيغة PDF — الطلب ' + number,
+    title: book => 'كتابك ' + book + ' جاهز',
+    titleMany: 'كتبك جاهزة',
+    hello: first => (first ? 'مرحبًا ' + first + '،' : 'مرحبًا،'),
+    intro: 'شكرًا على طلبك. كتابك في انتظارك: اضغط على الزر لتحميله.',
+    introMany: 'شكرًا على طلبك. كتبك في انتظارك: اضغط على كل زر لتحميلها.',
+    button: 'تحميل كتابي (PDF)', buttonOf: name => 'تحميل ' + name + ' (PDF)',
+    file: size => 'ملف PDF' + (size ? ' · ' + (Math.round(size / 104857.6) / 10) + ' ميغابايت' : ''),
+    keep: 'احفظه في هاتفك أو حاسوبك: يمكنك فتحه متى شئت، وطباعته إن رغبت. يبقى هذا الرابط لك، ويمكنك العودة إليه لاحقًا.',
+    order: 'طلبك', number: 'رقم الطلب', format: 'PDF', qty: 'الكمية', total: 'المجموع', client: 'الطلب باسم', email: 'البريد الإلكتروني',
+    pay: { wafacash: 'الدفع: وفا كاش', paid_online: 'الدفع: عبر الإنترنت', cash_on_delivery: 'الدفع عند الاستلام' },
+    help: 'لأي سؤال، راسلوا رايدا من صفحة التواصل في الموقع: الرد على هذا البريد لا يصلها.',
+    contact: 'راسلوا رايدا', foot: 'أُرسل من متجر issolatej.com.',
+    money: n => n + ' د.ت'
+  }
+};
+const firstName = name => String(name ?? '').trim().split(/\s+/)[0] || '';
+const bookName = (item, lang) => (lang === 'ar' && item.nameAr ? item.nameAr : item.name || item.productId || '');
+// The book's name as a title: « Livre « Tajalliyati 2027 » » reads « Tajalliyati 2027 » after « Votre livre »
+// (in Arabic «تجلياتي 2027», without the spaces).
+const bookTitle = (item, lang) => {
+  const name = bookName(item, lang);
+  const inner = /«\s*([^»]+?)\s*»/.exec(name);
+  // Kept on one line (non-breaking spaces), as French typography wants inside « ».
+  return inner ? (lang === 'ar' ? '«' + inner[1] + '»' : '«\u00a0' + inner[1].replace(/ /g, '\u00a0') + '\u00a0»') : name;
+};
+
+// { subject, html, text } for an order and its books: [{ item, link, size }] (item: the order's line, with nameAr).
+export function pdfMail({ order = {}, books = [], lang = 'fr', origin = '' } = {}) {
+  const W = PDF_WORDS[lang === 'ar' ? 'ar' : 'fr'];
+  const rtl = W.dir === 'rtl', align = rtl ? 'right' : 'left', end = rtl ? 'left' : 'right';
+  const one = books.length === 1;
+  const subject = W.subject(one ? bookTitle(books[0].item, lang) : books.map(b => bookTitle(b.item, lang)).join(', '), String(order.number || ''));
+  const title = one ? W.title(bookTitle(books[0].item, lang)) : W.titleMany;
+  const contactUrl = origin ? origin + (rtl ? '/ar/contact/' : '/contact/') : '';
+  const safeLink = url => (/^https?:\/\/[^\s"'<>]+$/.test(url) ? url : '');
+  const button = (url, label) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto;"><tr><td align="center" style="background:${FOREST};${leaf(20)}">` +
+    `<a href="${esc(url)}" style="display:inline-block;padding:16px 26px;${font(16, { weight: 700, line: 1.25, color: CREAM })}text-decoration:none;">${esc(label)}</a></td></tr></table>`;
+  const downloads = books.map(b => {
+    const url = safeLink(b.link);
+    return `<div style="margin-top:20px;text-align:center;">${url ? button(url, one ? W.button : W.buttonOf(bookTitle(b.item, lang))) : ''}` +
+      `<div style="${font(12, { color: MUTED, line: 1.4 })}margin-top:8px;">${esc(W.file(b.size))}</div></div>`;
+  }).join('');
+  const total = order.total != null ? W.money(order.total) : '';
+  const rows = books.map(({ item }) => `<tr><td style="padding:12px 0;border-bottom:1px solid ${LINE};vertical-align:top;text-align:${align};">` +
+    `<div style="${font(15, { weight: 600, line: 1.35 })}">${esc(bookName(item, lang))}</div>` +
+    `<div style="${font(13, { color: MUTED, line: 1.4 })}margin-top:3px;">${esc(W.format + ' — ' + W.qty + (rtl ? ': ' : ' : ') + (item.qty || 1))}</div></td>` +
+    `<td align="${end}" style="padding:12px 0;padding-${rtl ? 'right' : 'left'}:14px;border-bottom:1px solid ${LINE};vertical-align:top;white-space:nowrap;${font(15, { weight: 600, line: 1.35 })}">${esc(item.price != null ? W.money(item.price * (item.qty || 1)) : '')}</td></tr>`).join('');
+  const totalRow = total ? `<tr><td style="padding:14px 0 0;text-align:${align};${font(15, { weight: 600 })}">${esc(W.total)}</td><td align="${end}" style="padding:14px 0 0;white-space:nowrap;${font(24, { family: SERIF, line: 1.1, color: FOREST })}">${esc(total)}</td></tr>` : '';
+  const pay = W.pay[order.payment] || '';
+  // A detail's value arrives written out already (valueHtml): the phone and the e-mail stay left to right in Arabic too.
+  const detail = (label, valueHtml) => `<tr><td style="padding:10px 0;border-bottom:1px solid ${LINE};text-align:${align};">` +
+    `<div style="${font(12, { color: MUTED, line: 1.3 })}">${esc(label)}</div><div style="${font(15, { line: 1.45 })}margin-top:2px;">${valueHtml}</div></td></tr>`;
+  const ltr = value => `<span dir="ltr" style="unicode-bidi:embed;">${esc(value)}</span>`;
+  const name = String(order.name || '').trim(), phone = String(order.phone || '').trim();
+  const clientLine = [name, phone].filter(Boolean).join(' · ');
+  const clientHtml = [name ? `<span dir="auto">${esc(name)}</span>` : '', phone ? ltr(phone) : ''].filter(Boolean).join(' · ');
+  const details = detail(W.number, ltr(String(order.number || ''))) + (clientLine ? detail(W.client, clientHtml) : '') + (order.email ? detail(W.email, ltr(String(order.email))) : '');
+  const help = `<div style="margin-top:24px;background:${CREAM};${leaf(20)}padding:18px;text-align:${align};"><div style="${font(14, { line: 1.55 })}">${esc(W.help)}</div>` +
+    (contactUrl ? `<div style="margin-top:10px;"><a href="${esc(contactUrl)}" style="${font(14, { weight: 600, color: FOREST })}text-decoration:underline;">${esc(W.contact)}</a></div>` : '') + '</div>';
+  const html = `<div lang="${lang === 'ar' ? 'ar' : 'fr'}" dir="${W.dir}" style="margin:0;padding:0;background:${CREAM};">` +
+    `<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:${CREAM};">${esc(title)}</div>` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${CREAM};border-collapse:collapse;"><tr><td align="center" style="padding:22px 12px 26px;">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;border-collapse:separate;">` +
+    `<tr><td style="background:${FOREST};border-radius:${rtl ? '8px 30px 0 0' : '30px 8px 0 0'};padding:24px 26px 0;text-align:${align};">` +
+    `<div style="${font(24, { family: SERIF, line: 1, color: CREAM })}">Issolatej</div>` +
+    `<div style="${font(11, { weight: 600, line: 1.3, color: SAGE })}letter-spacing:${rtl ? '0' : '.14em'};margin-top:6px;">${esc(W.brand)}</div></td></tr>` +
+    `<tr><td style="background:${FOREST};padding:22px 26px 28px;text-align:${align};">` +
+    `<div><span style="display:inline-block;background:${SAGE};${leaf(12)}padding:6px 12px;${font(12, { weight: 600, line: 1.2, color: FOREST })}">${esc(W.label)}</span></div>` +
+    `<div style="${font(28, { family: SERIF, line: 1.2, color: PAPER })}margin-top:12px;">${esc(title)}</div></td></tr>` +
+    `<tr><td style="background:${PAPER};border-radius:${rtl ? '0 0 8px 30px' : '0 0 30px 8px'};padding:26px 26px 26px;text-align:${align};">` +
+    `<div style="${font(16, { weight: 600, line: 1.5 })}" dir="auto">${esc(W.hello(firstName(order.name)))}</div>` +
+    `<div style="${font(15, { line: 1.6 })}margin-top:8px;">${esc(one ? W.intro : W.introMany)}</div>` +
+    downloads +
+    `<div style="${font(13, { color: MUTED, line: 1.55 })}margin-top:16px;">${esc(W.keep)}</div>` +
+    `<div style="margin-top:26px;${font(12, { weight: 600, color: MUTED, line: 1.3 })}letter-spacing:${rtl ? '0' : '.08em'};">${esc(rtl ? W.order : W.order.toUpperCase())}</div>` +
+    `<div style="margin-top:4px;">${table(rows + totalRow)}</div>` +
+    (pay ? `<div style="margin-top:18px;background:#e6efe0;${leaf(16)}padding:13px 16px;${font(14, { weight: 600, line: 1.4 })}">${esc(pay)}</div>` : '') +
+    `<div style="margin-top:8px;">${table(details)}</div>` + help + `</td></tr>` +
+    `<tr><td style="padding:16px 10px 0;text-align:center;${font(12, { color: MUTED })}">${esc(W.foot)}</td></tr>` +
+    `</table></td></tr></table></div>`;
+  const text = [W.hello(firstName(order.name)), '', one ? W.intro : W.introMany, '']
+    .concat(books.map(b => (one ? W.button : W.buttonOf(bookTitle(b.item, lang))) + ' : ' + b.link))
+    .concat(['', W.keep, '', W.number + ' : ' + (order.number || ''), books.map(({ item }) => bookName(item, lang) + ' — ' + W.format + ' × ' + (item.qty || 1)).join('\n'),
+      total ? W.total + ' : ' + total : '', pay, clientLine ? W.client + ' : ' + clientLine : '', order.email ? W.email + ' : ' + order.email : '', '', W.help + (contactUrl ? ' ' + contactUrl : '')])
+    .filter(line => line !== undefined).join('\n');
+  return { subject, html, text };
+}
