@@ -11,7 +11,7 @@
     "test": "node test/catalog.test.mjs"
   },
   "dependencies": {
-    "@base44/sdk": "^0.8.67",
+    "@base44/sdk": "^0.8.70",
     "@base44/vite-plugin": "^1.0.56"
   }
 }
