@@ -285,7 +285,7 @@ const fleurDeVie = {
   fr: {
     "title": "La merveille de l’harmonie cosmique : le décor Fleur de Vie doré, chargé d’énergie vitale",
     "intro": [
-      "Ce décor n’est pas une simple pièce esthétique : c’est un portail énergétique et une source continue d’élévation des vibrations du lieu. Il a été conçu dans un or pur, qui symbolise le sentiment de mériter le meilleur, puis chargé et activé par vibration pour ramener l’harmonie dans votre vie et votre espace."
+      "Ce décor n’est pas une simple pièce esthétique : c’est un portail énergétique et une source continue de purification des vibrations du lieu. Il a été conçu dans un or pur, qui symbolise le sentiment de mériter le meilleur, puis chargé et activé par vibration pour ramener l’harmonie dans votre vie et votre espace."
     ],
     "sections": [
       {
@@ -336,7 +336,7 @@ const fleurDeVie = {
   ar: {
     "title": "أعجوبة التناغم الكوني: ديكور زهرة الحياة الذهبي المشحون بالطاقة الحيوية",
     "intro": [
-      "هذا الديكور ليس مجرد قطعة جمالية، بل هو بوابة طاقية ومصدر مستمر لترقية ذبذبات المكان، حيث تم تصميمه باللون الذهبي النقي الذي يرمز للاستحقاق العالي، وشحنه وتفعيله اهتزازياً ليعيد التناغم إلى حياتك ومساحتك الخاصة."
+      "هذا الديكور ليس مجرد قطعة جمالية، بل هو بوابة طاقية ومصدر مستمر لتنقية ذبذبات المكان، حيث تم تصميمه باللون الذهبي النقي الذي يرمز للاستحقاق العالي، وشحنه وتفعيله اهتزازياً ليعيد التناغم إلى حياتك ومساحتك الخاصة."
     ],
     "sections": [
       {
