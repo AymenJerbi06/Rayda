@@ -73,6 +73,7 @@ body.has-floating-header{padding-top:var(--header-space,100px)}
 .g-footer-navigation nav a{display:block;padding-block:11px}
 .g-social{min-height:44px}
 .g-footer-bottom a{display:inline-block;padding-block:10px;margin-block:-10px}
+.g-footer-privacy a{color:var(--cream);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
 
 /* ---------- Home: pillars and benefits read comfortably on phones ---------- */
 @media(max-width:700px){

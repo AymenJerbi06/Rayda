@@ -1860,3 +1860,61 @@ test('no public page links to the admin: it opens from its own link only (17 Dec
     assert.ok(html.includes('Réalisé par Ayman'), page + ' keeps the credit, as text');
   }
 });
+
+// ---- Meta's Pixel, for Rayda's adverts (22 December 2026; src/pixel.mjs, META_PIXEL_UPDATE.md) ----
+const builtPages = async (dir = path.join(root, 'dist')) => (await Promise.all((await readdir(dir, { withFileTypes: true })).map((entry) => entry.isDirectory() ? (['assets', 'src'].includes(entry.name) ? [] : builtPages(path.join(dir, entry.name))) : entry.name === 'index.html' ? [path.relative(path.join(root, 'dist'), dir).split(path.sep).join('/')] : []))).flat();
+
+test("Meta's Pixel: once on every public page, out of sight of the forms, and none where the address or the page is private", async () => {
+  if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
+  let ordinary = 0;
+  for (const page of await builtPages()) {
+    const html = await readFile(path.join(root, 'dist', page, 'index.html'), 'utf8'), route = page.replace(/^ar(\/|$)/, '');
+    assert.equal(html.split('</head>').length, 2, page + ": Base44 writes its scripts before the closing head tag and must find only one");
+    const times = html.split('connect.facebook.net/en_US/fbevents.js').length - 1;
+    if (page.startsWith('admin') || route === 'products/porte-cles-arbre-vie' || route === 'confidentialite') { assert.equal(times, 0, page); continue; }
+    if (['coaching/paiement', 'coaching/confirmation'].includes(route)) {
+      assert.equal(times, 0, page + ": the address holds the client's key");
+      assert.ok(html.includes('<meta name="referrer" content="strict-origin" /></head>'), page + ' does not tell the next page where the visitor came from');
+      continue;
+    }
+    assert.equal(times, 1, page);
+    const code = html.slice(html.indexOf('<!-- Meta Pixel Code -->'), html.indexOf('</head>'));
+    assert.ok(/autoConfig', false, '1044710715381900'\);\\?n?\n?fbq\('init', '1044710715381900'\);\\?n?\n?fbq\('track', 'PageView'\);/.test(code), page + ': automatic collection off, then the Pixel and the page');
+    assert.ok(code.includes("location.hostname") && code.includes("choice==='non'"), page + ': only on issolatej.com, and never after a no');
+    // Where someone types their name, phone number, birth date or goals, the script runs in an empty frame, not in the page.
+    const typed = /<(?:input|textarea)[^>]* name="(?:name|phone|email|address|birthDate|goals|message)"/.test(html);
+    assert.equal(code.includes("document.createElement('iframe')"), typed, page + (typed ? ' has a form for personal details' : ' has none'));
+    if (!typed) ordinary += 1;
+  }
+  assert.ok(ordinary > 80);
+});
+
+test('Meta is told the pieces and the totals, in a currency it knows, and nothing typed', async () => {
+  const commerce = await readFile(path.join(root, 'src/commerce.js'), 'utf8');
+  const told = [...commerce.matchAll(/tellMeta\('(\w+)', (\{[^\n]*?\})(?:, [^\n]*)?\);/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(told.map(([event]) => event).sort(), ['AddToCart', 'InitiateCheckout', 'Purchase']);
+  for (const [event, data] of told) assert.doesNotMatch(data, /client|field\(|name:|phone|email|address|birth|goal|student|promo/i, event);
+  assert.ok(commerce.includes("currency: 'EUR'") && commerce.includes('const EUR_PER_TND = 0.3;') && !commerce.includes("currency: 'TND'"), "Meta's script refuses the dinar");
+  assert.ok(commerce.indexOf("tellMeta('Purchase'") < commerce.indexOf('items = [];\n    persist();') && commerce.indexOf("tellMeta('Purchase'") > commerce.indexOf('if (problems.length) refreshQuote();'), 'after the shop has taken the order, before the basket is emptied');
+  const server = await readFile(path.join(root, 'base44/functions-src/shop.js'), 'utf8');
+  assert.match(server, /return json\(\{ ok: true, number: r\.order\.number, total: r\.order\.total,/, "the order's answer always has its total, however it is paid");
+});
+
+test('every page says the adverts are measured and leads to the privacy page, where it can be switched off; Europe is asked first', async () => {
+  if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
+  for (const page of ['', 'products/bracelet-amour', 'checkout', 'contact', 'ar', 'ar/checkout']) {
+    const html = await readFile(path.join(root, 'dist', page, 'index.html'), 'utf8');
+    assert.ok(html.includes(page.startsWith('ar') ? '· <a href="/ar/confidentialite/">الخصوصية</a></span>' : '· <a href="/confidentialite/">Confidentialité</a></span>'), page);
+  }
+  for (const page of ['confidentialite', 'ar/confidentialite']) {
+    const html = await readFile(path.join(root, 'dist', page, 'index.html'), 'utf8');
+    assert.ok(html.includes('role="switch"') && html.includes('src="/src/privacy.js"') && html.includes('href="/privacy.css"'), page);
+    assert.equal((html.match(/<h1[ >]/g) || []).length, 1);
+  }
+  const { pixelHead } = await import('../src/pixel.mjs');
+  const zones = new RegExp(pixelHead('').match(/asks:\/(.+)\/\.test\(zone\)/)[1]);
+  for (const zone of ['Europe/Paris', 'Europe/Berlin', 'Atlantic/Canary', 'Indian/Reunion']) assert.ok(zones.test(zone), zone);
+  for (const zone of ['Africa/Tunis', 'Africa/Algiers', 'America/Montreal', 'Asia/Dubai', 'UTC']) assert.ok(!zones.test(zone), zone);
+  const choice = await readFile(path.join(root, 'src/privacy.js'), 'utf8');
+  assert.ok(choice.includes('data-no>') && choice.includes('data-yes>') && choice.includes("'_fbp', '_fbc'"), 'two equal answers, and a no takes back the cookies');
+});

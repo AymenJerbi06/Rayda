@@ -27,6 +27,12 @@ try { items = normalizeSelection(JSON.parse(localStorage.getItem(key) || '[]'), 
     call('shop', { action: 'visit', first, referrer }, { timeout: 5000 }).catch(() => {});
   } catch { /* Storage blocked: no count rather than a count on every page. */ }
 })();
+// Meta's Pixel (src/pixel.mjs), for Rayda's adverts: which pieces, how many, and an order's total and number. Never a
+// field of the form: no name, phone number, address, birth date or goal goes through here.
+// Meta's script has no Tunisian dinar in its list of currencies (« Parameter 'currency' is invalid », and the amount can't be
+// used), so an order's total goes in euros, at about the day's rate: 1 TND was 0.30 EUR on 22 December 2026.
+const EUR_PER_TND = 0.3;
+function tellMeta(event, data, eventID) { if (window.fbq) window.fbq('track', event, data, eventID ? { eventID } : {}); }
 const selection = document.getElementById('s-selection');
 let dialogTrigger;
 
@@ -311,6 +317,7 @@ if (productRoot) {
     const existing = items.find(line=>line.productId===item.productId && line.variant===item.variant && line.palette===item.palette && line.format===item.format);
     if (existing) existing.quantity=Math.min(20,existing.quantity+item.quantity); else items.push(item);
     persist();
+    tellMeta('AddToCart', { content_type: 'product', content_ids: [item.productId] });
     // "Commander" goes straight to the checkout; the leaf curtain grows from the button on the way (src/leaf.js).
     if (intent === 'buy') { const checkout = (isAr ? '/ar' : '') + '/checkout/'; if (window.IssolatejLeaf) window.IssolatejLeaf.go(checkout, event.submitter); else window.location.href = checkout; return; }
     openDialog(selection,event.submitter);
@@ -453,6 +460,12 @@ if (promoInput) {
 scheduleQuote();
 
 if (selectionForm) {
+  // The checkout opened with something in the basket: said once, or as soon as a visitor in Europe agrees.
+  if (items.length) {
+    const lines = selectionItems();
+    const opened = () => tellMeta('InitiateCheckout', { content_type: 'product', content_ids: lines.map(i => i.productId), num_items: lines.reduce((n, i) => n + Number(i.quantity || 1), 0) });
+    if (window.fbq) opened(); else document.addEventListener('issolatej:pixel', opened, { once: true });
+  }
   const result = selectionForm.querySelector('.g-form-result');
   const submit = selectionForm.querySelector('[type="submit"]');
   const submitLabel = submit.innerHTML;
@@ -494,6 +507,9 @@ if (selectionForm) {
       if (problems.length) refreshQuote();
       return;
     }
+    // Before the basket is emptied: the order, for Meta (its total comes from the server, however it is paid).
+    const lines = selectionItems();
+    tellMeta('Purchase', { value: Math.round((Number(r.data.total) || 0) * EUR_PER_TND * 100) / 100, currency: 'EUR', content_type: 'product', content_ids: lines.map(i => i.productId), num_items: lines.reduce((n, i) => n + Number(i.quantity || 1), 0) }, String(r.data.number || Date.now()));
     items = [];
     persist();
     // persist() just hid the form (empty selection) and the result panel — show the confirmation instead.
