@@ -18,13 +18,13 @@ const words = {
     use: 'Cela sert seulement à préparer, confirmer et livrer ce que vous demandez. Rayda le reçoit par e-mail et dans l’espace privé de la boutique, hébergé par Base44. Vos objectifs ne se lisent que dans cet espace.',
     metaTitle: 'Facebook et Instagram.',
     meta: 'Pour savoir quelles publicités vous amènent ici, ce site utilise le Pixel Meta, qui dépose un cookie sur votre appareil.',
-    getsTitle: 'Meta reçoit', gets: 'Les pages ouvertes, les pièces ajoutées au panier, le montant et le numéro d’une commande, et ce que tout site voit : votre adresse IP et votre navigateur.',
+    getsTitle: 'Meta reçoit', gets: 'Les pages ouvertes, les pièces regardées ou ajoutées au panier, le montant et le numéro d’une commande, et ce que tout site voit : votre adresse IP et votre navigateur.',
     neverTitle: 'Le site ne lui envoie jamais', never: 'Votre nom, votre téléphone, votre adresse, votre date de naissance, vos objectifs ni vos messages.',
     choice: 'Mesure des publicités', on: 'Activée sur cet appareil', off: 'Désactivée sur cet appareil', waiting: 'En attente de votre accord',
     more: 'Les cookies de Meta',
     deviceTitle: 'Sur votre appareil', device: 'Votre panier et ce choix sont gardés dans votre navigateur ; Base44 y note aussi, pendant 30 jours, le site qui vous a amené. Les visites sont comptées par jour, sans savoir qui vous êtes.',
     rightsTitle: 'Voir, corriger, effacer', rights: 'Vous voulez revoir vos informations, les corriger ou les faire effacer ? Écrivez à Rayda.',
-    write: 'Écrire à Rayda', contact: '/contact/', dated: 'Mis à jour le 23 décembre 2026',
+    write: 'Écrire à Rayda', contact: '/contact/', dated: 'Mis à jour le 24 décembre 2026',
     line: 'Publicités mesurées avec le Pixel Meta', link: 'Confidentialité', page: '/confidentialite/'
   },
   ar: {
@@ -40,13 +40,13 @@ const words = {
     use: 'لا يُستعمل ذلك إلا لتحضير ما تطلبونه وتأكيده وتوصيله. يصل إلى رايدا عبر البريد الإلكتروني وفي الفضاء الخاص بالمتجر المستضاف لدى Base44. أما أهدافكم فلا تُقرأ إلا في هذا الفضاء.',
     metaTitle: 'فيسبوك وإنستغرام.',
     meta: 'لنعرف أي إعلانات أوصلتكم إلى هنا، يستعمل هذا الموقع بكسل ميتا (Meta Pixel) الذي يضع ملف تعريف ارتباط (كوكي) على جهازكم.',
-    getsTitle: 'يصل إلى ميتا', gets: 'الصفحات التي تفتحونها، والقطع التي تضيفونها إلى السلة، ومبلغ الطلب ورقمه، وما يراه أي موقع: عنوان IP والمتصفح.',
+    getsTitle: 'يصل إلى ميتا', gets: 'الصفحات التي تفتحونها، والقطع التي تشاهدونها أو تضيفونها إلى السلة، ومبلغ الطلب ورقمه، وما يراه أي موقع: عنوان IP والمتصفح.',
     neverTitle: 'لا يرسل إليها الموقع أبدًا', never: 'اسمكم ولا هاتفكم ولا عنوانكم ولا تاريخ ولادتكم ولا أهدافكم ولا رسائلكم.',
     choice: 'قياس الإعلانات', on: 'مُفعَّل على هذا الجهاز', off: 'متوقّف على هذا الجهاز', waiting: 'في انتظار موافقتكم',
     more: 'ملفات تعريف الارتباط لدى ميتا',
     deviceTitle: 'على جهازكم', device: 'تُحفظ سلتكم وهذا الاختيار في متصفحكم، ويسجّل Base44 فيه أيضًا لمدة 30 يومًا الموقع الذي أوصلكم. ونعدّ الزيارات يوميًا دون أن نعرف من أنتم.',
     rightsTitle: 'الاطلاع والتصحيح والحذف', rights: 'تريدون الاطلاع على معلوماتكم أو تصحيحها أو حذفها؟ راسلوا رايدا.',
-    write: 'راسلوا رايدا', contact: '/ar/contact/', dated: 'آخر تحديث: 23 ديسمبر 2026',
+    write: 'راسلوا رايدا', contact: '/ar/contact/', dated: 'آخر تحديث: 24 ديسمبر 2026',
     line: 'قياس الإعلانات عبر بكسل ميتا', link: 'الخصوصية', page: '/ar/confidentialite/'
   }
 };

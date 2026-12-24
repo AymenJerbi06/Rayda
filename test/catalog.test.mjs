@@ -1892,7 +1892,8 @@ test("Meta's Pixel: once on every public page, out of sight of the forms, and no
 test('Meta is told the pieces and the totals, in a currency it knows, and nothing typed', async () => {
   const commerce = await readFile(path.join(root, 'src/commerce.js'), 'utf8');
   const told = [...commerce.matchAll(/tellMeta\('(\w+)', (\{[^\n]*?\})(?:, [^\n]*)?\);/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(told.map(([event]) => event).sort(), ['AddToCart', 'InitiateCheckout', 'Purchase']);
+  assert.deepEqual(told.map(([event]) => event).sort(), ['AddToCart', 'InitiateCheckout', 'Purchase', 'ViewContent']);
+  assert.equal(told.find(([event]) => event === 'ViewContent')[1], "{ content_type: 'product', content_ids: [p.id] }", 'the piece looked at, and nothing more');
   for (const [event, data] of told) assert.doesNotMatch(data, /client|field\(|name:|phone|email|address|birth|goal|student|promo/i, event);
   assert.ok(commerce.includes("currency: 'EUR'") && commerce.includes('const EUR_PER_TND = 0.3;') && !commerce.includes("currency: 'TND'"), "Meta's script refuses the dinar");
   assert.ok(commerce.indexOf("tellMeta('Purchase'") < commerce.indexOf('items = [];\n    persist();') && commerce.indexOf("tellMeta('Purchase'") > commerce.indexOf('if (problems.length) refreshQuote();'), 'after the shop has taken the order, before the basket is emptied');

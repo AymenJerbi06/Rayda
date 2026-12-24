@@ -305,6 +305,10 @@ if (productRoot) {
     else button.hidden = true;
   });
   if (soldOut) markSoldOut();
+  // The piece looked at, for Rayda's adverts: the one step between a visit and an order that Meta still counts. Since 23 December
+  // 2026 it holds back « AddToCart » and « InitiateCheckout » for this Pixel (« restricted event », META_PIXEL_UPDATE.md).
+  const lookedAt = () => tellMeta('ViewContent', { content_type: 'product', content_ids: [p.id] });
+  if (window.fbq) lookedAt(); else document.addEventListener('issolatej:pixel', lookedAt, { once: true });
   shopState().then(state => {
     if (state?.soldOut?.includes(p.id)) { soldOut = true; markSoldOut(); }
     if (state?.deliveryFee != null) productRoot.querySelectorAll('[data-delivery-fee]').forEach(el => { el.textContent = moneyAuto(state.deliveryFee); });
