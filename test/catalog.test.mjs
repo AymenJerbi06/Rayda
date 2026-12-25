@@ -1945,5 +1945,7 @@ test('each public page describes itself to Google, Facebook and WhatsApp: its ow
   };
   await walk(path.join(root, 'dist'));
   assert.equal(seen.fr.size, 50); assert.equal(seen.ar.size, 50);
-  assert.throws(() => pageDescription('fr', 'products/inconnu', catalog), /No description/);
+  // A piece added to the catalogue without its line never stops the shop from being published: it is described by its name.
+  const more = { ...catalog, products: [...catalog.products, { id: 'nouvelle', slug: 'nouvelle', name: 'Nouvelle pièce' }] };
+  assert.equal(pageDescription('fr', 'products/nouvelle', more), 'Nouvelle pièce. Livraison en Tunisie, paiement à la livraison ou par Wafa Cash.');
 });

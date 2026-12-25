@@ -2,7 +2,7 @@
 // Until 24 December 2026 every page, down to the car pendants, carried the same sentence about Rayda's approach. Each page now says
 // what it is: the piece itself (its material, its shape, what is printed on it), then delivery and payment. Only facts the page
 // already gives, no price (Rayda changes them in the admin), nothing about what a piece brings: that is told on the page, in her words.
-import { collectionsAr } from './catalog-ar.mjs';
+import { collectionsAr, productsAr } from './catalog-ar.mjs';
 
 const ORDER = {
   fr: 'Livraison en Tunisie, paiement à la livraison ou par Wafa Cash.',
@@ -58,20 +58,20 @@ const pages = {
   confidentialite: ['Ce qu’Issolatej vous demande, à quoi cela sert, ce que Facebook et Instagram en savent, et comment le refuser.', 'ما يطلبه منكم Issolatej، وفيمَ يُستعمل، وما يصل منه إلى فيسبوك وإنستغرام، وكيف ترفضونه.']
 };
 
-/** The description of a public page (`page`: its route, the same in both languages). A page without one stops the build. */
+/** The description of a public page (`page`: its route, the same in both languages). A piece added to the catalogue without its line
+ *  here still gets one, from its name; test/catalog.test.mjs says which one is missing. */
 export function pageDescription(lang, page, catalog) {
   const at = lang === 'ar' ? 1 : 0;
   const [kind, slug] = page.split('/');
-  let text;
   if (kind === 'products') {
     const product = catalog.products.find(p => p.slug === slug);
-    text = products[product?.id]?.[at];
-    if (text) text += ' ' + ORDER[lang];
-  } else if (kind === 'collections') {
+    const name = (lang === 'ar' && productsAr[product?.id]?.name) || product?.name || 'Issolatej';
+    return (products[product?.id]?.[at] || name + '.') + ' ' + ORDER[lang];
+  }
+  if (kind === 'collections') {
     // The family's own sentence, as its page shows it.
-    text = lang === 'ar' ? collectionsAr[slug]?.description : catalog.collections.find(c => c.slug === slug)?.description;
-    if (text && text.length < 100) text += ' ' + ORDER[lang];
-  } else text = kind === 'parcours' ? paths[slug]?.[at] : pages[page]?.[at];
-  if (!text) throw new Error('No description for ' + lang + ' /' + page + '/: add one in src/page-descriptions.mjs');
-  return text;
+    const text = (lang === 'ar' ? collectionsAr[slug]?.description : catalog.collections.find(c => c.slug === slug)?.description) || '';
+    return text.length < 100 ? (text + ' ' + ORDER[lang]).trim() : text;
+  }
+  return (kind === 'parcours' ? paths[slug]?.[at] : pages[page]?.[at]) || pages[''][at];
 }
