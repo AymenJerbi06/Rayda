@@ -1919,3 +1919,31 @@ test('every page says the adverts are measured and leads to the privacy page, wh
   const choice = await readFile(path.join(root, 'src/privacy.js'), 'utf8');
   assert.ok(choice.includes('data-no>') && choice.includes('data-yes>') && choice.includes("'_fbp', '_fbc'"), 'two equal answers, and a no takes back the cookies');
 });
+
+test('each public page describes itself to Google, Facebook and WhatsApp: its own sentence, what the piece is, never what it brings (24 December 2026)', async () => {
+  if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
+  const { products, paths, pageDescription } = await import('../src/page-descriptions.mjs');
+  assert.deepEqual(Object.keys(products).sort(), catalog.products.map((p) => p.id).sort(), 'one for each piece of the shop');
+  assert.deepEqual(Object.keys(paths).sort(), catalog.paths.map((p) => p.slug).sort());
+  for (const [id, both] of Object.entries(products)) for (const text of both) assert.doesNotMatch(text, /TND|د\.ت|énerg|Reiki|chargé|abondance|protection|طاق|ريكي|مشحون|حماية/i, id + ': the object, no price and no promise');
+  const { readdir } = await import('node:fs/promises');
+  const seen = { fr: new Map(), ar: new Map() };
+  const walk = async (dir) => {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name); const rel = path.relative(path.join(root, 'dist'), full);
+      if (entry.isDirectory()) { if (rel !== 'admin') await walk(full); continue; }
+      if (entry.name !== 'index.html') continue;
+      const html = await readFile(full, 'utf8');
+      if (html.includes('http-equiv="refresh"')) continue;
+      const found = [...html.matchAll(/<meta name="description" content="([^"]*)" \/>/g)].map((m) => m[1]);
+      assert.equal(found.length, 1, rel);
+      const lang = rel.startsWith('ar' + path.sep) ? 'ar' : 'fr';
+      assert.ok(!seen[lang].has(found[0]), rel + ' says the same as ' + seen[lang].get(found[0]));
+      assert.ok(found[0].length >= 40 && found[0].length <= 210, rel + ': ' + found[0].length);
+      seen[lang].set(found[0], rel);
+    }
+  };
+  await walk(path.join(root, 'dist'));
+  assert.equal(seen.fr.size, 50); assert.equal(seen.ar.size, 50);
+  assert.throws(() => pageDescription('fr', 'products/inconnu', catalog), /No description/);
+});
