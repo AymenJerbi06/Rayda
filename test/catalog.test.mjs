@@ -1923,8 +1923,8 @@ test('every page says the adverts are measured and leads to the privacy page, wh
 test('each public page describes itself to Google, Facebook and WhatsApp: its own sentence, what the piece is, never what it brings (24 December 2026)', async () => {
   if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
   const { products, paths, pageDescription } = await import('../src/page-descriptions.mjs');
-  assert.deepEqual(Object.keys(products).sort(), catalog.products.map((p) => p.id).sort(), 'one for each piece of the shop');
-  assert.deepEqual(Object.keys(paths).sort(), catalog.paths.map((p) => p.slug).sort());
+  assert.deepEqual(Object.keys(products).sort(), Array.from(catalog.products, (p) => p.id).sort(), 'one for each piece of the shop');
+  assert.deepEqual(Object.keys(paths).sort(), Array.from(catalog.paths, (p) => p.slug).sort());
   for (const [id, both] of Object.entries(products)) for (const text of both) assert.doesNotMatch(text, /TND|د\.ت|énerg|Reiki|chargé|abondance|protection|طاق|ريكي|مشحون|حماية/i, id + ': the object, no price and no promise');
   const { readdir } = await import('node:fs/promises');
   const seen = { fr: new Map(), ar: new Map() };
