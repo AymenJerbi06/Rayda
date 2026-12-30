@@ -143,13 +143,13 @@ const shortcuts = {
   fr: { label: 'Explorer le site', items: [
     ['shop', 'Boutique', 'Toutes les créations de Rayda.', '/collections/all/'],
     ['coaching', 'Coaching', 'Séances de 1 h 30.', '/coaching/'],
-    ['courses', 'Formations', 'Bientôt : un ensemble de formations.', '/formations/'],
+    ['courses', 'Formations', 'Séance en vidéo disponible.', '/formations/'],
     ['words', 'Avis', 'Les messages des clientes.', '/vos-mots/']
   ] },
   ar: { label: 'استكشاف الموقع', items: [
     ['shop', 'المتجر', 'كل إبداعات رايدا.', '/ar/boutique/'],
     ['coaching', 'الكوتشينغ', 'جلسات مدتها ساعة ونصف.', '/ar/coaching/'],
-    ['courses', 'الدورات', 'قريبا: مجموعة من الدورات', '/ar/formations/'],
+    ['courses', 'الدورات', 'جلسة بالفيديو متاحة الآن.', '/ar/formations/'],
     ['words', 'الآراء', 'رسائل الزبائن.', '/ar/vos-mots/']
   ] }
 };

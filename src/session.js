@@ -19,7 +19,7 @@ const T = ar ? {
   order: {
     name: 'اكتبوا اسمكم.', phone: 'أدخلوا رقم هاتف كاملًا.', phone_mismatch: 'الرقمان غير متطابقين.', wafa: 'وافقوا على الدفع عبر وفا كاش لإتمام الطلب.',
     too_many: 'لديكم ثلاث طلبات تنتظر تأكيد رايدا. ستؤكّدها أولًا، ثم يمكنكم الطلب من جديد.', busy: 'أُرسلت طلبات كثيرة من هنا اليوم. أعيدوا المحاولة غدًا، أو راسلوا رايدا.',
-    sold_out: 'الجلسة غير متاحة بعد. أعيدوا المحاولة لاحقًا.', offline: 'لم يُرسل الطلب. تحقّقوا من اتصالكم ثم أعيدوا المحاولة.'
+    offline: 'لم يُرسل الطلب. تحقّقوا من اتصالكم ثم أعيدوا المحاولة.'
   }
 } : {
   opening: 'Ouverture…', enter: 'Entrer le mot de passe', play: 'Lire la séance', again: 'Réessayer', size: mb => mb + ' Mo',
@@ -31,7 +31,7 @@ const T = ar ? {
   order: {
     name: 'Indiquez votre prénom.', phone: 'Entrez un numéro de téléphone complet.', phone_mismatch: 'Les deux numéros ne correspondent pas.', wafa: 'Cochez « Je paie par Wafa Cash » pour commander.',
     too_many: 'Vous avez déjà trois commandes qui attendent la confirmation de Rayda. Elle les confirme d’abord ; vous pourrez commander à nouveau ensuite.', busy: 'Beaucoup de commandes sont parties d’ici aujourd’hui. Réessayez demain, ou écrivez à Rayda.',
-    sold_out: 'La séance n’est pas encore en ligne. Réessayez un peu plus tard.', offline: 'La commande n’est pas partie. Vérifiez votre connexion, puis réessayez.'
+    offline: 'La commande n’est pas partie. Vérifiez votre connexion, puis réessayez.'
   }
 };
 const say = (node, text) => { node.textContent = text; node.hidden = !text; };
@@ -139,18 +139,11 @@ function offer(box) {
   passwordForm($('form'), entry, () => { entry.hand(); go($('form').querySelector('[type="submit"]')); });
   if (entry.code) wayTo('code').textContent = wayTo('code').dataset.mine;
 
-  // Its price, and whether it can be bought yet (the admin has its price, its password and its video).
+  // Its price, as Rayda set it in the admin.
   let price = null;
   shopState().then(state => {
     if (!state) return; // unreachable: the page as it is
-    const row = (state.sessions || []).find(s => s.id === id);
-    price = row?.price ?? null;
-    if (!row?.ready) {
-      $('ways').hidden = true; choose(''); $('soon').hidden = false;
-      const badge = document.querySelector('[data-session-badge]'); // in the first section, over the first session
-      if (badge && box.id === 'seance') badge.textContent = badge.dataset.sessionBadge;
-      return;
-    }
+    price = (state.sessions || []).find(s => s.id === id)?.price ?? null;
     $('price').hidden = false;
     $('price').querySelector('b').textContent = price ? money(price) : T.later;
     $('price-of').textContent = price ? T.of(money(price)) : '';

@@ -10,7 +10,8 @@ Aymen: « she has created a video for the people that paid for the video, and th
   - **J’ai le mot de passe:** the right one leads to the session's own page.
 - **The session's page** (`/formations/charger-vos-objectifs/`, `/ar/…`): asks for the password if it doesn't have it, then the video, « Télécharger » (415 Mo) and what to know before starting. Search engines are told to leave it out, and Meta's Pixel is not on it.
 - The password is typed once per browser. Capitals, spaces, dashes and accents don't count, Arabic digits are digits, and « y » reads as « i ».
-- Until the admin has the video and its password, the page says « Disponible très bientôt » and nothing can be bought.
+- **On sale as soon as the site shows it** (Aymen, once the page was live: « change the status of the course to be available instead of disponible très bientôt »). Before the admin has the video and its password, it can already be bought, and a password answers « La vidéo n’est pas encore en ligne ». Rayda is told what is still to add: in the order's message, in Formations and in Commandes.
+- **The homepage** shows it too: its picture, « Disponible », its title and « Voir la séance » in the card beside the coaching (it said « Bientôt »), and « Séance en vidéo disponible. » under Formations in the set of four.
 
 The overview is drawn from what Rayda says in the video (breathing, cleaning by light and forgiveness, charging the goals; three times only, alone, with time between; not during pregnancy). The French title and sentences are ours: **Rayda has to read them** (`src/sessions.mjs`).
 
@@ -38,7 +39,7 @@ The overview is drawn from what Rayda says in the video (breathing, cleaning by 
 - Catalog 68/68, functions 65/65, backend 28/28, syntax, catalogue; every page answers.
 - The real video on the local preview and in Cloudflare's own runtime: 36 passages compared byte for byte, the whole download identical to the file (SHA-256), jumps in under half a second.
 - In Chrome, Safari's engine and Firefox: opens, plays, jumps. With the connection cut, the pass over, the password changed, the worker missing, inside Facebook's app.
-- The purchase in French and Arabic, on a phone and a computer, with and without a price; the order in the admin, then the message ready to send. Twelve widths from 320 to 2560 px in both languages: nothing cut, no sideways scroll.
+- The purchase in French and Arabic, on a phone and a computer, with and without a price, and with nothing in the admin yet; the order in the admin, then the message ready to send. Twelve widths from 320 to 2560 px in both languages: nothing cut, no sideways scroll.
 - Not checked: Base44's own storage and network, which only the published site shows.
 
 Undo: `git revert` the commit, then Publish. The slices stay in Base44's storage until removed there.

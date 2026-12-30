@@ -239,10 +239,10 @@ async function orders() {
     loadError('');
     const list = r.data.orders;
     document.querySelector('[data-orders-empty]').hidden = list.length > 0;
-    let codes = {};
+    let sessions = {};
     if (list.some(o => sessionOf(o) && o.status !== 'Annulée')) {
       const known = await admin('videoSessions');
-      if (known.ok) codes = Object.fromEntries(known.data.sessions.map(s => [s.id, s.code]));
+      if (known.ok) sessions = Object.fromEntries(known.data.sessions.map(s => [s.id, s]));
     }
     body.innerHTML = list.map(o => {
       // Each line says its choices and, for a book, whether it is the printed book or the PDF.
@@ -262,9 +262,9 @@ async function orders() {
       // A session in video: its password goes out once the order is confirmed, that is, once Rayda has her payment.
       const session = o.status !== 'Annulée' && sessionOf(o);
       if (session) {
-        const to = whatsappNumber(o.phone), code = codes[session.id];
+        const to = whatsappNumber(o.phone), { code, ready } = sessions[session.id] || {};
         where = '<div class="a-pdf-send">' + (o.status === 'Nouvelle' ? '<span class="a-badge warn">Paiement attendu</span><small class="a-note">Une fois payée, passez-la en « Confirmée » : le mot de passe est alors prêt à envoyer.</small>'
-          : !code ? '<span class="a-badge warn">Mot de passe à choisir dans Formations</span>'
+          : !ready ? '<span class="a-badge warn">' + (code ? 'Vidéo à ajouter' : 'Vidéo et mot de passe à ajouter') + '</span><small class="a-note">Dans <a href="/admin/formations/">Formations</a>. Le message pour la cliente sera ensuite prêt ici.</small>'
             : '<span class="a-badge ok">Payée</span>' + (to ? '<div class="a-pdf-actions"><a class="a-btn-small a-btn-forest" href="https://wa.me/' + to + '?text=' + esc(encodeURIComponent(passwordMessage(o, session, code))) + '" target="_blank" rel="noopener noreferrer">Envoyer sur WhatsApp ↗</a></div>' : '')
               + '<small class="a-note">Mot de passe : <b>' + esc(code) + '</b></small>') + '</div>';
       }

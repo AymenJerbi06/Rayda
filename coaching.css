@@ -237,9 +237,8 @@ a.c-soon{min-height:44px;padding-inline:18px;text-decoration:none;transition:bac
 [dir="rtl"] .c-session-points li::before{border-radius:0 100% 0 100%;transform:rotate(14deg)}
 .c-session-buy{margin-top:22px;padding-top:20px;border-top:1px solid #ddd5c8}
 .c-player-side .c-session-price{display:flex;align-items:baseline;gap:12px;margin-bottom:14px;font-size:14px;font-weight:600}
-.c-session-price[hidden],.c-session-soon[hidden],.c-session-ways[hidden],.c-session-panel[hidden],.c-bought[hidden],.c-buy-form[hidden]{display:none!important}
+.c-session-price[hidden],.c-session-panel[hidden],.c-bought[hidden],.c-buy-form[hidden]{display:none!important}
 .c-session-price b{font:400 34px/1 var(--serif);color:var(--forest)}
-.c-player-side .c-session-soon{font-weight:700;color:var(--green)}
 .c-session-ways{display:grid;gap:10px}
 .c-way{min-height:52px;padding:12px 22px;border:1.5px solid var(--forest);border-radius:12px;background:transparent;color:var(--forest);font:700 14px/1.3 var(--sans);text-align:start;cursor:pointer;transition:background-color .2s ease,color .2s ease}
 @media(hover:hover) and (pointer:fine){.c-way:hover{background:#21362f12}}
@@ -337,9 +336,24 @@ a.c-soon{min-height:44px;padding-inline:18px;text-decoration:none;transition:bac
 .c-offer p{margin:0;max-width:440px}
 .c-offer .g-button,.c-offer .g-text-link{margin-top:auto}
 .c-offer .g-button{background:var(--sage);color:var(--forest)}
-.c-offer-soon{background:var(--petal);color:var(--ink)}
-.c-offer-soon>svg,.c-offer-soon .g-eyebrow{color:var(--green)}
-.c-offer-soon h3{color:var(--forest)}
+/* The session in video (30 December 2026): its picture fills one side of the card, or its top on phones. (« .c-offers »
+   in front: home.css, loaded later, sizes every card of the block.) */
+.c-offers .c-offer.c-offer-course{isolation:isolate;flex-direction:row-reverse;gap:0;padding:0;overflow:hidden;border-start-end-radius:70px;background:var(--petal);color:var(--ink)}
+.c-offer-course .g-eyebrow{color:var(--green)}
+.c-offer-course h3{color:var(--forest)}
+.c-offer-words{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:14px;padding:32px clamp(22px,2.4vw,38px) 34px}
+.c-offers .c-offer-course .g-button{--btn-bg:var(--forest);--btn-ink:var(--cream);--btn-over:var(--green);--btn-glow:color-mix(in srgb,var(--cream) 14%,transparent);--btn-drop:color-mix(in srgb,var(--forest) 70%,transparent);--chip:color-mix(in srgb,var(--cream) 16%,transparent);--chip-ink:var(--cream);--chip-over:var(--cream);--chip-ink-over:var(--forest)}
+.c-offers .c-offer-course .g-button:focus-visible{outline-color:var(--green)}
+.c-offer-picture{position:relative;flex:0 0 52%;min-height:380px;overflow:hidden;background:var(--forest)}
+.c-offer-picture img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .7s cubic-bezier(.2,.8,.3,1)}
+.c-offer-play{position:absolute;left:50%;top:74%;display:grid;place-items:center;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:var(--sage);color:var(--forest);box-shadow:0 14px 34px -12px #000c;transition:transform .35s cubic-bezier(.3,1.5,.5,1),background-color .2s ease}
+.c-offer-play svg{width:30px;height:30px;margin-inline-start:4px}
+[dir="rtl"] .c-offer-play svg{margin-inline:4px 0}
+@media(hover:hover) and (pointer:fine){.c-offer-course:hover .c-offer-picture img{transform:scale(1.04)}.c-offer-course:hover .c-offer-play{transform:scale(1.08);background:var(--paper)}}
+.c-offer-picture:active .c-offer-play{transform:scale(.92)}
+/* Side by side once the picture has room for its title; before that, one card under the other */
+@media(min-width:1280px){.c-offers-grid{grid-template-columns:1fr 1.5fr}}
+@media(min-width:701px) and (max-width:1279px){.c-offers-grid{grid-template-columns:1fr}}
 .c-banner{padding:0 max(var(--gutter),calc((100vw - 1440px)/2)) 70px;background:var(--cream)}
 .c-banner>div{display:flex;flex-wrap:wrap;align-items:center;gap:18px 26px;padding:26px 30px;border-radius:24px;background:var(--forest);color:var(--paper)}
 .c-banner svg{width:46px;height:46px;flex:none;color:var(--sage)}
@@ -431,11 +445,16 @@ a.c-soon{min-height:44px;padding-inline:18px;text-decoration:none;transition:bac
   [dir="rtl"] .c-offers{border-bottom-left-radius:70px}
   .c-offers-grid{grid-template-columns:1fr}
   .c-offer{padding:28px 22px 30px;border-top-left-radius:44px}
+  .c-offers .c-offer.c-offer-course{flex-direction:column;border-start-end-radius:28px}
+  [dir="rtl"] .c-offers .c-offer.c-offer-course{border-start-end-radius:44px}
+  .c-offer-picture{flex:none;min-height:0;aspect-ratio:16/9}
+  .c-offer-words{gap:12px;padding:22px 20px 28px}
+  .c-offer-play{width:56px;height:56px;margin:-28px 0 0 -28px}
   [dir="rtl"] .c-offer:first-child{border-top-right-radius:44px}
   .c-banner{padding:0 22px 50px}
   .c-banner>div{padding:22px 20px}
 }
-@media(prefers-reduced-motion:reduce){.c-soon::before,.c-session-form.is-wrong label{animation:none}.c-player-play,.c-player-play svg,.c-lock-shackle,.c-player-cover{transition:none}.c-session-panel{animation:none}}
+@media(prefers-reduced-motion:reduce){.c-soon::before,.c-session-form.is-wrong label{animation:none}.c-player-play,.c-player-play svg,.c-lock-shackle,.c-player-cover,.c-offer-picture img,.c-offer-play{transition:none}.c-session-panel{animation:none}}
 
 /* ---------- A request waiting for its Wafa Cash payment (15 December 2026) ---------- */
 .c-wafa{margin:0 0 22px;padding:22px 22px 20px;border-radius:18px;background:var(--forest);color:var(--paper)}

@@ -179,4 +179,6 @@ html:not(.a-open) body{visibility:hidden}
 .a-form-good[hidden],.a-progress[hidden]{display:none}
 [data-session-panel] .a-form-error{margin:0}
 [data-session-panel] .a-note{margin:0}
+.a-panel-head .a-session-wait{margin-top:10px;padding:10px 14px;border-radius:10px;background:#fbe9c4;color:#7a4c00;font-weight:600}
+.a-session-wait[hidden]{display:none}
 a.a-btn-forest{display:inline-flex;align-items:center;text-decoration:none}

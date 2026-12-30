@@ -87,7 +87,7 @@ Deno.serve(async (req) => {
       if (!r.ok) return json({ ok: false, problems: r.problems }, 409);
       // Rayda is told after the answer: the client sees the confirmation at once.
       await later((async () => {
-        const log = await notifyRayda(base44, db, Object.assign({ kind: 'order', refId: r.order.id, subject: 'Nouvelle commande ' + r.order.number, body: shop.orderMessage(r.order) }, NOTES.order(siteOrigin(req), r.order)));
+        const log = await notifyRayda(base44, db, Object.assign({ kind: 'order', refId: r.order.id, subject: 'Nouvelle commande ' + r.order.number, body: shop.orderMessage(r.order, r) }, NOTES.order(siteOrigin(req), r.order)));
         if (log?.status === 'sent') await db.update('Order', r.order.id, { notifiedAt: new Date().toISOString() });
       })());
       return json({ ok: true, number: r.order.number, total: r.order.total, totalMax: r.order.totalMax, discount: r.order.discount, priceToConfirm: r.order.priceToConfirm, payment: r.order.payment });

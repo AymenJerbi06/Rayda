@@ -1163,7 +1163,7 @@ await check('a session in video: without the worker, the function gives the same
     const over = await get('?k=faux&dl=1'); assert.deepEqual([over.status, over.headers.get('location')], [302, site + '/formations/#seance']);
   } finally { globalThis.fetch = before; }
 });
-await check('a session in video: Rayda sets its price; it is bought by Wafa Cash like the rest, once it can be opened, and one at a time', async () => {
+await check('a session in video: Rayda sets its price; it is bought by Wafa Cash like the rest, one at a time, even before its video is there', async () => {
   const buy = (extra = {}) => post('shop', Object.assign({ action: 'order', items: [{ productId: 'seance-objectifs', quantity: 5, format: 'Vidéo' }], payment: 'cash_on_delivery', client: { name: 'Ines', get phone() { return client.phone; } }, lang: 'fr' }, extra));
   const shown = async () => (await (await post('shop', { action: 'state' })).json()).sessions;
   assert.deepEqual(await shown(), [{ id: 'objectifs', ready: true, price: null }]);
@@ -1189,11 +1189,16 @@ await check('a session in video: Rayda sets its price; it is bought by Wafa Cash
   for (const [bad, reason] of [[{ name: '', phone: '20 999 001' }, 'name'], [{ name: 'Ines', phone: '20' }, 'phone'], [{ name: 'Ines', phone: '20 999 001', phoneConfirm: '20 999 002' }, 'phone_mismatch']]) {
     const r = await buy({ client: bad }); assert.equal(r.status, 409); assert.equal((await r.json()).problems[0].reason, reason);
   }
-  // A price taken away is « à confirmer » again; a session that can't be opened can't be bought.
+  // A price taken away is « à confirmer » again. On sale before its video and its password are in the admin (Aymen, 30
+  // December 2026): the order goes through, Rayda is told what to add first, and the password opens nothing yet.
   assert.equal((await admin({ action: 'saveVideoSession', id: 'objectifs', price: '' })).body.session.price, null);
   const row = tables.VideoSession[0], code = row.code; row.code = '';
-  const closed = await buy(); assert.equal(closed.status, 409); assert.equal((await closed.json()).problems[0].reason, 'sold_out');
-  assert.equal((await shown())[0].ready, false); row.code = code;
+  tables.Order.filter(o => o.name === 'Ines').forEach(o => { o.status = 'Annulée'; });
+  assert.equal((await buy()).status, 200); await settle();
+  assert.match(tables.Notification.at(-1).body, /Séance en vidéo : ajoutez d’abord la vidéo et le mot de passe dans l’admin, page Formations\. Puis donnez-lui le mot de passe une fois le paiement reçu/);
+  assert.equal((await shown())[0].ready, false); assert.equal((await openSeance('rive2027')).body.reason, 'soon'); row.code = code;
+  const rows = tables.VideoSession; tables.VideoSession = [];
+  assert.deepEqual(await shown(), []); assert.equal((await buy()).status, 200, 'and with nothing in the admin at all'); await settle(); tables.VideoSession = rows;
   tables.Order.filter(o => o.name === 'Ines').forEach(o => { o.status = 'Annulée'; });
 });
 

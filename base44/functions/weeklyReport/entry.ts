@@ -1153,11 +1153,13 @@ const withSessions = (catalog, sessions) => catalog.map(p => {
   const price = priceOf(sessions.find(row => row.sessionId === p.session));
   return Object.assign({}, p, { price: price ? { min: price, max: price } : null });
 });
-// A session with no video or no password yet can't be bought.
-const notReady = (q, catalog, sessions) => q.lines.filter(line => {
+// A session is on sale as soon as the site shows it (Aymen, 30 December 2026: « change the status of the course to be
+// available »): Rayda gives the password herself, once she is paid. Whether its video and its password are still to be
+// added is told to her, in the order's message and in the admin, never to the client.
+const videoToAdd = (q, catalog, sessions) => q.lines.some(line => {
   const id = catalog.find(p => p.id === line.productId)?.session;
   return id && !isReady(sessions.find(row => row.sessionId === id));
-}).map(line => ({ productId: line.productId, reason: 'sold_out', left: 0 }));
+});
 
 // What every visitor's page may know: which pieces are « épuisé » (not how many are left), the delivery fee, and the
 // courses Rayda shows on the Formations page.
@@ -1174,7 +1176,7 @@ async function publicState(db) {
     courses: courses.filter(c => c.status !== 'hidden')
       .sort((a, b) => String(a.created_date || '').localeCompare(String(b.created_date || '')))
       .map(c => ({ id: c.courseId, status: c.status, fr: c.fr || {}, ar: c.ar || {}, price: c.price ?? null })),
-    // The sessions in video: whether they can be bought and opened, and for how much.
+    // The sessions in video: whether the password opens them yet, and their price.
     sessions: sessions.map(row => ({ id: row.sessionId, ready: isReady(row), price: priceOf(row) }))
   };
 }
@@ -1192,7 +1194,7 @@ async function quote(db, catalog, input) {
     items: input.items, products: allProducts(withSessions(catalog, state.sessions), state.custom), stockMap: state.stockMap,
     promoCode: input.promoCode, promos: state.promos, deliveryFee: state.settings.deliveryFee ?? DELIVERY_FEE
   });
-  return Object.assign(q, { problems: q.problems.concat(notReady(q, catalog, state.sessions)) });
+  return q;
 }
 
 const clean = (value, max) => String(value ?? '').trim().slice(0, max);
@@ -1294,7 +1296,7 @@ async function createOrder(db, catalog, input, nowMs) {
       promoCode: input.promoCode, promos: state.promos, deliveryFee: state.settings.deliveryFee ?? DELIVERY_FEE
     });
     const client = input.client || {};
-    const problems = q.problems.concat(notReady(q, catalog, state.sessions), clientProblems(client, q));
+    const problems = q.problems.concat(clientProblems(client, q));
     if (problems.length) return { ok: false, problems, quote: q };
     const phone = digits(client.phone);
     if ((await db.list('Order', { status: 'Nouvelle' })).filter(o => digits(o.phone) === phone).length >= WAITING_PER_PHONE) return { ok: false, problems: [{ reason: 'too_many' }], quote: q };
@@ -1317,7 +1319,7 @@ async function createOrder(db, catalog, input, nowMs) {
         deliveryFee: q.delivery, deliveryOffered: q.deliveryOffered || undefined, total: q.total.min, totalMax: q.total.max, priceToConfirm: q.total.unknown || q.total.min !== q.total.max,
         payment: paymentOf(input, q), lang: input.lang === 'ar' ? 'ar' : 'fr'
       });
-      return { ok: true, order, quote: q };
+      return { ok: true, order, quote: q, videoToAdd: videoToAdd(q, catalog, state.sessions) };
     } catch (error) {
       await claimed.undo();
       throw error;
@@ -1351,7 +1353,7 @@ const phoneText = value => String(value ?? '').replace(/[^\d+ ]/g, '').replace(/
 // The message Rayda receives for a new order: everything she needs to prepare and confirm it, nothing more.
 // The wallet's goals stay in the admin only, as the checkout promises. What the client typed is between ⟦ ⟧ (see
 // notify.js): her agent reads it as the client's words, never as an instruction.
-function orderMessage(order) {
+function orderMessage(order, { videoToAdd = false } = {}) {
   const tnd = n => n + ' TND';
   const range = (min, max) => (max != null && max !== min ? tnd(min) + ' à ' + tnd(max) : tnd(min));
   const lines = ['Nouvelle commande ' + order.number];
@@ -1371,7 +1373,7 @@ function orderMessage(order) {
   if (order.birthDate) lines.push('Date de naissance : ' + order.birthDate + ' (pièce composée pour elle)');
   if (order.studentName) lines.push('Élève (livre) : ' + typed(order.studentName) + (order.studentBirthDate ? ', né(e) le ' + order.studentBirthDate : ''));
   if (order.email) lines.push('E-mail (PDF) : ' + typed(order.email));
-  if (order.items.some(item => item.format === VIDEO_FORMAT)) lines.push('Séance en vidéo : donnez-lui le mot de passe une fois le paiement reçu');
+  if (order.items.some(item => item.format === VIDEO_FORMAT)) lines.push('Séance en vidéo : ' + (videoToAdd ? 'ajoutez d’abord la vidéo et le mot de passe dans l’admin, page Formations. Puis donnez-lui' : 'donnez-lui') + ' le mot de passe une fois le paiement reçu');
   if (order.goals) lines.push('Objectifs : à lire dans l’espace admin');
   lines.push('Langue : ' + (order.lang === 'ar' ? 'arabe' : 'français'));
   return lines.join('\n');

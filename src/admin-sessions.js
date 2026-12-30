@@ -90,7 +90,7 @@ function panel(box) {
   const $ = name => box.querySelector('[data-session-' + name + ']');
   const form = box.querySelector('form'), code = form.elements.code, input = form.elements.film, save = form.querySelector('[type="submit"]');
   const error = $('error'), good = $('good'), bar = $('progress');
-  let known = null, file = null, busy = false;
+  let known = null, asked = false, file = null, busy = false;
 
   const say = (node, text) => { node.textContent = text; node.hidden = !text; };
   function draw() {
@@ -99,6 +99,7 @@ function panel(box) {
     $('badge').textContent = known?.ready ? 'En ligne' : film ? 'Mot de passe à choisir' : 'Vidéo à ajouter';
     $('file').textContent = file ? file.name + ' · ' + megabytes(file.size) + ', à enregistrer' : film ? film.name + ' · ' + megabytes(film.size) + minutes(film.seconds) + ' · ajoutée le ' + day(film.at) : 'Aucune vidéo pour l’instant.';
     $('choose').textContent = file || film ? 'Changer de vidéo' : 'Choisir la vidéo';
+    $('wait').hidden = !asked || !!known?.ready;
     save.disabled = input.disabled = code.readOnly = busy;
   }
   function progress(bytes) {
@@ -164,6 +165,7 @@ function panel(box) {
   // What the server holds, when the page opens.
   return row => {
     known = row || null;
+    asked = true;
     if (known) { code.value = known.code; form.elements.price.value = known.price ?? ''; }
     draw();
   };

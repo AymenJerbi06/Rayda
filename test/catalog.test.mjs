@@ -995,12 +995,16 @@ test("coaching and Formations pages in both languages, linked from every page, w
     assert.equal((courses.match(/class="c-course"/g) || []).length, 4);
     // Since 30 December 2026, Rayda's first session in video takes the preview's place: what it is, then two ways, both folded.
     assert.match(courses, new RegExp('<section class="c-player-section" id="seance" data-session-offer="objectifs" data-page="/' + prefix + 'formations/charger-vos-objectifs/">'));
-    assert.match(courses, /<a class="c-soon c-soon-large" href="#seance" data-session-badge="[^"]+">/);
+    assert.match(courses, prefix ? /<a class="c-soon c-soon-large" href="#seance">جلسة متاحة الآن<\/a>/ : /<a class="c-soon c-soon-large" href="#seance">Séance disponible<\/a>/);
     for (const way of ['buy', 'code']) { assert.match(courses, new RegExp('data-session-way="' + way + '"[^>]* aria-expanded="false"')); assert.match(courses, new RegExp('data-session-panel="' + way + '" hidden>')); }
     for (const field of ['name="name"', 'name="phone" type="tel"', 'name="phoneConfirm" type="tel"', 'name="wafa" type="checkbox"']) assert.match(courses, new RegExp(field + '[^>]*required'), field);
     assert.match(courses, /<b data-wafa-name[^>]*>Raida Ghrab<\/b>/); assert.doesNotMatch(courses, /<video/, 'the film is on its own page only');
     assert.doesNotMatch(courses, /wa\.me/); assert.match(courses, new RegExp('href="/' + prefix + 'contact/\\?formations=1"'));
-    assert.match(await page(prefix.replace(/\/$/, '')), /<section class="c-offers h-chapter" id="coaching"/);
+    // On the homepage, the courses' card shows that session, with its picture, and leads to it (30 December 2026).
+    const home = await page(prefix.replace(/\/$/, '')), offers = home.slice(home.indexOf('<section class="c-offers h-chapter" id="coaching"'), home.indexOf('id="rayda"'));
+    assert.ok(offers.includes('<h3>' + (prefix ? 'جلسة شحن الأهداف' : 'Charger vos objectifs.') + '</h3>') && offers.includes('<span class="c-soon">' + (prefix ? 'متاحة الآن' : 'Disponible') + '</span>'));
+    assert.equal(offers.split('href="/' + prefix + 'formations/#seance"').length, 3, 'the picture and the button'); assert.ok(offers.includes('src="/assets/seances/objectifs-1280.webp"'));
+    assert.doesNotMatch(offers, /Bientôt|BIENTÔT|قريبً?ا/, 'nothing there is « bientôt » any more');
     assert.match(await page(prefix + 'accompagnement'), /<section class="c-banner">/);
   }
   const fr = await page('coaching');
@@ -1251,7 +1255,7 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
   assert.deepEqual(links(heroShortcuts('ar')), ['/ar/boutique/ المتجر', '/ar/coaching/ الكوتشينغ', '/ar/formations/ الدورات', '/ar/vos-mots/ الآراء']);
   assert.ok(heroShortcuts('fr').startsWith('<nav class="h-offers" ') && heroShortcuts('fr').includes('<a class="h-offer h-offer-shop" href="/collections/all/" style="--i:0">'), 'the shop comes first');
   assert.equal((heroShortcuts('fr').match(/<svg viewBox="[\d ]+" fill="currentColor" aria-hidden="true">/g) || []).length, 4);
-  assert.ok(heroShortcuts('fr').includes('Bientôt : un ensemble de formations.') && heroShortcuts('ar').includes('قريبا: مجموعة من الدورات'), 'the courses say they are coming soon');
+  assert.ok(heroShortcuts('fr').includes('Séance en vidéo disponible.') && heroShortcuts('ar').includes('جلسة بالفيديو متاحة الآن.'), 'the first session is there (30 December 2026)');
   assert.doesNotMatch(heroShortcuts('fr') + heroShortcuts('ar'), /wa\.me|WhatsApp|واتساب/, 'no WhatsApp in the first section');
   assert.equal((heroShortcuts('fr').match(/class="lv-(leaf|body)/g) || []).length, 6);
   // Aymen's notes that night: cream only behind the set of four; her welcome back on the forest, so the first section
