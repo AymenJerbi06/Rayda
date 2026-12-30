@@ -1,7 +1,7 @@
-// Rayda's video courses, shown on /formations/ as coming soon (her first video is a session, opened with a code:
+// Rayda's next sessions in video, shown on /formations/ as coming soon (the one on sale, opened with a password, is in
 // src/sessions.mjs). She has no videos for them yet; these four themes come from
 // what she already offers (her goals, BaZi, abundance and study pieces) and the page says the titles may change.
-// The admin's "Formations" page starts from this same list (src/courses-data.js is generated from it at build).
+// The admin's « Séances vidéo » page starts from this same list (src/courses-data.js is generated from it at build).
 export const courses = [
   {
     id: 'objectifs', status: 'soon',

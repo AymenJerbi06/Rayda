@@ -1,4 +1,5 @@
-// The coaching pages (book, pay, confirmation), the Formations page and the two small blocks that lead to them
+// The coaching pages (book, pay, confirmation), the page of the session in video (« Formations » until 30 December 2026:
+// « it's not a course, it's just Jalsa », Aymen; its address is still /formations/) and the two small blocks that lead to them
 // (on the homepage and on Accompagnement), in French and Arabic. The booking itself is drawn by src/coaching.js
 // from Rayda's agenda; this file holds the pages' words and their structure.
 import { escapeHtml as esc } from './commerce-core.js';
@@ -60,17 +61,17 @@ const W = {
     payEyebrow: 'VOTRE DEMANDE', payTitle: 'Réservez votre séance.',
     doneEyebrow: 'VOTRE SÉANCE',
     formations: {
-      eyebrow: 'FORMATIONS', title: 'Apprendre à votre rythme, <br /><em>avec Rayda.</em>',
-      lede: 'La première séance en vidéo est disponible. Rayda prépare aussi un ensemble de formations pour avancer sur vos objectifs, chez vous et quand vous le voulez.',
+      eyebrow: 'SÉANCE EN VIDÉO', title: 'À votre rythme, <br /><em>avec Rayda.</em>',
+      lede: 'Une séance guidée par Rayda, à suivre chez vous, au moment que vous choisissez. D’autres séances sont en préparation.',
       now: 'Séance disponible', soonShort: 'Bientôt',
-      gridEyebrow: 'LES PREMIÈRES FORMATIONS', gridTitle: 'Ce que Rayda prépare.', changeNote: 'Les titres et les programmes peuvent encore changer.',
-      how: [['video', 'Choisissez une formation.'], ['card', 'Inscrivez-vous.'], ['play', 'Regardez les vidéos à votre rythme.']],
-      notifyTitle: 'Être prévenu·e de la sortie', notifyText: 'Laissez un mot à Rayda depuis la page Contact : elle vous écrira quand les formations seront en ligne.',
+      gridEyebrow: 'LES PROCHAINES SÉANCES', gridTitle: 'Ce que Rayda prépare.', changeNote: 'Les titres peuvent encore changer.',
+      how: [['video', 'Commandez la séance.'], ['card', 'Payez par Wafa Cash.'], ['play', 'Avec le mot de passe, regardez-la ou téléchargez-la.']],
+      notifyTitle: 'Être prévenu·e de la sortie', notifyText: 'Laissez un mot à Rayda depuis la page Contact : elle vous écrira quand les prochaines séances seront en ligne.',
       notify: 'Écrire à Rayda',
-      result: 'La séance et les formations accompagnent une démarche personnelle : elles ne garantissent aucun résultat, financier ou autre.'
+      result: 'Les séances accompagnent une démarche personnelle : elles ne garantissent aucun résultat, financier ou autre.'
     },
     offers: {
-      eyebrow: 'COACHING &amp; FORMATIONS', title: 'Avec Rayda, <br />en séance ou en formation.',
+      eyebrow: 'COACHING &amp; SÉANCE EN VIDÉO', title: 'Avec Rayda, <br />en direct ou en vidéo.',
       coachEyebrow: 'SÉANCES DE COACHING', coachTitle: 'Réservez un moment avec Rayda.',
       coachText: 'Une heure et demie, à un moment libre de son agenda. La séance est à vous dès que Rayda confirme votre paiement Wafa Cash.',
       coachCta: 'Voir l’agenda', courseEyebrow: 'SÉANCE EN VIDÉO', courseNow: 'Disponible', courseEnd: '.', courseCta: 'Voir la séance'
@@ -118,17 +119,17 @@ const W = {
     payEyebrow: 'طلبكم', payTitle: 'احجزوا جلستكم.',
     doneEyebrow: 'جلستكم',
     formations: {
-      eyebrow: 'الدورات', title: 'تعلّموا على إيقاعكم، <br /><em>مع رايدا.</em>',
-      lede: 'جلسة أولى بالفيديو في انتظاركم. وتحضّر رايدا أيضًا مجموعة من الدورات لتتقدّموا نحو أهدافكم، من بيوتكم وفي الوقت الذي يناسبكم.',
+      eyebrow: 'جلسة بالفيديو', title: 'على إيقاعكم، <br /><em>مع رايدا.</em>',
+      lede: 'جلسة توجّهكم فيها رايدا، تتابعونها من بيوتكم في الوقت الذي يناسبكم. وجلسات أخرى قيد التحضير.',
       now: 'جلسة متاحة الآن', soonShort: 'قريبًا',
-      gridEyebrow: 'الدورات الأولى', gridTitle: 'ما تحضّره رايدا.', changeNote: 'قد تتغيّر العناوين والبرامج.',
-      how: [['video', 'اختاروا دورة.'], ['card', 'سجّلوا فيها.'], ['play', 'شاهدوا الفيديوهات على إيقاعكم.']],
-      notifyTitle: 'أعلموني عند صدورها', notifyText: 'اتركوا كلمة لرايدا من صفحة الاتصال: ستراسلكم عندما تصبح الدورات متاحة.',
+      gridEyebrow: 'الجلسات القادمة', gridTitle: 'ما تحضّره رايدا.', changeNote: 'قد تتغيّر العناوين.',
+      how: [['video', 'اطلبوا الجلسة.'], ['card', 'ادفعوا عبر وفا كاش.'], ['play', 'بكلمة السر، شاهدوها أو حمّلوها.']],
+      notifyTitle: 'أعلموني عند صدورها', notifyText: 'اتركوا كلمة لرايدا من صفحة الاتصال: ستراسلكم عندما تصبح الجلسات القادمة متاحة.',
       notify: 'راسلوا رايدا',
-      result: 'ترافق الجلسة والدورات مسعًى شخصيًا، ولا تضمن أي نتيجة، مالية أو غيرها.'
+      result: 'ترافق الجلسات مسعًى شخصيًا، ولا تضمن أي نتيجة، مالية أو غيرها.'
     },
     offers: {
-      eyebrow: 'الكوتشينغ والدورات', title: 'مع رايدا، <br />في جلسة أو عبر الفيديو.',
+      eyebrow: 'الكوتشينغ والجلسة بالفيديو', title: 'مع رايدا، <br />مباشرة أو بالفيديو.',
       coachEyebrow: 'جلسات الكوتشينغ', coachTitle: 'احجزوا وقتًا مع رايدا.',
       coachText: 'ساعة ونصف، في وقت متاح من أجندتها. تصبح الجلسة لكم بمجرد أن تؤكّد رايدا دفعكم عبر وفا كاش.',
       coachCta: 'شاهدوا الأجندة', courseEyebrow: 'جلسة بالفيديو', courseNow: 'متاحة الآن', courseEnd: '', courseCta: 'شاهدوا الجلسة'
@@ -185,7 +186,7 @@ export function formationsPage(lang, art) {
   const notify = w.root + '/contact/?formations=1';
   return `<section class="g-page-heading c-heading"><p class="g-eyebrow" data-reveal>${f.eyebrow}</p><h1 data-reveal>${f.title}</h1><p data-reveal>${f.lede}</p><p data-reveal><a class="c-soon c-soon-large" href="#seance">${f.now}</a></p></section>
 ${sessions.map((session, i) => sessionOffer(session, lang, i === 0)).join('\n')}
-<section class="c-courses-section"><div class="c-courses-head" data-reveal><p class="g-eyebrow">${f.gridEyebrow}</p><h2 class="g-display">${f.gridTitle}</h2><p>${f.changeNote}</p></div><div class="c-courses" data-courses>${cards}</div></section>
+<section class="c-courses-section" id="prochaines"><div class="c-courses-head" data-reveal><p class="g-eyebrow">${f.gridEyebrow}</p><h2 class="g-display">${f.gridTitle}</h2><p>${f.changeNote}</p></div><div class="c-courses" data-courses>${cards}</div></section>
 <section class="c-how"><p class="g-eyebrow" data-reveal>${w.howEyebrow}</p>${steps(f.how)}</section>
 <section class="c-notify"><div data-reveal><h2>${f.notifyTitle}</h2><p>${f.notifyText}</p><a class="g-button" href="${notify}">${f.notify} ${arrow}</a><p class="c-result-note">${f.result}</p></div></section>${script}<script type="module" src="/src/session.js"></script>`;
 }
@@ -194,7 +195,7 @@ ${sessions.map((session, i) => sessionOffer(session, lang, i === 0)).join('\n')}
 // first session in video, which can be bought (Aymen: « the section should be filled … the course is there »).
 export function offersSection(lang) {
   const w = W[lang], o = w.offers, session = sessions[0], s = session[lang], page = w.formationsHref + '#seance';
-  // On the homepage this is the chapter "Coaching & formations" (its bar of chapters points here).
+  // On the homepage this is the chapter "Coaching & séance en vidéo" (its bar of chapters points here).
   return `<section class="c-offers h-chapter" id="coaching" aria-labelledby="c-offers-title"><div class="c-offers-head" data-reveal><p class="g-eyebrow">${o.eyebrow}</p><h2 class="g-display" id="c-offers-title">${o.title}</h2></div><div class="c-offers-grid"><article class="c-offer" data-reveal="up">${icon('calendar')}<p class="g-eyebrow">${o.coachEyebrow}</p><h3>${o.coachTitle}</h3><p>${o.coachText}</p><a class="g-button" href="${w.bookHref}">${o.coachCta} ${arrow}</a></article><article class="c-offer c-offer-course" data-reveal="up" style="--delay:120ms"><a class="c-offer-picture" href="${page}" tabindex="-1" aria-hidden="true"><img src="${session.cover}-1280.webp" srcset="${session.cover}-720.webp 720w, ${session.cover}-1280.webp 1280w" sizes="(max-width: 700px) calc(100vw - 44px), 700px" width="1280" height="720" alt="" loading="lazy" decoding="async" /><span class="c-offer-play"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg></span></a><div class="c-offer-words"><p class="g-eyebrow">${o.courseEyebrow}</p><span class="c-soon">${o.courseNow}</span><h3>${esc(s.title)}${o.courseEnd}</h3><p>${esc(s.card)}</p><a class="g-button" href="${page}">${o.courseCta} ${arrow}</a></div></article></div></section>`;
 }
 
@@ -205,6 +206,6 @@ export function coachingBanner(lang) {
 }
 
 export const coachingTitles = {
-  fr: { book: 'Réserver une séance de coaching', pay: 'Votre demande de séance', done: 'Votre séance', formations: 'Formations' },
-  ar: { book: 'احجزوا جلسة كوتشينغ', pay: 'طلب جلستكم', done: 'جلستكم', formations: 'الدورات' }
+  fr: { book: 'Réserver une séance de coaching', pay: 'Votre demande de séance', done: 'Votre séance', formations: 'Séance en vidéo' },
+  ar: { book: 'احجزوا جلسة كوتشينغ', pay: 'طلب جلستكم', done: 'جلستكم', formations: 'جلسة بالفيديو' }
 };

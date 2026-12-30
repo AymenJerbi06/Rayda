@@ -664,12 +664,12 @@ if (selectionForm) {
 
 // The contact page (15 December 2026): Rayda's number is no longer on the site, so the message goes to her through the
 // site, like an order (the shop function's « message »), with a phone number or an e-mail to answer on. A question from
-// a product page or from the Formations page arrives with its first line already written.
+// a product page or from the page of the session in video arrives with its first line already written.
 const messageForm = document.querySelector('[data-message-form]');
 if (messageForm) {
   const M = isAr ? {
     piece: name => 'السلام عليكم رايدا، أودّ أن أعرف المزيد عن «' + name + '».',
-    formations: 'السلام عليكم رايدا، أرجو إعلامي عندما تصبح دوراتك بالفيديو متاحة.',
+    formations: 'السلام عليكم رايدا، أرجو إعلامي عندما تصبح جلساتك القادمة بالفيديو متاحة.',
     required: 'يرجى تعبئة هذا الحقل.',
     reach: 'اترك رقم هاتف أو بريدًا إلكترونيًا حتى تتمكن رايدا من الرد عليك.',
     phone: 'يبدو هذا الرقم ناقصًا: 8 أرقام على الأقل.',
@@ -679,7 +679,7 @@ if (messageForm) {
     failed: 'لم تُرسل الرسالة. أعد المحاولة بعد قليل.'
   } : {
     piece: name => 'Bonjour Rayda, je souhaite en savoir plus sur : ' + name + '.',
-    formations: 'Bonjour Rayda, merci de me prévenir quand vos formations seront disponibles.',
+    formations: 'Bonjour Rayda, merci de me prévenir quand vos prochaines séances en vidéo seront disponibles.',
     required: 'Merci de renseigner ce champ.',
     reach: 'Laissez un téléphone ou un e-mail pour que Rayda puisse vous répondre.',
     phone: 'Ce numéro semble incomplet : 8 chiffres au moins.',

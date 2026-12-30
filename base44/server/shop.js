@@ -249,7 +249,7 @@ export function orderMessage(order, { videoToAdd = false } = {}) {
   if (order.birthDate) lines.push('Date de naissance : ' + order.birthDate + ' (pièce composée pour elle)');
   if (order.studentName) lines.push('Élève (livre) : ' + typed(order.studentName) + (order.studentBirthDate ? ', né(e) le ' + order.studentBirthDate : ''));
   if (order.email) lines.push('E-mail (PDF) : ' + typed(order.email));
-  if (order.items.some(item => item.format === VIDEO_FORMAT)) lines.push('Séance en vidéo : ' + (videoToAdd ? 'ajoutez d’abord la vidéo et le mot de passe dans l’admin, page Formations. Puis donnez-lui' : 'donnez-lui') + ' le mot de passe une fois le paiement reçu');
+  if (order.items.some(item => item.format === VIDEO_FORMAT)) lines.push('Séance en vidéo : ' + (videoToAdd ? 'ajoutez d’abord la vidéo et le mot de passe dans l’admin, page Séances vidéo. Puis donnez-lui' : 'donnez-lui') + ' le mot de passe une fois le paiement reçu');
   if (order.goals) lines.push('Objectifs : à lire dans l’espace admin');
   lines.push('Langue : ' + (order.lang === 'ar' ? 'arabe' : 'français'));
   return lines.join('\n');
@@ -270,7 +270,7 @@ export function contactMessage(input) {
   if (phone && digits(phone).length < 8) return { ok: false, reason: 'phone' };
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, reason: 'email' };
   const goal = line(input.goal, 120), piece = line(input.piece, 120);
-  const about = input.topic === 'formations' ? 'les formations en vidéo (page Formations)' : piece ? 'la pièce « ' + typed(piece) + ' »' : '';
+  const about = input.topic === 'formations' ? 'les prochaines séances en vidéo' : piece ? 'la pièce « ' + typed(piece) + ' »' : '';
   const lines = ['Message du site, de ' + typed(name)];
   if (about) lines.push('Au sujet de : ' + about);
   if (goal) lines.push('Son objectif : ' + typed(goal));

@@ -14,7 +14,7 @@ export const sessionRoute = session => 'formations/' + session.slug;
 const W = {
   fr: {
     root: '',
-    eyebrow: 'SÉANCE EN VIDÉO', facts: minutes => minutes + ' minutes avec Rayda, en arabe tunisien.', length: minutes => minutes + ' min',
+    eyebrow: 'DISPONIBLE MAINTENANT', facts: minutes => minutes + ' minutes avec Rayda, en arabe tunisien.', length: minutes => minutes + ' min',
     price: 'Prix',
     buy: 'Acheter la séance', have: 'J’ai le mot de passe', mine: 'Ouvrir ma séance',
     name: 'Votre prénom', namePh: 'Prénom', phone: 'Numéro de téléphone', phoneConfirm: 'Confirmez votre numéro', phoneConfirmPh: 'Le même numéro',
@@ -32,11 +32,11 @@ const W = {
     openedTitle: 'Votre séance est ouverte.', openedText: 'Regardez-la ici, ou téléchargez-la pour la garder et la revoir sans connexion.',
     download: 'Télécharger', note: 'Le fichier est lourd : préférez le Wi-Fi.',
     inapp: 'Vous êtes dans l’application Facebook ou Instagram. Pour télécharger, ouvrez cette page dans Safari ou Chrome.',
-    beforeTitle: 'Avant de commencer', back: 'Toutes les formations', end: '.'
+    beforeTitle: 'Avant de commencer', back: 'Les prochaines séances', end: '.'
   },
   ar: {
     root: '/ar',
-    eyebrow: 'جلسة بالفيديو', facts: minutes => minutes + ' دقيقة مع رايدا، بالدارجة التونسية.', length: minutes => minutes + ' دقيقة',
+    eyebrow: 'متاحة الآن', facts: minutes => minutes + ' دقيقة مع رايدا، بالدارجة التونسية.', length: minutes => minutes + ' دقيقة',
     price: 'السعر',
     buy: 'شراء الجلسة', have: 'لديّ كلمة السر', mine: 'افتحوا جلستي',
     name: 'اسمكم', namePh: 'الاسم', phone: 'رقم الهاتف', phoneConfirm: 'أكّدوا رقمكم', phoneConfirmPh: 'الرقم نفسه',
@@ -54,7 +54,7 @@ const W = {
     openedTitle: 'جلستكم مفتوحة.', openedText: 'شاهدوها هنا، أو حمّلوها لتحتفظوا بها وتعيدوا مشاهدتها دون إنترنت.',
     download: 'تحميل الفيديو', note: 'حجم الملف كبير: يُفضَّل استعمال الواي فاي.',
     inapp: 'أنتم داخل تطبيق فيسبوك أو إنستغرام. للتحميل، افتحوا هذه الصفحة في Safari أو Chrome.',
-    beforeTitle: 'قبل أن تبدؤوا', back: 'كل الدورات', end: ''
+    beforeTitle: 'قبل أن تبدؤوا', back: 'الجلسات القادمة', end: ''
   }
 };
 
@@ -75,6 +75,6 @@ export function sessionPage(session, lang) {
   const w = W[lang], s = session[lang];
   const mark = '<svg class="c-lock" viewBox="0 0 72 72" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path class="c-lock-shackle" d="M25 33v-8a11 11 0 0 1 22 0v8"/><rect x="17" y="33" width="38" height="26" rx="6" fill="currentColor"/></svg><svg class="c-play-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>';
   return `<section class="c-player-section c-session-page" data-session="${session.id}" data-file="${esc(session.file)}" data-state="locked"><div class="c-player-head"><p class="g-eyebrow">${w.pageEyebrow}</p><h1 class="g-display">${esc(s.title)}${w.end}</h1></div><div class="c-player"><div class="c-player-screen" data-session-screen>${cover(session, lang, '(max-width: 700px) calc(100vw - 44px), (max-width: 1024px) 92vw, 860px')}<video data-session-video playsinline preload="metadata" hidden></video><button class="c-player-play" type="button" data-session-play aria-label="${w.enter}">${mark}</button></div><div class="c-player-side"><div data-session-locked><h2>${w.lockedTitle}</h2><p>${w.lockedText}</p>${passwordForm(w)}<p class="c-session-ask">${w.ask} <a href="${w.root}/formations/#seance">${w.askLink}</a></p></div><div data-session-opened hidden><h2>${w.openedTitle}</h2><p>${w.openedText}</p><p class="c-error" data-session-stopped role="alert" hidden></p><a class="g-button c-session-download" data-session-download download href="#">${w.download} <small data-session-size></small> ${arrow}</a><p class="c-session-note">${w.note}</p><p class="c-session-note" data-session-inapp hidden>${w.inapp}</p></div></div></div></section>
-<section class="c-how c-before"><h2>${w.beforeTitle}</h2><ul class="s-steps-row c-how-steps">${s.before.map(line => `<li><span>${line}</span></li>`).join('')}</ul><p><a class="g-text-link" href="${w.root}/formations/">${w.back} ${arrow}</a></p></section><script type="module" src="/src/session.js"></script>`;
+<section class="c-how c-before"><h2>${w.beforeTitle}</h2><ul class="s-steps-row c-how-steps">${s.before.map(line => `<li><span>${line}</span></li>`).join('')}</ul><p><a class="g-text-link" href="${w.root}/formations/#prochaines">${w.back} ${arrow}</a></p></section><script type="module" src="/src/session.js"></script>`;
 }
 export const sessionTitle = (session, lang) => session[lang].title;

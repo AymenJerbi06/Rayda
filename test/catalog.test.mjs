@@ -967,7 +967,7 @@ test("coaching and Formations pages in both languages, linked from every page, w
   // Sessions are paid by Wafa Cash and confirmed by Rayda (15 December 2026): the site holds no payment mode.
   assert.equal(configContext.window.STORE_CONFIG.checkoutMode, 'base44');
   const page = (file) => readFile(path.join(root, 'dist', file, 'index.html'), 'utf8');
-  for (const [prefix, coaching, formations] of [['', 'Coaching', 'Formations'], ['ar/', 'الكوتشينغ', 'الدورات']]) {
+  for (const [prefix, coaching, formations] of [['', 'Coaching', 'Séance vidéo'], ['ar/', 'الكوتشينغ', 'جلسة بالفيديو']]) {
     for (const file of ['', 'contact', 'products/cle-de-vie', 'coaching', 'formations']) {
       const html = await page(prefix + file);
       assert.ok(html.includes(`<a href="/${prefix}coaching/">${coaching}</a><a href="/${prefix}formations/">${formations}</a>`), prefix + file);
@@ -1000,6 +1000,11 @@ test("coaching and Formations pages in both languages, linked from every page, w
     for (const field of ['name="name"', 'name="phone" type="tel"', 'name="phoneConfirm" type="tel"', 'name="wafa" type="checkbox"']) assert.match(courses, new RegExp(field + '[^>]*required'), field);
     assert.match(courses, /<b data-wafa-name[^>]*>Raida Ghrab<\/b>/); assert.doesNotMatch(courses, /<video/, 'the film is on its own page only');
     assert.doesNotMatch(courses, /wa\.me/); assert.match(courses, new RegExp('href="/' + prefix + 'contact/\\?formations=1"'));
+    // « it's not a course, it's just Jalsa » (Aymen, 30 December 2026): no page calls it a « formation » or a « دورة ».
+    for (const html of [courses, await page(prefix.replace(/\/$/, '')), await page(prefix + 'formations/charger-vos-objectifs')]) {
+      const words = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/href="[^"]*"/g, '').replace(/data-page="[^"]*"/g, '');
+      assert.doesNotMatch(words, /(?<![Ii]n|[Tt]rans)[Ff]ormations?\b|FORMATIONS?|دورات|دورة|الدور/);
+    }
     // On the homepage, the courses' card shows that session, with its picture, and leads to it (30 December 2026).
     const home = await page(prefix.replace(/\/$/, '')), offers = home.slice(home.indexOf('<section class="c-offers h-chapter" id="coaching"'), home.indexOf('id="rayda"'));
     assert.ok(offers.includes('<h3>' + (prefix ? 'جلسة شحن الأهداف' : 'Charger vos objectifs.') + '</h3>') && offers.includes('<span class="c-soon">' + (prefix ? 'متاحة الآن' : 'Disponible') + '</span>'));
@@ -1251,11 +1256,11 @@ test("the site opens with the leaf, the homepage's leaf is alive, and the first 
   const { siteShortcuts: heroShortcuts, heroSprig, welcomeChapter } = await import('../src/home-chapters.mjs');
   assert.ok(welcomeChapter('fr').endsWith(heroShortcuts('fr') + '</section>') && welcomeChapter('ar').endsWith(heroShortcuts('ar') + '</section>'));
   const links = (html) => [...html.matchAll(/<a class="h-offer h-offer-[a-z]+" href="([^"]+)" style="--i:\d">[\s\S]*?<b class="h-offer-name">([^<]+)<\/b>/g)].map((m) => m[1] + ' ' + m[2]);
-  assert.deepEqual(links(heroShortcuts('fr')), ['/collections/all/ Boutique', '/coaching/ Coaching', '/formations/ Formations', '/vos-mots/ Avis']);
-  assert.deepEqual(links(heroShortcuts('ar')), ['/ar/boutique/ المتجر', '/ar/coaching/ الكوتشينغ', '/ar/formations/ الدورات', '/ar/vos-mots/ الآراء']);
+  assert.deepEqual(links(heroShortcuts('fr')), ['/collections/all/ Boutique', '/coaching/ Coaching', '/formations/ Séance vidéo', '/vos-mots/ Avis']);
+  assert.deepEqual(links(heroShortcuts('ar')), ['/ar/boutique/ المتجر', '/ar/coaching/ الكوتشينغ', '/ar/formations/ جلسة بالفيديو', '/ar/vos-mots/ الآراء']);
   assert.ok(heroShortcuts('fr').startsWith('<nav class="h-offers" ') && heroShortcuts('fr').includes('<a class="h-offer h-offer-shop" href="/collections/all/" style="--i:0">'), 'the shop comes first');
   assert.equal((heroShortcuts('fr').match(/<svg viewBox="[\d ]+" fill="currentColor" aria-hidden="true">/g) || []).length, 4);
-  assert.ok(heroShortcuts('fr').includes('Séance en vidéo disponible.') && heroShortcuts('ar').includes('جلسة بالفيديو متاحة الآن.'), 'the first session is there (30 December 2026)');
+  assert.ok(heroShortcuts('fr').includes('Disponible maintenant.') && heroShortcuts('ar').includes('متاحة الآن.'), 'the first session is there (30 December 2026)');
   assert.doesNotMatch(heroShortcuts('fr') + heroShortcuts('ar'), /wa\.me|WhatsApp|واتساب/, 'no WhatsApp in the first section');
   assert.equal((heroShortcuts('fr').match(/class="lv-(leaf|body)/g) || []).length, 6);
   // Aymen's notes that night: cream only behind the set of four; her welcome back on the forest, so the first section
@@ -1478,7 +1483,7 @@ test("WhatsApp leaves the site: no number anywhere, and the contact page sends t
   assert.ok(js.includes("call('shop', Object.assign({ form: await token }, message)"));
   // With the form's token, asked for when the page opens (Base44's third security scan, 15 December).
   assert.ok(js.includes("call('shop', { action: 'form', purpose: 'message' })"));
-  assert.ok(js.includes("'Bonjour Rayda, merci de me prévenir quand vos formations seront disponibles.'"));
+  assert.ok(js.includes("'Bonjour Rayda, merci de me prévenir quand vos prochaines séances en vidéo seront disponibles.'"));
   assert.ok(js.includes("'Bonjour Rayda, je souhaite en savoir plus sur : ' + name + '.'"));
 });
 

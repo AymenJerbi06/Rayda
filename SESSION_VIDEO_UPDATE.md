@@ -2,21 +2,23 @@
 
 Aymen: « she has created a video for the people that paid for the video, and these people will be sent kind of like codes or like password … You can either watch it there on the website, or download the video ». Then: « the course will have like the overview of the course … And then an option to either buy or you have the access with the password … if you have the password, you enter the password and you have the access to the course, and redirect to another page … see the course, download it or view it ».
 
+**It is a « séance », « جلسة », not a course** (Aymen, the same day: « it's not a course, it's just Jalsa »). « Formations » / « الدورات » became « Séance vidéo » / « جلسة بالفيديو » in the menus and the homepage's set of four; the page, its steps, the ones to come (« Les prochaines séances ») and Rayda's admin (« Séances vidéo ») follow. The address stays `/formations/`, so that links already sent keep working. A check keeps the old words off these pages.
+
 **The password is never written here, in the code or in a commit:** this repository is public. It is typed in the admin.
 
 ## What a visitor sees
-- **Formations** (`/formations/`, `/ar/formations/`): the session « Charger vos objectifs » / « جلسة شحن الأهداف » takes the place of the old mock player: its picture, what it is, three points, who should not listen to it, its price. Then two choices, both folded:
+- **Séance vidéo** (`/formations/`, `/ar/formations/`): the session « Charger vos objectifs » / « جلسة شحن الأهداف » takes the place of the old mock player: its picture, what it is, three points, who should not listen to it, its price. Then two choices, both folded:
   - **Acheter la séance:** first name, phone twice, « Je paie par Wafa Cash ». The confirmation says how much, to whom, by when (48 hours), and stays on the page until then.
   - **J’ai le mot de passe:** the right one leads to the session's own page.
 - **The session's page** (`/formations/charger-vos-objectifs/`, `/ar/…`): asks for the password if it doesn't have it, then the video, « Télécharger » (415 Mo) and what to know before starting. Search engines are told to leave it out, and Meta's Pixel is not on it.
 - The password is typed once per browser. Capitals, spaces, dashes and accents don't count, Arabic digits are digits, and « y » reads as « i ».
-- **On sale as soon as the site shows it** (Aymen, once the page was live: « change the status of the course to be available instead of disponible très bientôt »). Before the admin has the video and its password, it can already be bought, and a password answers « La vidéo n’est pas encore en ligne ». Rayda is told what is still to add: in the order's message, in Formations and in Commandes.
-- **The homepage** shows it too: its picture, « Disponible », its title and « Voir la séance » in the card beside the coaching (it said « Bientôt »), and « Séance en vidéo disponible. » under Formations in the set of four.
+- **On sale as soon as the site shows it** (Aymen, once the page was live: « change the status of the course to be available instead of disponible très bientôt »). Before the admin has the video and its password, it can already be bought, and a password answers « La vidéo n’est pas encore en ligne ». Rayda is told what is still to add: in the order's message, in Séances vidéo and in Commandes.
+- **The homepage** shows it too: its picture, « Disponible », its title and « Voir la séance » in the card beside the coaching (it said « Bientôt »), and « Séance vidéo · Disponible maintenant » in the set of four.
 
 The overview is drawn from what Rayda says in the video (breathing, cleaning by light and forgiveness, charging the goals; three times only, alone, with time between; not during pregnancy). The French title and sentences are ours: **Rayda has to read them** (`src/sessions.mjs`).
 
 ## What Rayda does
-1. **Admin › Formations › « Séance en vidéo »:** the price (empty: « à confirmer »), the password, « Choisir la vidéo », Enregistrer. The page stays open while the video goes up; if it stops, choosing the same file again goes on where it was. At the end the admin reads passages of the video through the site and compares them with the file.
+1. **Admin › Séances vidéo › « Séance en vidéo »:** the price (empty: « à confirmer »), the password, « Choisir la vidéo », Enregistrer. The page stays open while the video goes up; if it stops, choosing the same file again goes on where it was. At the end the admin reads passages of the video through the site and compares them with the file.
 2. **Commandes:** a sale arrives there and in her usual message. Once the money is received, « Confirmée » shows « Envoyer sur WhatsApp ↗ », a message to that client with the page and the password, ready to send.
 3. A new password closes the session to those who had the old one (within ten minutes for a page already open).
 
@@ -28,7 +30,7 @@ The overview is drawn from what Rayda says in the video (breathing, cleaning by 
   - `assets_navigation_has_no_effect` in `wrangler.json`: a download is a page change for the browser, and Cloudflare would otherwise answer it with the 404 page.
   - No « .mp4 » in the address: the network in front of the site asks for such files whole.
 - **Selling it:** the session is a product known to the server only (`sessionProducts`), format « Vidéo », one per order, Wafa Cash only, no address and no e-mail. The price always comes from the table.
-- **Meta's Pixel:** `ViewContent` when « Acheter » opens, `Purchase` with the total and the order's number, as for the pieces. The Formations page now has a form for personal details, so the Pixel runs there in an empty frame, as on the checkout.
+- **Meta's Pixel:** `ViewContent` when « Acheter » opens, `Purchase` with the total and the order's number, as for the pieces. The page now has a form for personal details, so the Pixel runs there in an empty frame, as on the checkout.
 - **Confidentialité** now says that the browser keeps the session's password.
 
 ## After publishing

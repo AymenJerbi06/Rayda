@@ -264,7 +264,7 @@ async function orders() {
       if (session) {
         const to = whatsappNumber(o.phone), { code, ready } = sessions[session.id] || {};
         where = '<div class="a-pdf-send">' + (o.status === 'Nouvelle' ? '<span class="a-badge warn">Paiement attendu</span><small class="a-note">Une fois payée, passez-la en « Confirmée » : le mot de passe est alors prêt à envoyer.</small>'
-          : !ready ? '<span class="a-badge warn">' + (code ? 'Vidéo à ajouter' : 'Vidéo et mot de passe à ajouter') + '</span><small class="a-note">Dans <a href="/admin/formations/">Formations</a>. Le message pour la cliente sera ensuite prêt ici.</small>'
+          : !ready ? '<span class="a-badge warn">' + (code ? 'Vidéo à ajouter' : 'Vidéo et mot de passe à ajouter') + '</span><small class="a-note">Dans <a href="/admin/formations/">Séances vidéo</a>. Le message pour la cliente sera ensuite prêt ici.</small>'
             : '<span class="a-badge ok">Payée</span>' + (to ? '<div class="a-pdf-actions"><a class="a-btn-small a-btn-forest" href="https://wa.me/' + to + '?text=' + esc(encodeURIComponent(passwordMessage(o, session, code))) + '" target="_blank" rel="noopener noreferrer">Envoyer sur WhatsApp ↗</a></div>' : '')
               + '<small class="a-note">Mot de passe : <b>' + esc(code) + '</b></small>') + '</div>';
       }

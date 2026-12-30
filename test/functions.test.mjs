@@ -716,7 +716,7 @@ await check('contact page: the message reaches Rayda with a phone or an e-mail t
   assert.ok(mails.at(-1).body.includes('Répondez à la personne directement'));
   await message({ name: 'سلمى', email: 'Salma@Example.tn', message: 'السلام عليكم', lang: 'ar', topic: 'formations' });
   await settle();
-  assert.equal(tables.Notification.at(-1).body, 'Message du site, de ⟦سلمى⟧\nAu sujet de : les formations en vidéo (page Formations)\nE-mail : ⟦salma@example.tn⟧\nLangue : arabe\n\n⟦السلام عليكم⟧');
+  assert.equal(tables.Notification.at(-1).body, 'Message du site, de ⟦سلمى⟧\nAu sujet de : les prochaines séances en vidéo\nE-mail : ⟦salma@example.tn⟧\nLangue : arabe\n\n⟦السلام عليكم⟧');
   // Five a day from one address; another address still goes through.
   for (let i = 0; i < 3; i++) assert.equal((await message(Object.assign({ phone: '20 123 456' }, base))).status, 200);
   const sixth = await message(Object.assign({ phone: '20 123 456' }, base));
@@ -1195,7 +1195,7 @@ await check('a session in video: Rayda sets its price; it is bought by Wafa Cash
   const row = tables.VideoSession[0], code = row.code; row.code = '';
   tables.Order.filter(o => o.name === 'Ines').forEach(o => { o.status = 'Annulée'; });
   assert.equal((await buy()).status, 200); await settle();
-  assert.match(tables.Notification.at(-1).body, /Séance en vidéo : ajoutez d’abord la vidéo et le mot de passe dans l’admin, page Formations\. Puis donnez-lui le mot de passe une fois le paiement reçu/);
+  assert.match(tables.Notification.at(-1).body, /Séance en vidéo : ajoutez d’abord la vidéo et le mot de passe dans l’admin, page Séances vidéo\. Puis donnez-lui le mot de passe une fois le paiement reçu/);
   assert.equal((await shown())[0].ready, false); assert.equal((await openSeance('rive2027')).body.reason, 'soon'); row.code = code;
   const rows = tables.VideoSession; tables.VideoSession = [];
   assert.deepEqual(await shown(), []); assert.equal((await buy()).status, 200, 'and with nothing in the admin at all'); await settle(); tables.VideoSession = rows;
