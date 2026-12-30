@@ -252,6 +252,9 @@ a.c-soon{min-height:44px;padding-inline:18px;text-decoration:none;transition:bac
 .c-session-panel{margin-top:14px;padding:18px;border-radius:16px;background:var(--paper);scroll-margin:80px;animation:c-unfold .35s cubic-bezier(.2,.8,.3,1)}
 @keyframes c-unfold{from{opacity:0;transform:translateY(-8px)}}
 .c-session-panel .g-form-row{gap:12px}
+/* On tablets the site's forms stop at 760px; here they fill their panel, the two numbers side by side */
+.c-player-side .g-contact-form.g-contact-form{max-width:none}
+@media(min-width:701px) and (max-width:1024px){.c-session-panel .g-contact-form .g-form-row{grid-template-columns:1fr 1fr}}
 .c-session-panel label{margin-bottom:14px}
 .c-session-panel .c-error{margin:0 0 14px}
 .c-accept{position:relative;flex-direction:row!important;align-items:flex-start;gap:12px!important;padding:14px;border:1.5px solid #c9c1b4;border-radius:14px;background:var(--petal);cursor:pointer;transition:border-color .2s ease,background-color .2s ease}
