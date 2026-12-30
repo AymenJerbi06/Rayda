@@ -2,7 +2,7 @@
 // POST { action, ... }: me · orders · orderStatus · catalog · stock · addProduct · removeProduct · addBundle ·
 // removeBundle · promos · addPromo · promoActive · removePromo · settings · saveSettings · savePdfFile · notifications ·
 // testNotify · pdfMail · sendPdf · coaching · saveCoaching · confirmBooking · cancelBooking · confirmWeek · courses ·
-// saveCourse · removeCourse (base44/server/admin.js)
+// saveCourse · removeCourse · videoSessions · saveVideoSession (base44/server/admin.js, seance.js)
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const base44 = createClientFromRequest(req);

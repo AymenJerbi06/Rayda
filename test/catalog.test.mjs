@@ -993,7 +993,12 @@ test("coaching and Formations pages in both languages, linked from every page, w
     assert.match(await page(prefix + 'coaching/confirmation'), /data-coaching="done"/);
     const courses = await page(prefix + 'formations');
     assert.equal((courses.match(/class="c-course"/g) || []).length, 4);
-    assert.match(courses, /<button class="c-player-play" type="button" disabled/);
+    // Since 30 December 2026, Rayda's first session in video takes the preview's place: what it is, then two ways, both folded.
+    assert.match(courses, new RegExp('<section class="c-player-section" id="seance" data-session-offer="objectifs" data-page="/' + prefix + 'formations/charger-vos-objectifs/">'));
+    assert.match(courses, /<a class="c-soon c-soon-large" href="#seance" data-session-badge="[^"]+">/);
+    for (const way of ['buy', 'code']) { assert.match(courses, new RegExp('data-session-way="' + way + '"[^>]* aria-expanded="false"')); assert.match(courses, new RegExp('data-session-panel="' + way + '" hidden>')); }
+    for (const field of ['name="name"', 'name="phone" type="tel"', 'name="phoneConfirm" type="tel"', 'name="wafa" type="checkbox"']) assert.match(courses, new RegExp(field + '[^>]*required'), field);
+    assert.match(courses, /<b data-wafa-name[^>]*>Raida Ghrab<\/b>/); assert.doesNotMatch(courses, /<video/, 'the film is on its own page only');
     assert.doesNotMatch(courses, /wa\.me/); assert.match(courses, new RegExp('href="/' + prefix + 'contact/\\?formations=1"'));
     assert.match(await page(prefix.replace(/\/$/, '')), /<section class="c-offers h-chapter" id="coaching"/);
     assert.match(await page(prefix + 'accompagnement'), /<section class="c-banner">/);
@@ -1016,6 +1021,56 @@ test("coaching and Formations pages in both languages, linked from every page, w
   assert.match(admin, /<script type="module" src="\/src\/admin-coaching\.js"><\/script>/);
   assert.match(await readFile(path.join(root, 'dist/admin/formations/index.html'), 'utf8'), /data-add-course-form/);
   assert.match(await readFile(path.join(root, 'dist/admin/index.html'), 'utf8'), /href="\/admin\/coaching\/"/);
+});
+
+test("a session in video: overview and purchase on the Formations page, the film behind its password on a page of its own (30 December 2026)", async () => {
+  const { sessions, sessionProducts } = await import('../src/sessions.mjs');
+  const { sessionRoute } = await import('../src/session-pages.mjs');
+  assert.deepEqual(sessions.map((s) => s.id), ['objectifs']);
+  // Sold by the server only, at the price set in the admin: not one of the shop's pieces, and no price written here.
+  for (const p of sessionProducts) { assert.ok(!catalog.products.some((x) => x.id === p.id)); assert.deepEqual([p.price, p.options.format.join()], [null, 'Vidéo']); }
+  for (const session of sessions) {
+    for (const width of [720, 1280]) await access(path.join(root, session.cover.slice(1) + '-' + width + '.webp'));
+    assert.match(session.file, /^[\w .()-]+\.mp4$/, 'a file name every phone and computer takes');
+    // Whoever buys it reads first who should not listen to it, in both languages.
+    assert.ok(session.fr.know.includes('<b>À ne pas écouter pendant la grossesse.</b>') && session.ar.know.includes('<b>المرأة الحامل لا تسمع هذه الجلسة.</b>'));
+    assert.ok(session.fr.before.some((line) => line.includes('enceinte')) && session.ar.before.some((line) => line.includes('الحامل')));
+  }
+  const js = await readFile(path.join(root, 'src/session.js'), 'utf8');
+  // A download link starts with https:// (motion.js fetches « /… » links ahead when a pointer comes near).
+  assert.match(js, /const address = \(n, more = ''\) => location\.origin \+ ways\[n\]/);
+  // Meta is told the session and the total, as for the shop's pieces, and nothing typed.
+  const told = [...js.matchAll(/tellMeta\('(\w+)', (\{[^\n]*?\})(?:, [^\n]*)?\);/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(told.map(([event]) => event).sort(), ['Purchase', 'ViewContent']);
+  for (const [event, data] of told) assert.doesNotMatch(data, /client|field|name:|phone|code|pass/i, event);
+  assert.ok(js.includes('const EUR_PER_TND = 0.3;') && !js.includes("currency: 'TND'"));
+  // Downloads are page changes for the browser: without this flag the 404 page would answer them, not the worker.
+  const wrangler = JSON.parse(await readFile(path.join(root, 'base44/site-worker/wrangler.json'), 'utf8'));
+  assert.deepEqual(wrangler.compatibility_flags, ['assets_navigation_has_no_effect']);
+  assert.deepEqual([wrangler.main, wrangler.no_bundle, wrangler.assets.html_handling, wrangler.assets.not_found_handling], ['index.js', true, 'auto-trailing-slash', '404-page']);
+  // The worker is one file, written from its sources.
+  const worker = await readFile(path.join(root, 'base44/site-worker/index.js'), 'utf8');
+  assert.ok(worker.includes((await readFile(path.join(root, 'base44/functions-src/_worker.js'), 'utf8')).trim()), 'run node scripts/build-functions.mjs');
+  assert.ok(worker.includes((await readFile(path.join(root, 'base44/server/stream.js'), 'utf8')).replace(/^export\s+/gm, '').trim()), 'run node scripts/build-functions.mjs');
+  assert.doesNotMatch(worker, /^import /m);
+  if (configContext.window.STORE_CONFIG.siteMode !== 'guidance') return;
+  for (const [prefix, session] of ['', 'ar/'].flatMap((p) => sessions.map((s) => [p, s]))) {
+    const html = await readFile(path.join(root, 'dist', prefix, sessionRoute(session), 'index.html'), 'utf8');
+    assert.match(html, /<section class="c-player-section c-session-page" data-session="objectifs"[^>]* data-state="locked">/, 'closed as delivered');
+    assert.match(html, /<video data-session-video playsinline preload="metadata" hidden><\/video>/); assert.match(html, /<div data-session-opened hidden>/);
+    assert.match(html, /<input name="code"[^>]* disabled \/>/); assert.match(html, /<button class="g-button" type="submit" disabled>/);
+    assert.match(html, /<script type="module" src="\/src\/session\.js"><\/script>/); assert.match(html, /<meta name="robots" content="noindex, nofollow" \/>/);
+    assert.ok(html.includes('href="/' + prefix + 'formations/#seance"'), 'whoever has not bought it is led to the overview');
+  }
+  const files = [];
+  const walk = async (dir) => { for (const entry of await readdir(dir, { withFileTypes: true })) entry.isDirectory() ? await walk(path.join(dir, entry.name)) : files.push(entry.name); };
+  await walk(path.join(root, 'dist'));
+  assert.deepEqual(files.filter((name) => /\.(mp4|m4v|mov|webm)$/i.test(name)), [], 'no video among the public files');
+  for (const file of ['src/session.js', 'src/admin-sessions.js', 'assets/seances/objectifs-720.webp', 'assets/seances/objectifs-1280.webp']) await access(path.join(root, 'dist', file));
+  const admin = await readFile(path.join(root, 'dist/admin/formations/index.html'), 'utf8');
+  for (const hook of ['data-session-panel="objectifs"', 'name="price" type="number"', 'name="code" required', 'type="file" name="film" accept="video/mp4,.mp4,.m4v"', 'data-session-progress hidden']) assert.ok(admin.includes(hook), hook);
+  assert.match(admin, /<script type="module" src="\/src\/admin-sessions\.js"><\/script>/);
+  assert.match(await readFile(path.join(root, 'dist/admin/orders/index.html'), 'utf8'), /src="\/src\/courses-data\.js"/, 'the orders know the sessions, to send their password');
 });
 
 test("the leaf moves: the same drawing taken apart, a curtain between pages, loaders and blooms, and reduced motion respected (24 November 2026)", async () => {
@@ -1388,8 +1443,10 @@ test("WhatsApp leaves the site: no number anywhere, and the contact page sends t
   assert.ok(files.length > 100, 'the whole site was read');
   for (const file of files) {
     const text = await readFile(file, 'utf8');
-    assert.doesNotMatch(text, /wa\.me\//, file);
     const rel = path.relative(path.join(root, 'dist'), file).split(path.sep).join('/');
+    // Only Rayda's admin has one, made from the number a client left with her order, to send her a session's password
+    // (30 December 2026): no number is written there either.
+    if (rel === 'src/admin.js') assert.deepEqual(text.match(/wa\.me\/[^ ]*/g), ["wa.me/'"]); else assert.doesNotMatch(text, /wa\.me\//, file);
     if (!/^(admin\/|src\/admin)/.test(rel)) assert.doesNotMatch(text, /WhatsApp|واتساب/, file);
   }
   await assert.rejects(access(path.join(root, 'dist/src/contact-ar.js')), 'the Arabic WhatsApp script is gone');
@@ -1872,9 +1929,10 @@ test("Meta's Pixel: once on every public page, out of sight of the forms, and no
     assert.equal(html.split('</head>').length, 2, page + ": Base44 writes its scripts before the closing head tag and must find only one");
     const times = html.split('connect.facebook.net/en_US/fbevents.js').length - 1;
     if (page.startsWith('admin') || route === 'products/porte-cles-arbre-vie' || route === 'confidentialite') { assert.equal(times, 0, page); continue; }
-    if (['coaching/paiement', 'coaching/confirmation'].includes(route)) {
-      assert.equal(times, 0, page + ": the address holds the client's key");
-      assert.ok(html.includes('<meta name="referrer" content="strict-origin" /></head>'), page + ' does not tell the next page where the visitor came from');
+    // The address of the first two holds the client's key; the third opens for the people who bought the session.
+    if (['coaching/paiement', 'coaching/confirmation', 'formations/charger-vos-objectifs'].includes(route)) {
+      assert.equal(times, 0, page);
+      assert.ok(html.includes('<meta name="referrer" content="strict-origin" /><meta name="robots" content="noindex, nofollow" /></head>'), page + ' does not tell the next page where the visitor came from, nor the search engines that it exists');
       continue;
     }
     assert.equal(times, 1, page);
@@ -1944,7 +2002,7 @@ test('each public page describes itself to Google, Facebook and WhatsApp: its ow
     }
   };
   await walk(path.join(root, 'dist'));
-  assert.equal(seen.fr.size, 50); assert.equal(seen.ar.size, 50);
+  assert.equal(seen.fr.size, 51); assert.equal(seen.ar.size, 51);
   // A piece added to the catalogue without its line never stops the shop from being published: it is described by its name.
   const more = { ...catalog, products: [...catalog.products, { id: 'nouvelle', slug: 'nouvelle', name: 'Nouvelle pièce' }] };
   assert.equal(pageDescription('fr', 'products/nouvelle', more), 'Nouvelle pièce. Livraison en Tunisie, paiement à la livraison ou par Wafa Cash.');

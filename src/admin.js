@@ -16,7 +16,20 @@ function statusBadge(status) {
 }
 // Books sold as PDF (20 December 2026): the pieces with a PDF price, an order's PDF lines, a file's size in Mo.
 const pdfProducts = () => catalogProducts().filter(p => p.formatPrices && Object.prototype.hasOwnProperty.call(p.formatPrices, 'PDF'));
-const pdfLines = o => (o.items || []).filter(item => item && (item.digital || item.format === 'PDF'));
+const pdfLines = o => (o.items || []).filter(item => item && item.format !== 'Vidéo' && (item.digital || item.format === 'PDF'));
+// Sessions in video (30 December 2026): an order's session, and the message that gives its password, ready in WhatsApp:
+// Rayda reads it there and sends it herself.
+const sessionOf = o => (o.items || []).map(item => item?.format === 'Vidéo' && (window.ISSOLATEJ_SESSIONS || []).find(s => 'seance-' + s.id === item.productId)).find(Boolean) || null;
+function whatsappNumber(phone) {
+  const typed = String(phone || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const digits = typed.replace(/\D/g, '').replace(/^00/, '');
+  return digits.length === 8 ? '216' + digits : digits.length > 8 ? digits : '';
+}
+function passwordMessage(o, session, code) {
+  const ar = o.lang === 'ar', page = location.origin + (ar ? '/ar' : '') + session.page;
+  return ar ? 'السلام عليكم ' + o.name + '، «' + session.ar + '» جاهزة.\n\nافتحوا هذه الصفحة: ' + page + '\nكلمة السر: ' + code
+    : 'Bonjour ' + o.name + ', votre séance « ' + session.fr + ' » est prête.\n\nOuvrez cette page : ' + page + '\nMot de passe : ' + code;
+}
 const megabytes = bytes => (Math.round((Number(bytes) || 0) / 104857.6) / 10).toLocaleString('fr-FR') + ' Mo';
 // An amount still to confirm shows as a range.
 const orderAmount = o => (o.totalMax != null && o.totalMax !== o.total ? money(o.total) + ' – ' + money(o.totalMax) : money(o.total)) + (o.priceToConfirm ? ' <small class="a-note">à confirmer</small>' : '');
@@ -226,6 +239,11 @@ async function orders() {
     loadError('');
     const list = r.data.orders;
     document.querySelector('[data-orders-empty]').hidden = list.length > 0;
+    let codes = {};
+    if (list.some(o => sessionOf(o) && o.status !== 'Annulée')) {
+      const known = await admin('videoSessions');
+      if (known.ok) codes = Object.fromEntries(known.data.sessions.map(s => [s.id, s.code]));
+    }
     body.innerHTML = list.map(o => {
       // Each line says its choices and, for a book, whether it is the printed book or the PDF.
       const lines = (o.items || []).map(item => {
@@ -240,6 +258,15 @@ async function orders() {
         const state = o.pdfSentAt ? '<span class="a-badge ok">PDF envoyé le ' + dateTime(o.pdfSentAt) + '</span>' : '<span class="a-badge warn">PDF pas encore envoyé</span>';
         const opened = o.pdfDownloads ? '<small class="a-note">Lien ouvert ' + esc(String(o.pdfDownloads)) + ' fois, la dernière le ' + dateTime(o.pdfDownloadedAt) + '</small>' : '';
         where += '<div class="a-pdf-send">' + state + opened + '<div class="a-pdf-actions"><button type="button" class="a-btn-ghost a-btn-small" data-pdf-preview="' + esc(o.id) + '">Voir l’e-mail</button><button type="button" class="a-btn-small a-btn-forest" data-pdf-send="' + esc(o.id) + '" data-pdf-to="' + esc(o.email) + '">' + (o.pdfSentAt ? 'Renvoyer le PDF' : 'Envoyer le PDF') + '</button></div><small class="a-note a-pdf-note" data-pdf-note="' + esc(o.id) + '" role="status" hidden></small></div>';
+      }
+      // A session in video: its password goes out once the order is confirmed, that is, once Rayda has her payment.
+      const session = o.status !== 'Annulée' && sessionOf(o);
+      if (session) {
+        const to = whatsappNumber(o.phone), code = codes[session.id];
+        where = '<div class="a-pdf-send">' + (o.status === 'Nouvelle' ? '<span class="a-badge warn">Paiement attendu</span><small class="a-note">Une fois payée, passez-la en « Confirmée » : le mot de passe est alors prêt à envoyer.</small>'
+          : !code ? '<span class="a-badge warn">Mot de passe à choisir dans Formations</span>'
+            : '<span class="a-badge ok">Payée</span>' + (to ? '<div class="a-pdf-actions"><a class="a-btn-small a-btn-forest" href="https://wa.me/' + to + '?text=' + esc(encodeURIComponent(passwordMessage(o, session, code))) + '" target="_blank" rel="noopener noreferrer">Envoyer sur WhatsApp ↗</a></div>' : '')
+              + '<small class="a-note">Mot de passe : <b>' + esc(code) + '</b></small>') + '</div>';
       }
       // For a piece made for the client: the birth date, and the goals (the wallet), which only Rayda reads.
       // For the book « Votre excellence est votre choix »: the student it is prepared for.

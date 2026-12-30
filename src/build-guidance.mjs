@@ -7,6 +7,8 @@ import { coachingBookPage, coachingPayPage, coachingDonePage, formationsPage, co
 import { leafArt } from './leaf-art.mjs';
 import { privacyPage, privacyTitle } from './privacy-page.mjs';
 import { courses } from './courses.mjs';
+import { sessions } from './sessions.mjs';
+import { sessionPage, sessionRoute, sessionTitle } from './session-pages.mjs';
 import { collectionPage, productPage, checkoutPage, pathPage, shopGroups } from './shop-pages.mjs';
 import { arGuidanceRoutes, renderGuidancePageAr } from './guidance-pages-ar.mjs';
 import { productPageAr, checkoutPageAr, collectionPageAr, pathPageAr } from './shop-pages-ar.mjs';
@@ -36,7 +38,7 @@ export async function buildGuidance(project, output, config) {
   }
   for (const file of ['guidance.css', 'commerce.css', 'polish.css', 'layers.css', 'emphasis.css', 'motion.css', 'header.css', 'leaf.css', 'coaching.css', 'phone.css', 'buy.css', 'home.css', 'flow.css', 'tabbar.css', 'standout.css', 'privacy.css']) await cp(path.join(project, file), path.join(output, file));
   await cp(path.join(project, 'src', 'admin.css'), path.join(output, 'admin.css'));
-  for (const file of ['guidance.js', 'social-menu.js', 'leaf.js', 'home.js', 'tabbar.js', 'coaching.js', 'coaching-core.js', 'coaching-store.js', 'admin-coaching.js', 'ux.js', 'motion.js', 'header.js', 'commerce.js', 'commerce-core.js', 'site-config.js', 'catalog.js', 'admin.js', 'admin-api.js', 'backend.js', 'privacy.js']) {
+  for (const file of ['guidance.js', 'social-menu.js', 'leaf.js', 'home.js', 'tabbar.js', 'coaching.js', 'coaching-core.js', 'coaching-store.js', 'session.js', 'admin-coaching.js', 'admin-sessions.js', 'ux.js', 'motion.js', 'header.js', 'commerce.js', 'commerce-core.js', 'site-config.js', 'catalog.js', 'admin.js', 'admin-api.js', 'backend.js', 'privacy.js']) {
     await cp(path.join(project, 'src', file), path.join(output, 'src', file));
   }
   await mkdir(path.join(output, 'assets', 'products'), { recursive: true });
@@ -69,10 +71,13 @@ export async function buildGuidance(project, output, config) {
     { route: 'coaching/paiement', title: coachingTitles[lang].pay, content: coachingPayPage(lang) },
     { route: 'coaching/confirmation', title: coachingTitles[lang].done, content: coachingDonePage(lang) },
     { route: 'formations', title: coachingTitles[lang].formations, content: formationsPage(lang, art) },
+    ...sessions.map(session => ({ route: sessionRoute(session), title: sessionTitle(session, lang), content: sessionPage(session, lang) })),
     { route: 'confidentialite', title: privacyTitle(lang), content: privacyPage(lang) }
   ];
-  // The admin's Formations page starts from the same list as the public page.
-  await writeFile(path.join(output, 'src', 'courses-data.js'), 'window.ISSOLATEJ_COURSES = ' + JSON.stringify(courses) + ';');
+  // The admin's Formations page starts from the same lists as the public page.
+  await writeFile(path.join(output, 'src', 'courses-data.js'), 'window.ISSOLATEJ_COURSES = ' + JSON.stringify(courses) + ';\nwindow.ISSOLATEJ_SESSIONS = ' + JSON.stringify(sessions.map(session => ({ id: session.id, page: '/' + sessionRoute(session) + '/', fr: session.fr.title, ar: session.ar.title }))) + ';');
+  // The covers of the sessions in video (their pictures only: the videos stay in Base44's private storage).
+  await cp(path.join(project, 'assets', 'seances'), path.join(output, 'assets', 'seances'), { recursive: true });
   const shopRoutes = catalog.collections.map(collection => ({ route: 'collections/' + collection.slug, title: collection.name, content: collectionPage(collection, catalog) }))
     .concat(catalog.products.map(product => ({ route: 'products/' + product.slug, title: product.name, content: productPage(product, catalog) })), [{ route: 'checkout', title: 'Votre sélection, avec Rayda', content: checkoutPage }])
     .concat((catalog.paths || []).map(path => ({ route: 'parcours/' + path.slug, title: path.name, content: pathPage(path, catalog) })), coachingRoutes('fr'));

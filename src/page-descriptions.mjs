@@ -54,7 +54,8 @@ const pages = {
   coaching: ['Demandez une séance individuelle d’une heure et demie avec Rayda, le jour et l’heure qui vous conviennent. Paiement par Wafa Cash.', 'اطلبوا جلسة فردية مدتها ساعة ونصف مع رايدا، في اليوم والساعة المناسبين لكم. الدفع عبر وفا كاش.'],
   'coaching/paiement': ['Votre demande de séance avec Rayda, et comment la régler par Wafa Cash.', 'طلب جلستكم مع رايدا، وكيفية دفعها عبر وفا كاش.'],
   'coaching/confirmation': ['Votre séance avec Rayda : le jour, l’heure et la suite.', 'جلستكم مع رايدا: اليوم والساعة وما يليها.'],
-  formations: ['Les formations en vidéo de Rayda, à suivre chez vous et à votre rythme.', 'دورات رايدا بالفيديو، تتابعونها من بيوتكم وعلى إيقاعكم.'],
+  formations: ['La séance en vidéo de Rayda, « Charger vos objectifs », et ses formations à venir, chez vous et à votre rythme.', 'جلسة رايدا بالفيديو، «جلسة شحن الأهداف»، ودوراتها القادمة، من بيوتكم وعلى إيقاعكم.'],
+  'formations/charger-vos-objectifs': ['Votre séance en vidéo avec Rayda, à regarder ou à télécharger avec le mot de passe qu’elle vous a donné.', 'جلستكم بالفيديو مع رايدا، للمشاهدة أو للتحميل بكلمة السر التي أعطتكم إياها.'],
   confidentialite: ['Ce qu’Issolatej vous demande, à quoi cela sert, ce que Facebook et Instagram en savent, et comment le refuser.', 'ما يطلبه منكم Issolatej، وفيمَ يُستعمل، وما يصل منه إلى فيسبوك وإنستغرام، وكيف ترفضونه.']
 };
 

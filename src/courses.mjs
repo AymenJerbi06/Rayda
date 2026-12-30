@@ -1,15 +1,12 @@
-// Rayda's video courses, shown on /formations/ as coming soon. She has no videos yet; these four themes come from
+// Rayda's video courses, shown on /formations/ as coming soon (her first video is a session, opened with a code:
+// src/sessions.mjs). She has no videos for them yet; these four themes come from
 // what she already offers (her goals, BaZi, abundance and study pieces) and the page says the titles may change.
 // The admin's "Formations" page starts from this same list (src/courses-data.js is generated from it at build).
 export const courses = [
   {
     id: 'objectifs', status: 'soon',
     fr: { title: 'Atteindre vos objectifs', text: 'Clarifier ce que vous voulez, poser une intention et avancer pas à pas.' },
-    ar: { title: 'حقّقوا أهدافكم', text: 'وضوح ما تريدونه، تحديد نيّة، ثم التقدّم خطوة بخطوة.' },
-    chapters: {
-      fr: ['Clarifier ce que vous voulez', 'Poser votre intention', 'Passer à l’action, pas à pas', 'Garder le cap'],
-      ar: ['وضوح ما تريدونه', 'تحديد نيّتكم', 'الانطلاق خطوة بخطوة', 'المحافظة على الطريق']
-    }
+    ar: { title: 'حقّقوا أهدافكم', text: 'وضوح ما تريدونه، تحديد نيّة، ثم التقدّم خطوة بخطوة.' }
   },
   {
     id: 'bazi', status: 'soon',

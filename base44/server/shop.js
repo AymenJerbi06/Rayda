@@ -6,22 +6,34 @@
 // Stock: an order waiting for Rayda's OK holds its pieces (`reserved`), so the site never sells one she doesn't have;
 // her stock itself goes down only when she confirms the order, and comes back if a confirmed order is cancelled.
 import { quoteOrder, quantities, countedItems, stockDelta, CANCELLED } from '../../src/shop-core.js';
-import { DELIVERY_FEE } from '../../src/commerce-core.js';
+import { DELIVERY_FEE, VIDEO_FORMAT } from '../../src/commerce-core.js';
 import { typed, typedBlock } from './notify.js';
+import { isReady, priceOf } from './seance.js';
 
 const STATUSES = ['Nouvelle', 'Confirmée', 'Livrée', CANCELLED];
 // At this many pieces or fewer after a confirmation, Rayda is asked whether she has more.
 export const LOW_STOCK = 2;
 
 async function shopState(db) {
-  const [stockRows, promos, settingsRows, custom] = await Promise.all([
-    db.list('StockItem'), db.list('PromoCode'), db.list('ShopSettings'), db.list('CustomProduct')
+  const [stockRows, promos, settingsRows, custom, sessions] = await Promise.all([
+    db.list('StockItem'), db.list('PromoCode'), db.list('ShopSettings'), db.list('CustomProduct'), db.list('VideoSession')
   ]);
   const stockMap = {};
   for (const row of stockRows) stockMap[row.productId] = { id: row.id, stock: row.stock, reserved: row.reserved || 0, soldOut: !!row.soldOut };
   const settings = settingsRows[0] || {};
-  return { stockMap, stockRows, promos, settings, custom: custom.filter(p => p.active !== false) };
+  return { stockMap, stockRows, promos, settings, custom: custom.filter(p => p.active !== false), sessions };
 }
+// The sessions in video (30 December 2026) with the price Rayda set in the admin; without one, « Tarif à confirmer ».
+const withSessions = (catalog, sessions) => catalog.map(p => {
+  if (!p.session) return p;
+  const price = priceOf(sessions.find(row => row.sessionId === p.session));
+  return Object.assign({}, p, { price: price ? { min: price, max: price } : null });
+});
+// A session with no video or no password yet can't be bought.
+const notReady = (q, catalog, sessions) => q.lines.filter(line => {
+  const id = catalog.find(p => p.id === line.productId)?.session;
+  return id && !isReady(sessions.find(row => row.sessionId === id));
+}).map(line => ({ productId: line.productId, reason: 'sold_out', left: 0 }));
 
 // What every visitor's page may know: which pieces are « épuisé » (not how many are left), the delivery fee, and the
 // courses Rayda shows on the Formations page.
@@ -31,13 +43,15 @@ export const WAFA_DEFAULT = { name: 'Raida Ghrab', city: 'Sfax' };
 export const wafaOf = settings => ({ name: String(settings?.wafaName || '').trim() || WAFA_DEFAULT.name, city: String(settings?.wafaCity || '').trim() || WAFA_DEFAULT.city });
 
 export async function publicState(db) {
-  const [stockRows, courses, settingsRows] = await Promise.all([db.list('StockItem'), db.list('Course'), db.list('ShopSettings')]);
+  const [stockRows, courses, settingsRows, sessions] = await Promise.all([db.list('StockItem'), db.list('Course'), db.list('ShopSettings'), db.list('VideoSession')]);
   const soldOut = [...new Set(stockRows.filter(r => r.soldOut || (r.stock != null && r.stock - (r.reserved || 0) <= 0)).map(r => r.productId))];
   return {
     ok: true, soldOut, deliveryFee: settingsRows[0]?.deliveryFee ?? DELIVERY_FEE, wafa: wafaOf(settingsRows[0]),
     courses: courses.filter(c => c.status !== 'hidden')
       .sort((a, b) => String(a.created_date || '').localeCompare(String(b.created_date || '')))
-      .map(c => ({ id: c.courseId, status: c.status, fr: c.fr || {}, ar: c.ar || {}, price: c.price ?? null }))
+      .map(c => ({ id: c.courseId, status: c.status, fr: c.fr || {}, ar: c.ar || {}, price: c.price ?? null })),
+    // The sessions in video: whether they can be bought and opened, and for how much.
+    sessions: sessions.map(row => ({ id: row.sessionId, ready: isReady(row), price: priceOf(row) }))
   };
 }
 
@@ -50,10 +64,11 @@ export function allProducts(catalog, custom) {
 
 export async function quote(db, catalog, input) {
   const state = await shopState(db);
-  return quoteOrder({
-    items: input.items, products: allProducts(catalog, state.custom), stockMap: state.stockMap,
+  const q = quoteOrder({
+    items: input.items, products: allProducts(withSessions(catalog, state.sessions), state.custom), stockMap: state.stockMap,
     promoCode: input.promoCode, promos: state.promos, deliveryFee: state.settings.deliveryFee ?? DELIVERY_FEE
   });
+  return Object.assign(q, { problems: q.problems.concat(notReady(q, catalog, state.sessions)) });
 }
 
 const clean = (value, max) => String(value ?? '').trim().slice(0, max);
@@ -149,13 +164,13 @@ export const WAITING_PER_PHONE = 3;
 export async function createOrder(db, catalog, input, nowMs) {
   for (let attempt = 0; attempt < 2; attempt++) {
     const state = await shopState(db);
-    const products = allProducts(catalog, state.custom);
+    const products = allProducts(withSessions(catalog, state.sessions), state.custom);
     const q = quoteOrder({
       items: input.items, products, stockMap: state.stockMap,
       promoCode: input.promoCode, promos: state.promos, deliveryFee: state.settings.deliveryFee ?? DELIVERY_FEE
     });
     const client = input.client || {};
-    const problems = q.problems.concat(clientProblems(client, q));
+    const problems = q.problems.concat(notReady(q, catalog, state.sessions), clientProblems(client, q));
     if (problems.length) return { ok: false, problems, quote: q };
     const phone = digits(client.phone);
     if ((await db.list('Order', { status: 'Nouvelle' })).filter(o => digits(o.phone) === phone).length >= WAITING_PER_PHONE) return { ok: false, problems: [{ reason: 'too_many' }], quote: q };
@@ -232,6 +247,7 @@ export function orderMessage(order) {
   if (order.birthDate) lines.push('Date de naissance : ' + order.birthDate + ' (pièce composée pour elle)');
   if (order.studentName) lines.push('Élève (livre) : ' + typed(order.studentName) + (order.studentBirthDate ? ', né(e) le ' + order.studentBirthDate : ''));
   if (order.email) lines.push('E-mail (PDF) : ' + typed(order.email));
+  if (order.items.some(item => item.format === VIDEO_FORMAT)) lines.push('Séance en vidéo : donnez-lui le mot de passe une fois le paiement reçu');
   if (order.goals) lines.push('Objectifs : à lire dans l’espace admin');
   lines.push('Langue : ' + (order.lang === 'ar' ? 'arabe' : 'français'));
   return lines.join('\n');

@@ -12,13 +12,17 @@
 // - No page markup inside the script: Base44 writes its own scripts just before the page's closing head tag, and must find only one.
 // - A coaching request's page has none (PRIVATE): its address holds the client's key, and the Pixel reports addresses. Those
 //   pages don't tell the next one where the visitor came from either.
+// - A session in video's own page has none either: only the people who bought it open it.
 // - It only runs on issolatej.com, so previews send nothing.
 // - The visitor's choice (src/privacy.js) is kept in this browser: « oui » or « non ». In Europe it waits for a yes, told by the
 //   clock's time zone; elsewhere it runs until a no, or a browser that asks not to be followed (Global Privacy Control).
 //   Nothing is loaded for a no, so the <noscript> picture of the base code, which can't ask, is left out.
+import { sessions } from './sessions.mjs';
+import { sessionRoute } from './session-pages.mjs';
+
 export const PIXEL_ID = '1044710715381900';
-const WITH_FORM = ['checkout', 'contact', 'coaching'];
-const PRIVATE = ['coaching/paiement', 'coaching/confirmation'];
+const WITH_FORM = ['checkout', 'contact', 'coaching', 'formations'];
+const PRIVATE = ['coaching/paiement', 'coaching/confirmation'].concat(sessions.map(sessionRoute));
 // The privacy page has the choice without the Pixel: whoever comes to say no is not measured there.
 const WITHOUT = ['confidentialite'];
 export const PIXEL_CHOICE = 'issolatej-mesure';
@@ -52,7 +56,7 @@ const ASKS = String.raw`/^(Europe|Arctic)\/|^Atlantic\/(Azores|Canary|Faroe|Made
 
 /** What goes just before </head> of a public page (`page`: its route, the same in both languages). */
 export function pixelHead(page) {
-  if (PRIVATE.includes(page)) return '<meta name="referrer" content="strict-origin" />';
+  if (PRIVATE.includes(page)) return '<meta name="referrer" content="strict-origin" /><meta name="robots" content="noindex, nofollow" />';
   // The visitor's choice, and whether to ask them first. src/privacy.js reads it too.
   const visitor = `var choice=null,zone='';
 try{choice=localStorage.getItem('${PIXEL_CHOICE}')}catch(e){}

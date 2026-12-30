@@ -22,9 +22,9 @@ const words = {
     neverTitle: 'Le site ne lui envoie jamais', never: 'Votre nom, votre téléphone, votre adresse, votre date de naissance, vos objectifs ni vos messages.',
     choice: 'Mesure des publicités', on: 'Activée sur cet appareil', off: 'Désactivée sur cet appareil', waiting: 'En attente de votre accord',
     more: 'Les cookies de Meta',
-    deviceTitle: 'Sur votre appareil', device: 'Votre panier et ce choix sont gardés dans votre navigateur ; Base44 y note aussi, pendant 30 jours, le site qui vous a amené. Les visites sont comptées par jour, sans savoir qui vous êtes.',
+    deviceTitle: 'Sur votre appareil', device: 'Votre panier, ce choix et le mot de passe d’une séance en vidéo sont gardés dans votre navigateur ; Base44 y note aussi, pendant 30 jours, le site qui vous a amené. Les visites sont comptées par jour, sans savoir qui vous êtes.',
     rightsTitle: 'Voir, corriger, effacer', rights: 'Vous voulez revoir vos informations, les corriger ou les faire effacer ? Écrivez à Rayda.',
-    write: 'Écrire à Rayda', contact: '/contact/', dated: 'Mis à jour le 24 décembre 2026',
+    write: 'Écrire à Rayda', contact: '/contact/', dated: 'Mis à jour le 30 décembre 2026',
     line: 'Publicités mesurées avec le Pixel Meta', link: 'Confidentialité', page: '/confidentialite/'
   },
   ar: {
@@ -44,9 +44,9 @@ const words = {
     neverTitle: 'لا يرسل إليها الموقع أبدًا', never: 'اسمكم ولا هاتفكم ولا عنوانكم ولا تاريخ ولادتكم ولا أهدافكم ولا رسائلكم.',
     choice: 'قياس الإعلانات', on: 'مُفعَّل على هذا الجهاز', off: 'متوقّف على هذا الجهاز', waiting: 'في انتظار موافقتكم',
     more: 'ملفات تعريف الارتباط لدى ميتا',
-    deviceTitle: 'على جهازكم', device: 'تُحفظ سلتكم وهذا الاختيار في متصفحكم، ويسجّل Base44 فيه أيضًا لمدة 30 يومًا الموقع الذي أوصلكم. ونعدّ الزيارات يوميًا دون أن نعرف من أنتم.',
+    deviceTitle: 'على جهازكم', device: 'تُحفظ سلتكم وهذا الاختيار وكلمة سر الجلسة بالفيديو في متصفحكم، ويسجّل Base44 فيه أيضًا لمدة 30 يومًا الموقع الذي أوصلكم. ونعدّ الزيارات يوميًا دون أن نعرف من أنتم.',
     rightsTitle: 'الاطلاع والتصحيح والحذف', rights: 'تريدون الاطلاع على معلوماتكم أو تصحيحها أو حذفها؟ راسلوا رايدا.',
-    write: 'راسلوا رايدا', contact: '/ar/contact/', dated: 'آخر تحديث: 24 ديسمبر 2026',
+    write: 'راسلوا رايدا', contact: '/ar/contact/', dated: 'آخر تحديث: 30 ديسمبر 2026',
     line: 'قياس الإعلانات عبر بكسل ميتا', link: 'الخصوصية', page: '/ar/confidentialite/'
   }
 };

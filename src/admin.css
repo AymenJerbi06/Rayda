@@ -168,3 +168,15 @@ html:not(.a-open) body{visibility:hidden}
 .a-mail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);font-size:13.5px;line-height:1.5;word-break:break-word}
 .a-mail-box iframe{flex:1;width:100%;min-height:62vh;border:0;background:#ece6de}
 .a-mail-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line)}
+
+/* A session in video (30 December 2026): its file, and how far its upload has gone */
+.a-session-file{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;min-height:44px;font:500 14px/1.45 var(--sans);color:var(--ink);word-break:break-word}
+.a-session-file>span{flex:1 1 180px}
+.a-progress>span{display:block;height:10px;border-radius:99px;background:#e7e2d8;overflow:hidden}
+.a-progress i{display:block;width:0;height:100%;border-radius:99px;background:var(--forest);transition:width .3s ease}
+.a-progress p{margin:8px 0 0;font-size:13.5px;font-weight:600}
+.a-form-good{background:#e4f0df;color:#2e5c3e;border-radius:10px;padding:10px 14px;font-size:13.5px;font-weight:600;margin:0}
+.a-form-good[hidden],.a-progress[hidden]{display:none}
+[data-session-panel] .a-form-error{margin:0}
+[data-session-panel] .a-note{margin:0}
+a.a-btn-forest{display:inline-flex;align-items:center;text-decoration:none}

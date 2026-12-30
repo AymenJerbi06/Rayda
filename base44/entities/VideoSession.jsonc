@@ -1,0 +1,25 @@
+// Rayda's sessions in video, sold on the Formations page and opened with a code (30 December 2026). One record per
+// session: its price, the code she gives to the people who bought it, and the video, cut into slices in the app's private storage (Base44
+// takes videos of 100 MB at most). Written by the admin through the functions (base44/server/seance.js); the site only
+// ever gets a pass, in exchange for the right code.
+{
+  "name": "VideoSession",
+  "type": "object",
+  "title": "Séances en vidéo",
+  "description": "A session in video opened with a code: the code, and where its slices are kept.",
+  "properties": {
+    "sessionId": { "type": "string", "maxLength": 40, "description": "The session on the page (src/sessions.mjs)" },
+    "price": { "type": "number", "minimum": 0, "description": "In dinars; 0 or none: « Tarif à confirmer »" },
+    "code": { "type": "string", "maxLength": 40, "description": "The code Rayda gives to the people who bought it" },
+    "rev": { "type": "string", "maxLength": 40, "description": "Changes with the code or the video: closes the passes given before" },
+    "film": { "type": "object", "description": "{ parts: [{ uri, size, skip }], size, seconds, name, at }" },
+    "signed": { "type": "object", "description": "The slices' addresses signed for the hour: { rev, at, urls }" }
+  },
+  "required": ["sessionId"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

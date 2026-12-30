@@ -1,6 +1,6 @@
 // The shop's rules for stock, promo codes and an order's total: plain functions, no storage and no screen.
 // The checkout, the admin and the server (Base44 functions) all use them, so a total is the same everywhere.
-import { priceBounds, needsDelivery, normalizeSelection, isDigital, DELIVERY_FEE } from './commerce-core.js';
+import { priceBounds, needsDelivery, normalizeSelection, isDigital, DIGITAL_FORMAT, DELIVERY_FEE } from './commerce-core.js';
 
 // Stock for one product. `stock` is how many pieces Rayda has; `reserved` is how many are held by orders still waiting
 // for her OK. A visitor can order what is left between the two. A product with no stock entry, or a stock left empty
@@ -113,6 +113,7 @@ export function quoteOrder({ items, products, stockMap, promoCode, promos, deliv
     needsBirthDate: lines.some(line => line.custom),
     // « Votre excellence est votre choix »: the student's first name and birth date.
     needsStudent: lines.some(line => line.student),
-    needsEmail: lines.some(line => line.digital)
+    // Only a PDF goes out by e-mail; the password of a session in video is given on the phone.
+    needsEmail: lines.some(line => line.format === DIGITAL_FORMAT)
   };
 }

@@ -17,7 +17,9 @@ const thumbSrc = src => String(src).replace('/assets/products/organized/', '/ass
 // Books come as a printed book or a PDF (catalog.js options.format). A PDF is sent by email after payment: an order
 // made only of PDFs has no delivery fee and no address, and asks for an email instead.
 const DIGITAL_FORMAT = 'PDF';
-const isDigital = item => item?.format === DIGITAL_FORMAT;
+// A session in video (30 December 2026: src/sessions.mjs) is watched on the site with a password: nothing to deliver.
+const VIDEO_FORMAT = 'Vidéo';
+const isDigital = item => item?.format === DIGITAL_FORMAT || item?.format === VIDEO_FORMAT;
 const needsDelivery = items => items.some(item => !isDigital(item));
 const hasDigital = items => items.some(isDigital);
 // Labels for the two formats; the values stay the catalogue's French strings.
@@ -90,7 +92,7 @@ function normalizeSelection(value, products) {
     const palette = p.options?.palettes?.includes(item.palette) ? item.palette : '';
     // A book saved before formats existed (or with a format it doesn't have) is the printed book.
     const format = p.options?.format?.includes(item.format) ? item.format : p.options?.format?.[0] || '';
-    return [{ productId: p.id, quantity: Math.min(20, Math.max(1, Math.floor(Number(item.quantity) || 1))), variant, palette, format }];
+    return [{ productId: p.id, quantity: p.session ? 1 : Math.min(20, Math.max(1, Math.floor(Number(item.quantity) || 1))), variant, palette, format }];
   });
 }
 function filterProducts(products, { search = '', mode = 'all', sort = 'featured', extraText = () => '' } = {}) {
@@ -106,13 +108,13 @@ function filterProducts(products, { search = '', mode = 'all', sort = 'featured'
   return list;
 }
 
-return { escapeHtml, money, DELIVERY_FEE, deliveryLabel, thumbSrc, DIGITAL_FORMAT, isDigital, needsDelivery, hasDigital, formatLabels, priceBounds, priceLabel, deliveryLabelAr, priceLabelAr, selectionTotal, selectionTotalAr, selectionTotalWithDelivery, selectionTotalWithDeliveryAr, normalizeSelection, filterProducts };
+return { escapeHtml, money, DELIVERY_FEE, deliveryLabel, thumbSrc, DIGITAL_FORMAT, VIDEO_FORMAT, isDigital, needsDelivery, hasDigital, formatLabels, priceBounds, priceLabel, deliveryLabelAr, priceLabelAr, selectionTotal, selectionTotalAr, selectionTotalWithDelivery, selectionTotalWithDeliveryAr, normalizeSelection, filterProducts };
 })();
 
 __mods["src/shop-core.js"] = (() => {
 // The shop's rules for stock, promo codes and an order's total: plain functions, no storage and no screen.
 // The checkout, the admin and the server (Base44 functions) all use them, so a total is the same everywhere.
-const { priceBounds, needsDelivery, normalizeSelection, isDigital, DELIVERY_FEE } = __mods["src/commerce-core.js"];
+const { priceBounds, needsDelivery, normalizeSelection, isDigital, DIGITAL_FORMAT, DELIVERY_FEE } = __mods["src/commerce-core.js"];
 // Stock for one product. `stock` is how many pieces Rayda has; `reserved` is how many are held by orders still waiting
 // for her OK. A visitor can order what is left between the two. A product with no stock entry, or a stock left empty
 // (null), is not counted: it stays available. Pieces made for one person and PDFs are never counted (countedItems).
@@ -224,7 +226,8 @@ function quoteOrder({ items, products, stockMap, promoCode, promos, deliveryFee 
     needsBirthDate: lines.some(line => line.custom),
     // « Votre excellence est votre choix »: the student's first name and birth date.
     needsStudent: lines.some(line => line.student),
-    needsEmail: lines.some(line => line.digital)
+    // Only a PDF goes out by e-mail; the password of a session in video is given on the phone.
+    needsEmail: lines.some(line => line.format === DIGITAL_FORMAT)
   };
 }
 
@@ -900,6 +903,225 @@ function agentText(log) {
 return { typed, typedBlock, unfenced, TYPED_NOTE, notify, confirmRelayed, retryStale, agentText };
 })();
 
+__mods["base44/server/stream.js"] = (() => {
+// A film kept in slices, read as one file (30 December 2026). Base44 takes videos of 100 MB at most and Rayda's session
+// weighs 415 MB: the admin cuts it (src/admin-sessions.js) and each slice goes to Base44's private storage. Here a
+// request for any bytes of the film — a player jumping to a minute, a download, a download that resumes — is answered
+// from the slices that hold them, one after the other. Used by the site's worker (base44/functions-src/_worker.js) and,
+// as a second way in, by the function « seance ».
+
+// The bytes a request asks for: { start, end }, both included; null for the whole film (no Range, several ranges at
+// once, or a header that means nothing); 'bad' when they lie past the end of the film.
+function rangeOf(header, size) {
+  const asked = /^\s*bytes\s*=\s*(\d*)\s*-\s*(\d*)\s*$/i.exec(String(header || ''));
+  if (!asked || (!asked[1] && !asked[2])) return null;
+  if (!asked[1]) { // the last n bytes
+    const last = Number(asked[2]);
+    return last > 0 ? { start: Math.max(0, size - last), end: size - 1 } : 'bad';
+  }
+  const start = Number(asked[1]);
+  if (asked[2] && Number(asked[2]) < start) return null;
+  if (start >= size) return 'bad';
+  return { start, end: asked[2] ? Math.min(Number(asked[2]), size - 1) : size - 1 };
+}
+
+// Where those bytes sit: for each slice concerned, the bytes to read in its stored file (`skip` bytes of the file come
+// before the film's own: see src/admin-sessions.js).
+function piecesOf(parts, start, end) {
+  const pieces = [];
+  let at = 0;
+  parts.forEach((part, index) => {
+    const from = Math.max(start, at), to = Math.min(end, at + part.size - 1), skip = Number(part.skip) || 0;
+    if (from <= to) pieces.push({ index, from: from - at + skip, to: to - at + skip });
+    at += part.size;
+  });
+  return pieces;
+}
+
+// Only `take` bytes of a stream, after leaving out the first `skip`: for a storage that answers a Range with the whole
+// file.
+function cut(skip, take) {
+  return new TransformStream({
+    transform(chunk, controller) {
+      const bytes = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk);
+      const from = Math.min(skip, bytes.length), to = Math.min(bytes.length, from + take);
+      skip -= from; take -= to - from;
+      if (to > from) controller.enqueue(bytes.subarray(from, to));
+      if (take <= 0) controller.terminate();
+    }
+  });
+}
+async function readSlice(url, from, to) {
+  const answer = await fetch(url, { headers: { Range: 'bytes=' + from + '-' + to } });
+  if (answer.status === 206 && answer.body) return answer.body;
+  if (answer.status === 200 && answer.body) return answer.body.pipeThrough(cut(from, to - from + 1));
+  if (answer.body) await answer.body.cancel().catch(() => {});
+  throw new Error('slice ' + answer.status);
+}
+
+// The answer to a request for the film.
+// - film: { size, rev, parts: [{ size, skip }] }; `rev` changes with the file, so a download never resumes on another one.
+// - address(index, again): the slice's address in the storage, valid now (`again`: ask for a new one).
+// - fileName: the name of the downloaded file; without it the film is played in the page.
+// - keep(promise): keeps the worker at work while the slices go out (ctx.waitUntil).
+async function serveFilm(request, film, { address, fileName = '', keep } = {}) {
+  const tag = '"' + film.rev + '"';
+  const headers = new Headers({
+    'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', ETag: tag,
+    'Cache-Control': 'private, no-store, no-transform', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin',
+    'Content-Disposition': fileName ? 'attachment; filename="' + fileName.replace(/[^\w .()-]+/g, '') + '"' : 'inline'
+  });
+  // « Resume, if it is still the same file »: another file starts from the beginning.
+  const same = request.headers.get('if-range');
+  const range = same && same.trim() !== tag ? null : rangeOf(request.headers.get('range'), film.size);
+  if (range === 'bad') { headers.set('Content-Range', 'bytes */' + film.size); return new Response(null, { status: 416, headers }); }
+  const { start, end } = range || { start: 0, end: film.size - 1 };
+  const length = end - start + 1, status = range ? 206 : 200;
+  headers.set('Content-Length', String(length));
+  if (range) headers.set('Content-Range', 'bytes ' + start + '-' + end + '/' + film.size);
+  if (request.method === 'HEAD') return new Response(null, { status, headers });
+
+  // Each slice gets three tries: its address may have just expired, or the storage may have hiccuped.
+  const read = async piece => {
+    for (let tries = 1; ; tries++) {
+      try { return await readSlice(await address(piece.index, tries > 1), piece.from, piece.to); }
+      catch (error) { if (tries >= 3) throw error; }
+    }
+  };
+  const pieces = piecesOf(film.parts, start, end);
+  let body = await read(pieces[0]);
+  if (pieces.length === 1) return new Response(body, { status, headers });
+  // Several slices: they follow each other in one stream. On Cloudflare, FixedLengthStream moves the bytes without
+  // passing them through this code, and gives the answer its length.
+  const { readable, writable } = typeof FixedLengthStream === 'function' ? new FixedLengthStream(length) : new TransformStream();
+  const sent = (async () => {
+    try {
+      for (let i = 0; i < pieces.length; i++) {
+        if (i) body = await read(pieces[i]);
+        await body.pipeTo(writable, { preventClose: true });
+      }
+      await writable.close();
+    } catch (error) { await writable.abort(error).catch(() => {}); } // the visitor left, or a slice is gone
+  })();
+  if (keep) keep(sent);
+  return new Response(readable, { status, headers });
+}
+
+return { rangeOf, piecesOf, serveFilm };
+})();
+
+__mods["base44/server/seance.js"] = (() => {
+// Rayda's sessions in video, opened with a code (30 December 2026; Aymen: « these people will be sent kind of like codes
+// or like password … You can either watch it there on the website, or download the video »). One code per session, the
+// same for everyone who bought it: Rayda chooses it in the admin (Formations) and gives it herself. The site's own code
+// never holds it, since this repository is public.
+// The right code gives a pass: a signed line that opens the film for twelve hours (src/session.js asks for a new one by
+// itself). Changing the code, or the video, closes every pass given before.
+// It is bought on the same page, by Wafa Cash (base44/server/shop.js); Rayda then gives the code herself.
+// Records: VideoSession { sessionId, price, code, rev, film: { parts: [{ uri, size, skip }], size, seconds, name, at }, signed }.
+const text = (value, max) => String(value ?? '').trim().slice(0, max);
+const whole = value => { const n = Number(value); return Number.isInteger(n) && n >= 0 ? n : -1; };
+const fail = reason => ({ ok: false, reason });
+
+const SESSION_ID = /^[a-z0-9][a-z0-9-]{1,39}$/;
+const PASS_MS = 12 * 3600000;
+const SLICES_MAX = 200, SLICE_MAX = 100 * 1000 * 1000;
+const ADDRESS_SECONDS = 3600, ADDRESS_REUSED_MS = 40 * 60000;
+
+// A code as it is compared: capitals, spaces, dashes and accents don't count, Arabic digits are digits, and « y » is
+// « i » (people write one for the other). What is copied from WhatsApp often carries invisible signs: they go too.
+function plainCode(value) {
+  return String(value ?? '').normalize('NFKD').toLowerCase()
+    .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[^\p{L}\p{N}]/gu, '').replace(/y/g, 'i').slice(0, 60);
+}
+// The same time whatever the guess.
+function same(given, expected) {
+  let diff = given.length ^ expected.length;
+  for (let i = 0; i < expected.length; i++) diff |= (given.charCodeAt(i) || 0) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+const newRev = () => [...globalThis.crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(16).padStart(2, '0')).join('');
+const isReady = row => !!(row?.code && row.film?.parts?.length);
+// The session's price in dinars; null while Rayda has not set it (Base44 can't empty a number: 0 stands for that).
+const priceOf = row => (Number(row?.price) > 0 ? Number(row.price) : null);
+async function rowOf(db, id) { return SESSION_ID.test(id) ? (await db.list('VideoSession', { sessionId: id }))[0] || null : null; }
+
+// A visitor's code. `sign(text)` signs a pass with the functions' own key.
+async function openSession(db, input, nowMs, sign) {
+  const id = text(input.id, 40), row = await rowOf(db, id);
+  if (!isReady(row)) return fail('soon');
+  const given = plainCode(input.code);
+  if (!given || !same(given, plainCode(row.code))) return fail('code');
+  const until = nowMs + PASS_MS, head = ['seance', id, row.rev, until].join('.');
+  return { ok: true, id, pass: head + '.' + await sign(head), until, size: row.film.size, seconds: row.film.seconds || 0 };
+}
+// The session a pass opens, or null: forged, over, or given before the code or the video changed.
+async function sessionOf(db, pass, nowMs, sign) {
+  const parts = String(pass || '').split('.');
+  if (parts.length !== 5 || parts[0] !== 'seance' || !(Number(parts[3]) > nowMs)) return null;
+  if (!same(parts[4], await sign(parts.slice(0, 4).join('.')))) return null;
+  const row = await rowOf(db, parts[1]);
+  return isReady(row) && row.rev === parts[2] ? row : null;
+}
+// The film, with an address for each slice (Base44 signs them for an hour). They are kept with the session and given
+// again for forty minutes: a hundred people listening the same evening ask for them once. `renew`: the ones given
+// don't answer any more.
+async function filmOf(db, row, nowMs, signUrl, renew) {
+  const { parts, size } = row.film;
+  let signed = row.signed;
+  const age = nowMs - (signed?.at || 0);
+  if (!signed || signed.rev !== row.rev || signed.urls?.length !== parts.length || age > (renew ? 60000 : ADDRESS_REUSED_MS)) {
+    const urls = new Array(parts.length);
+    let next = 0;
+    const signer = async () => { while (next < parts.length) { const i = next++; urls[i] = await signUrl(parts[i].uri, ADDRESS_SECONDS); } };
+    await Promise.all(Array.from({ length: Math.min(6, parts.length) }, signer));
+    signed = { rev: row.rev, at: nowMs, urls };
+    await db.update('VideoSession', row.id, { signed });
+  }
+  return { ok: true, id: row.sessionId, rev: row.rev, size, until: signed.at + ADDRESS_SECONDS * 1000, parts: parts.map((p, i) => ({ size: p.size, skip: p.skip || 0, url: signed.urls[i] })) };
+}
+
+/* ---------------- the admin (base44/server/admin.js checks who asks) */
+// What the admin sees: the code, the file's name, size, length and date, never where the slices are kept.
+const view = row => ({
+  id: row.sessionId, code: row.code || '', price: priceOf(row), ready: isReady(row),
+  film: row.film?.parts?.length ? { name: row.film.name || '', size: row.film.size, seconds: row.film.seconds || 0, at: row.film.at || 0 } : null
+});
+async function listSessions(db) { return { ok: true, sessions: (await db.list('VideoSession')).map(view) }; }
+// The price, the code, the video, or some of them. A code too short to protect anything is refused.
+async function saveSession(db, input, nowMs) {
+  const id = text(input.id, 40);
+  if (!SESSION_ID.test(id)) return fail('session');
+  const row = await rowOf(db, id), change = {};
+  if (input.code !== undefined) {
+    const code = text(input.code, 40);
+    if (plainCode(code).length < 4) return fail('sessionCode');
+    if (code !== row?.code) change.code = code;
+  }
+  if (input.price !== undefined) {
+    const price = input.price === '' || input.price === null ? 0 : Number(input.price);
+    if (!Number.isFinite(price) || price < 0 || price > 100000) return fail('sessionPrice');
+    if (Math.round(price) !== (row?.price || 0)) change.price = Math.round(price);
+  }
+  if (input.film) {
+    const parts = (Array.isArray(input.film.parts) ? input.film.parts : []).map(p => ({ uri: text(p?.uri, 500), size: whole(p?.size), skip: Math.max(0, whole(p?.skip)) }));
+    const size = whole(input.film.size);
+    const sound = p => p.uri && !/^https?:/i.test(p.uri) && !/[\r\n<>"]/.test(p.uri) && p.size > 0 && p.size <= SLICE_MAX && p.skip <= 64;
+    if (!parts.length || parts.length > SLICES_MAX || !parts.every(sound) || parts.reduce((sum, p) => sum + p.size, 0) !== size) return fail('film');
+    change.film = { parts, size, seconds: Math.max(0, whole(Math.round(Number(input.film.seconds) || 0))), name: text(input.film.name, 160) || 'video.mp4', at: nowMs };
+  }
+  // A new video, or a code that no longer reads the same, closes the passes given before.
+  if (change.film || (change.code && plainCode(change.code) !== plainCode(row?.code))) change.rev = newRev();
+  if (!Object.keys(change).length) return { ok: true, session: view(row || { sessionId: id }) };
+  const saved = row ? await db.update('VideoSession', row.id, change) : await db.create('VideoSession', Object.assign({ sessionId: id }, change));
+  return { ok: true, session: view(Object.assign({}, row, { sessionId: id }, change, saved)) };
+}
+
+return { SESSION_ID, PASS_MS, plainCode, isReady, priceOf, openSession, sessionOf, filmOf, listSessions, saveSession };
+})();
+
 __mods["base44/server/shop.js"] = (() => {
 // The shop on the server: quotes, orders, stock and promo codes, over a small database interface (`db`):
 //   list(entity, filter?) · get(entity, id) · create(entity, data) · update(entity, id, data)
@@ -909,21 +1131,33 @@ __mods["base44/server/shop.js"] = (() => {
 // Stock: an order waiting for Rayda's OK holds its pieces (`reserved`), so the site never sells one she doesn't have;
 // her stock itself goes down only when she confirms the order, and comes back if a confirmed order is cancelled.
 const { quoteOrder, quantities, countedItems, stockDelta, CANCELLED } = __mods["src/shop-core.js"];
-const { DELIVERY_FEE } = __mods["src/commerce-core.js"];
+const { DELIVERY_FEE, VIDEO_FORMAT } = __mods["src/commerce-core.js"];
 const { typed, typedBlock } = __mods["base44/server/notify.js"];
+const { isReady, priceOf } = __mods["base44/server/seance.js"];
 const STATUSES = ['Nouvelle', 'Confirmée', 'Livrée', CANCELLED];
 // At this many pieces or fewer after a confirmation, Rayda is asked whether she has more.
 const LOW_STOCK = 2;
 
 async function shopState(db) {
-  const [stockRows, promos, settingsRows, custom] = await Promise.all([
-    db.list('StockItem'), db.list('PromoCode'), db.list('ShopSettings'), db.list('CustomProduct')
+  const [stockRows, promos, settingsRows, custom, sessions] = await Promise.all([
+    db.list('StockItem'), db.list('PromoCode'), db.list('ShopSettings'), db.list('CustomProduct'), db.list('VideoSession')
   ]);
   const stockMap = {};
   for (const row of stockRows) stockMap[row.productId] = { id: row.id, stock: row.stock, reserved: row.reserved || 0, soldOut: !!row.soldOut };
   const settings = settingsRows[0] || {};
-  return { stockMap, stockRows, promos, settings, custom: custom.filter(p => p.active !== false) };
+  return { stockMap, stockRows, promos, settings, custom: custom.filter(p => p.active !== false), sessions };
 }
+// The sessions in video (30 December 2026) with the price Rayda set in the admin; without one, « Tarif à confirmer ».
+const withSessions = (catalog, sessions) => catalog.map(p => {
+  if (!p.session) return p;
+  const price = priceOf(sessions.find(row => row.sessionId === p.session));
+  return Object.assign({}, p, { price: price ? { min: price, max: price } : null });
+});
+// A session with no video or no password yet can't be bought.
+const notReady = (q, catalog, sessions) => q.lines.filter(line => {
+  const id = catalog.find(p => p.id === line.productId)?.session;
+  return id && !isReady(sessions.find(row => row.sessionId === id));
+}).map(line => ({ productId: line.productId, reason: 'sold_out', left: 0 }));
 
 // What every visitor's page may know: which pieces are « épuisé » (not how many are left), the delivery fee, and the
 // courses Rayda shows on the Formations page.
@@ -933,13 +1167,15 @@ const WAFA_DEFAULT = { name: 'Raida Ghrab', city: 'Sfax' };
 const wafaOf = settings => ({ name: String(settings?.wafaName || '').trim() || WAFA_DEFAULT.name, city: String(settings?.wafaCity || '').trim() || WAFA_DEFAULT.city });
 
 async function publicState(db) {
-  const [stockRows, courses, settingsRows] = await Promise.all([db.list('StockItem'), db.list('Course'), db.list('ShopSettings')]);
+  const [stockRows, courses, settingsRows, sessions] = await Promise.all([db.list('StockItem'), db.list('Course'), db.list('ShopSettings'), db.list('VideoSession')]);
   const soldOut = [...new Set(stockRows.filter(r => r.soldOut || (r.stock != null && r.stock - (r.reserved || 0) <= 0)).map(r => r.productId))];
   return {
     ok: true, soldOut, deliveryFee: settingsRows[0]?.deliveryFee ?? DELIVERY_FEE, wafa: wafaOf(settingsRows[0]),
     courses: courses.filter(c => c.status !== 'hidden')
       .sort((a, b) => String(a.created_date || '').localeCompare(String(b.created_date || '')))
-      .map(c => ({ id: c.courseId, status: c.status, fr: c.fr || {}, ar: c.ar || {}, price: c.price ?? null }))
+      .map(c => ({ id: c.courseId, status: c.status, fr: c.fr || {}, ar: c.ar || {}, price: c.price ?? null })),
+    // The sessions in video: whether they can be bought and opened, and for how much.
+    sessions: sessions.map(row => ({ id: row.sessionId, ready: isReady(row), price: priceOf(row) }))
   };
 }
 
@@ -952,10 +1188,11 @@ function allProducts(catalog, custom) {
 
 async function quote(db, catalog, input) {
   const state = await shopState(db);
-  return quoteOrder({
-    items: input.items, products: allProducts(catalog, state.custom), stockMap: state.stockMap,
+  const q = quoteOrder({
+    items: input.items, products: allProducts(withSessions(catalog, state.sessions), state.custom), stockMap: state.stockMap,
     promoCode: input.promoCode, promos: state.promos, deliveryFee: state.settings.deliveryFee ?? DELIVERY_FEE
   });
+  return Object.assign(q, { problems: q.problems.concat(notReady(q, catalog, state.sessions)) });
 }
 
 const clean = (value, max) => String(value ?? '').trim().slice(0, max);
@@ -1051,13 +1288,13 @@ const WAITING_PER_PHONE = 3;
 async function createOrder(db, catalog, input, nowMs) {
   for (let attempt = 0; attempt < 2; attempt++) {
     const state = await shopState(db);
-    const products = allProducts(catalog, state.custom);
+    const products = allProducts(withSessions(catalog, state.sessions), state.custom);
     const q = quoteOrder({
       items: input.items, products, stockMap: state.stockMap,
       promoCode: input.promoCode, promos: state.promos, deliveryFee: state.settings.deliveryFee ?? DELIVERY_FEE
     });
     const client = input.client || {};
-    const problems = q.problems.concat(clientProblems(client, q));
+    const problems = q.problems.concat(notReady(q, catalog, state.sessions), clientProblems(client, q));
     if (problems.length) return { ok: false, problems, quote: q };
     const phone = digits(client.phone);
     if ((await db.list('Order', { status: 'Nouvelle' })).filter(o => digits(o.phone) === phone).length >= WAITING_PER_PHONE) return { ok: false, problems: [{ reason: 'too_many' }], quote: q };
@@ -1134,6 +1371,7 @@ function orderMessage(order) {
   if (order.birthDate) lines.push('Date de naissance : ' + order.birthDate + ' (pièce composée pour elle)');
   if (order.studentName) lines.push('Élève (livre) : ' + typed(order.studentName) + (order.studentBirthDate ? ', né(e) le ' + order.studentBirthDate : ''));
   if (order.email) lines.push('E-mail (PDF) : ' + typed(order.email));
+  if (order.items.some(item => item.format === VIDEO_FORMAT)) lines.push('Séance en vidéo : donnez-lui le mot de passe une fois le paiement reçu');
   if (order.goals) lines.push('Objectifs : à lire dans l’espace admin');
   lines.push('Langue : ' + (order.lang === 'ar' ? 'arabe' : 'français'));
   return lines.join('\n');
@@ -1463,6 +1701,7 @@ __mods["base44/server/admin.js"] = (() => {
 const { pdfMail } = __mods["base44/server/mail.js"];
 const { setOrderStatus, wafaOf } = __mods["base44/server/shop.js"];
 const { cancel: cancelBooking, confirmWeek } = __mods["base44/server/coaching.js"];
+const { listSessions, saveSession } = __mods["base44/server/seance.js"];
 const text = (value, max) => String(value ?? '').trim().slice(0, max);
 const amount = value => { const n = Number(value); return value !== '' && value != null && Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null; };
 const whole = value => { const n = Number(value); return value !== '' && value != null && Number.isInteger(n) && n >= 0 ? n : null; };
@@ -1500,7 +1739,8 @@ const COACHING_FIELDS = ['sessions', 'weekly', 'exceptions', 'stepMinutes', 'buf
 const PDF_FILES_MAX = 20;
 const pdfProducts = products => (products || []).filter(p => p && p.formatPrices && Object.prototype.hasOwnProperty.call(p.formatPrices, 'PDF'));
 // An order's PDFs: the lines saved as `digital` (books ordered as PDF), in their order; the « livre » link's `i` counts them.
-const digitalItems = order => (order?.items || []).filter(item => item && (item.digital || item.format === 'PDF'));
+// A session in video is digital too, but opens with a password on the site: it is not one of them.
+const digitalItems = order => (order?.items || []).filter(item => item && item.format !== 'Vidéo' && (item.digital || item.format === 'PDF'));
 const PDF_KEY = /^[a-f0-9]{32}$/;
 function newPdfKey() { return [...globalThis.crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); }
 const pdfLink = (origin, key, index = 0) => origin + '/functions/livre?k=' + key + (index ? '&i=' + index : '');
@@ -1688,6 +1928,9 @@ async function handle(db, input, nowMs, deps = {}) {
       if (rows.length && price == null && rows[0].price != null) { await db.remove('Course', rows[0].id); rows.length = 0; }
       return { ok: true, course: rows.length ? await db.update('Course', rows[0].id, course) : await db.create('Course', course) };
     }
+    // The sessions in video, opened with a code (30 December 2026: base44/server/seance.js).
+    case 'videoSessions': return listSessions(db);
+    case 'saveVideoSession': return saveSession(db, input, nowMs);
     case 'removeCourse': {
       for (const r of await db.list('Course', { courseId: text(input.courseId, 80) })) await db.remove('Course', r.id);
       return { ok: true };
@@ -1923,7 +2166,8 @@ const ACTIONS = ['help', 'pending', 'orders', 'confirm', 'cancel', 'delivered', 
 async function handle(db, catalog, input, nowMs) {
   const action = String(input.action || '');
   const [orders, custom, stockRows] = await Promise.all([db.list('Order'), db.list('CustomProduct'), db.list('StockItem')]);
-  const products = allProducts(catalog, custom.filter(p => p.active !== false));
+  // The sessions in video have no stock to speak of: the agent's lists are the shop's pieces.
+  const products = allProducts(catalog.filter(p => !p.session), custom.filter(p => p.active !== false));
   const stockMap = Object.fromEntries(stockRows.map(r => [r.productId, r]));
   const say = (ok, text, extra) => Object.assign({ ok, say: text }, extra || {});
   const pending = orders.filter(o => o.status === 'Nouvelle').sort((a, b) => String(a.created_date || '').localeCompare(String(b.created_date || '')));
@@ -2066,7 +2310,7 @@ async function handle(db, catalog, input, nowMs) {
 return { ACTIONS, handle };
 })();
 
-const CATALOG = [{"id":"bracelet-bazi","name":"Bracelet BaZi sur mesure","nameAr":"سوار BaZi حسب الطلب","custom":true,"price":{"min":180,"max":180,"currency":"TND","confirmationRequired":false},"options":{"variant":["Composition sur mesure"]},"availability":"made-to-order"},{"id":"collier-bazi","name":"Collier BaZi complet","nameAr":"قلادة BaZi كاملة","custom":true,"price":{"min":320,"max":320,"currency":"TND","confirmationRequired":false},"options":{"variant":["Composition sur mesure"]},"availability":"made-to-order"},{"id":"bracelet-amour","name":"Bracelet Énergie Amour","nameAr":"سوار طاقة الحب","custom":false,"price":{"min":100,"max":100,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-pierre","name":"Porte-clés BaZi","nameAr":"حامل مفاتيح بازي","custom":true,"price":{"min":200,"max":200,"currency":"TND","confirmationRequired":false},"options":{},"availability":"made-to-order"},{"id":"portefeuille-hafidha","name":"Portefeuille Hafidha El Mel","nameAr":"حافظة المال","custom":true,"price":{"min":120,"max":120,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"carte-million-dollar","name":"Carte Million Dollar dorée","nameAr":"بطاقة مليون دولار الذهبية","custom":false,"price":{"min":45,"max":50,"currency":"TND","confirmationRequired":false},"variantPrices":{"Petite · 16 × 5,5 cm":45,"Grande · 19 × 6 cm":50},"options":{"variant":["Petite · 16 × 5,5 cm","Grande · 19 × 6 cm"]},"availability":"quote"},{"id":"billet-cash","name":"Le Cash","nameAr":"الكاش","custom":false,"price":{"min":20,"max":20,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"decor-abondance","name":"Décor Abondance doré","nameAr":"ديكور الوفرة الذهبي","custom":false,"price":{"min":60,"max":60,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"cle-de-vie","name":"Clé de Vie dorée · Ankh","nameAr":"مفتاح الحياة الذهبي · عنخ","custom":false,"price":{"min":70,"max":70,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"fleur-de-vie","name":"Décor Fleur de Vie dorée","nameAr":"ديكور زهرة الحياة الذهبي","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"pendentif-voiture-fleur","name":"Pendentif voiture · Fleur de Vie","nameAr":"ميدالية سيارة · زهرة الحياة","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"pendentif-voiture-ankh","name":"Pendentif voiture · Clé de Vie","nameAr":"ميدالية سيارة · مفتاح الحياة","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"livre-tajalliyati-2027","name":"Livre « Tajalliyati 2027 »","nameAr":"كتاب «تجلياتي 2027»","custom":false,"price":{"min":60,"max":60,"currency":"TND","confirmationRequired":false},"formatPrices":{"PDF":50},"options":{"format":["Livre imprimé","PDF"]},"availability":"quote"},{"id":"livre-excellence","name":"Livre « Votre excellence est votre choix »","nameAr":"كتاب «تألقك هو اختيارك»","custom":false,"student":true,"price":{"min":35,"max":45,"currency":"TND","confirmationRequired":false},"variantPrices":{"Primaire":35,"Collège et lycée":42,"Baccalauréat":45},"options":{"variant":["Primaire","Collège et lycée","Baccalauréat"]},"availability":"quote"},{"id":"accessoires-apprentissage","name":"Accessoires Énergie d’apprentissage","nameAr":"أكسسوارات تفعيل طاقة التعلم","custom":true,"price":{"min":100,"max":130,"currency":"TND","confirmationRequired":false},"variantPrices":{"Bracelet":100,"Collier sur cordon":100,"Collier sur chaîne dorée":130},"options":{"variant":["Bracelet","Collier sur cordon","Collier sur chaîne dorée"]},"availability":"made-to-order"},{"id":"bouteille-verre","name":"Bouteille d’eau en verre","nameAr":"قارورة ماء من البلور","custom":false,"price":{"min":55,"max":55,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"collier-cle","name":"Collier Clé","nameAr":"قلادة المفتاح","custom":false,"price":{"min":45,"max":55,"currency":"TND","confirmationRequired":false},"variantPrices":{"Collier standard":45,"Collier long":55},"options":{"variant":["Collier standard","Collier long"]},"availability":"quote"},{"id":"pieces-feng-shui","name":"Pièces chinoises Feng Shui","nameAr":"قطع نقدية صينية للفنج شوي","custom":false,"price":{"min":45,"max":45,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"grenouille-fortune","name":"Grenouille de la fortune","nameAr":"ضفدع المال","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"trophee-amour","name":"Trophée d’Amour","nameAr":"رمز الحب","custom":false,"price":{"min":115,"max":115,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"bouteille-amour","name":"Bouteille de l’Amour","nameAr":"قارورة الحب","custom":false,"price":{"min":55,"max":55,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-amour","name":"Porte-clés Amour","nameAr":"ميدالية الحب","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-chance","name":"Porte-clés Chance","nameAr":"ميدالية الحظ","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-voyage","name":"Porte-clés Voyage","nameAr":"ميدالية السفر","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-protection","name":"Porte-clés Protection","nameAr":"ميدالية الحماية","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"}];
+const CATALOG = [{"id":"bracelet-bazi","name":"Bracelet BaZi sur mesure","nameAr":"سوار BaZi حسب الطلب","custom":true,"price":{"min":180,"max":180,"currency":"TND","confirmationRequired":false},"options":{"variant":["Composition sur mesure"]},"availability":"made-to-order"},{"id":"collier-bazi","name":"Collier BaZi complet","nameAr":"قلادة BaZi كاملة","custom":true,"price":{"min":320,"max":320,"currency":"TND","confirmationRequired":false},"options":{"variant":["Composition sur mesure"]},"availability":"made-to-order"},{"id":"bracelet-amour","name":"Bracelet Énergie Amour","nameAr":"سوار طاقة الحب","custom":false,"price":{"min":100,"max":100,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-pierre","name":"Porte-clés BaZi","nameAr":"حامل مفاتيح بازي","custom":true,"price":{"min":200,"max":200,"currency":"TND","confirmationRequired":false},"options":{},"availability":"made-to-order"},{"id":"portefeuille-hafidha","name":"Portefeuille Hafidha El Mel","nameAr":"حافظة المال","custom":true,"price":{"min":120,"max":120,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"carte-million-dollar","name":"Carte Million Dollar dorée","nameAr":"بطاقة مليون دولار الذهبية","custom":false,"price":{"min":45,"max":50,"currency":"TND","confirmationRequired":false},"variantPrices":{"Petite · 16 × 5,5 cm":45,"Grande · 19 × 6 cm":50},"options":{"variant":["Petite · 16 × 5,5 cm","Grande · 19 × 6 cm"]},"availability":"quote"},{"id":"billet-cash","name":"Le Cash","nameAr":"الكاش","custom":false,"price":{"min":20,"max":20,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"decor-abondance","name":"Décor Abondance doré","nameAr":"ديكور الوفرة الذهبي","custom":false,"price":{"min":60,"max":60,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"cle-de-vie","name":"Clé de Vie dorée · Ankh","nameAr":"مفتاح الحياة الذهبي · عنخ","custom":false,"price":{"min":70,"max":70,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"fleur-de-vie","name":"Décor Fleur de Vie dorée","nameAr":"ديكور زهرة الحياة الذهبي","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"pendentif-voiture-fleur","name":"Pendentif voiture · Fleur de Vie","nameAr":"ميدالية سيارة · زهرة الحياة","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"pendentif-voiture-ankh","name":"Pendentif voiture · Clé de Vie","nameAr":"ميدالية سيارة · مفتاح الحياة","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"livre-tajalliyati-2027","name":"Livre « Tajalliyati 2027 »","nameAr":"كتاب «تجلياتي 2027»","custom":false,"price":{"min":60,"max":60,"currency":"TND","confirmationRequired":false},"formatPrices":{"PDF":50},"options":{"format":["Livre imprimé","PDF"]},"availability":"quote"},{"id":"livre-excellence","name":"Livre « Votre excellence est votre choix »","nameAr":"كتاب «تألقك هو اختيارك»","custom":false,"student":true,"price":{"min":35,"max":45,"currency":"TND","confirmationRequired":false},"variantPrices":{"Primaire":35,"Collège et lycée":42,"Baccalauréat":45},"options":{"variant":["Primaire","Collège et lycée","Baccalauréat"]},"availability":"quote"},{"id":"accessoires-apprentissage","name":"Accessoires Énergie d’apprentissage","nameAr":"أكسسوارات تفعيل طاقة التعلم","custom":true,"price":{"min":100,"max":130,"currency":"TND","confirmationRequired":false},"variantPrices":{"Bracelet":100,"Collier sur cordon":100,"Collier sur chaîne dorée":130},"options":{"variant":["Bracelet","Collier sur cordon","Collier sur chaîne dorée"]},"availability":"made-to-order"},{"id":"bouteille-verre","name":"Bouteille d’eau en verre","nameAr":"قارورة ماء من البلور","custom":false,"price":{"min":55,"max":55,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"collier-cle","name":"Collier Clé","nameAr":"قلادة المفتاح","custom":false,"price":{"min":45,"max":55,"currency":"TND","confirmationRequired":false},"variantPrices":{"Collier standard":45,"Collier long":55},"options":{"variant":["Collier standard","Collier long"]},"availability":"quote"},{"id":"pieces-feng-shui","name":"Pièces chinoises Feng Shui","nameAr":"قطع نقدية صينية للفنج شوي","custom":false,"price":{"min":45,"max":45,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"grenouille-fortune","name":"Grenouille de la fortune","nameAr":"ضفدع المال","custom":false,"price":{"min":80,"max":80,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"trophee-amour","name":"Trophée d’Amour","nameAr":"رمز الحب","custom":false,"price":{"min":115,"max":115,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"bouteille-amour","name":"Bouteille de l’Amour","nameAr":"قارورة الحب","custom":false,"price":{"min":55,"max":55,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-amour","name":"Porte-clés Amour","nameAr":"ميدالية الحب","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-chance","name":"Porte-clés Chance","nameAr":"ميدالية الحظ","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-voyage","name":"Porte-clés Voyage","nameAr":"ميدالية السفر","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"porte-cles-protection","name":"Porte-clés Protection","nameAr":"ميدالية الحماية","custom":false,"price":{"min":30,"max":30,"currency":"TND","confirmationRequired":false},"options":{},"availability":"quote"},{"id":"seance-objectifs","session":"objectifs","name":"Séance en vidéo « Charger vos objectifs »","nameAr":"«جلسة شحن الأهداف» بالفيديو","options":{"format":["Vidéo"]},"price":null}];
 
 // ---- Base44 glue, shared by every function
 // The `db` interface the rules expect, on Base44's entities with the service role (the functions check who may do
@@ -2343,7 +2587,7 @@ async function confirmSession(base44, db, id, origin, nowMs) {
 // POST { action, ... }: me · orders · orderStatus · catalog · stock · addProduct · removeProduct · addBundle ·
 // removeBundle · promos · addPromo · promoActive · removePromo · settings · saveSettings · savePdfFile · notifications ·
 // testNotify · pdfMail · sendPdf · coaching · saveCoaching · confirmBooking · cancelBooking · confirmWeek · courses ·
-// saveCourse · removeCourse (base44/server/admin.js)
+// saveCourse · removeCourse · videoSessions · saveVideoSession (base44/server/admin.js, seance.js)
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const base44 = createClientFromRequest(req);

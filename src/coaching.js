@@ -4,7 +4,7 @@
 // them and reacts to clicks.
 import { daysOverview, daySlots, sessionFor, bookingState, tunisNow, weekday, icsFor } from './coaching-core.js';
 import { coachingStore as store, requestUrl } from './coaching-store.js';
-import { call } from './backend.js';
+import { shopState } from './backend.js';
 
 const root = document.querySelector('[data-coaching]');
 const ar = root?.dataset.lang === 'ar';
@@ -587,8 +587,8 @@ function donePage() {
 // it was built with.
 const courseGrid = document.querySelector('[data-courses]');
 if (courseGrid) {
-  call('shop', { action: 'state' }).then(r => {
-    const saved = r.ok ? r.data.courses : null;
+  shopState().then(state => {
+    const saved = state?.courses;
     const template = courseGrid.querySelector('.c-course');
     if (!Array.isArray(saved) || !saved.length || !template) return;
     const arabic = document.documentElement.lang === 'ar';

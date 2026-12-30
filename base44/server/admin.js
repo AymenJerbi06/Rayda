@@ -5,6 +5,7 @@
 import { pdfMail } from './mail.js';
 import { setOrderStatus, wafaOf } from './shop.js';
 import { cancel as cancelBooking, confirmWeek } from './coaching.js';
+import { listSessions, saveSession } from './seance.js';
 
 const text = (value, max) => String(value ?? '').trim().slice(0, max);
 const amount = value => { const n = Number(value); return value !== '' && value != null && Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null; };
@@ -43,7 +44,8 @@ const COACHING_FIELDS = ['sessions', 'weekly', 'exceptions', 'stepMinutes', 'buf
 const PDF_FILES_MAX = 20;
 export const pdfProducts = products => (products || []).filter(p => p && p.formatPrices && Object.prototype.hasOwnProperty.call(p.formatPrices, 'PDF'));
 // An order's PDFs: the lines saved as `digital` (books ordered as PDF), in their order; the « livre » link's `i` counts them.
-export const digitalItems = order => (order?.items || []).filter(item => item && (item.digital || item.format === 'PDF'));
+// A session in video is digital too, but opens with a password on the site: it is not one of them.
+export const digitalItems = order => (order?.items || []).filter(item => item && item.format !== 'Vidéo' && (item.digital || item.format === 'PDF'));
 export const PDF_KEY = /^[a-f0-9]{32}$/;
 export function newPdfKey() { return [...globalThis.crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); }
 export const pdfLink = (origin, key, index = 0) => origin + '/functions/livre?k=' + key + (index ? '&i=' + index : '');
@@ -231,6 +233,9 @@ export async function handle(db, input, nowMs, deps = {}) {
       if (rows.length && price == null && rows[0].price != null) { await db.remove('Course', rows[0].id); rows.length = 0; }
       return { ok: true, course: rows.length ? await db.update('Course', rows[0].id, course) : await db.create('Course', course) };
     }
+    // The sessions in video, opened with a code (30 December 2026: base44/server/seance.js).
+    case 'videoSessions': return listSessions(db);
+    case 'saveVideoSession': return saveSession(db, input, nowMs);
     case 'removeCourse': {
       for (const r of await db.list('Course', { courseId: text(input.courseId, 80) })) await db.remove('Course', r.id);
       return { ok: true };

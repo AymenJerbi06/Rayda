@@ -56,7 +56,7 @@ const settle = async () => { while (background.length) await Promise.all(backgro
 const handlers = {};
 globalThis.Deno = { serve: fn => fn };
 const dir = mkdtempSync(path.join(tmpdir(), 'b44-'));
-for (const name of ['shop', 'admin', 'assistant', 'coaching', 'weeklyReport', 'agendaReminder', 'notifyWatchdog', 'livre']) {
+for (const name of ['shop', 'admin', 'assistant', 'coaching', 'weeklyReport', 'agendaReminder', 'notifyWatchdog', 'livre', 'seance']) {
   const src = readFileSync(new URL(`../base44/functions/${name}/entry.ts`, import.meta.url), 'utf8')
     .replace('import { createClientFromRequest } from "npm:@base44/sdk";', 'const { createClientFromRequest } = globalThis.__b44;')
     .replace('import { secrets, waitUntil } from "base44:runtime";', 'const { secrets, waitUntil } = globalThis.__b44;')
@@ -1020,6 +1020,181 @@ await check('PDF: an order in Arabic gets the e-mail in Arabic; what a client ty
   assert.equal(mails.length, before);
   assert.equal(tables.Order.find(o => o.id === order.id).pdfSentAt, undefined);
   tables.Order.find(o => o.id === order.id).status = 'Annulée';
+});
+
+/* ---------------------------------------------------------------- A session in video, opened with a code (30 December 2026) */
+// A film of 1,000 bytes in three slices, each stored with 32 bytes before it, and the storage that holds them: with
+// Range (206), without (the whole file, 200), or failing once.
+const siteWorker = (await import('../base44/site-worker/index.js')).default;
+const film = randomBytes(1000), stored = {};
+const slices = [[0, 400], [400, 800], [800, 1000]].map(([from, to], i) => {
+  const uri = 'private/app/seance-' + (i + 1) + '.mp4';
+  stored[uri] = Buffer.concat([Buffer.alloc(32, 7), film.subarray(from, to)]);
+  return { uri, size: to - from, skip: 32 };
+});
+let storageMode = 'range';
+const theFilm = { parts: slices, size: 1000, seconds: 2085.79, name: 'Rayda session.mp4' };
+const storage = async (url, init) => {
+  const address = new URL(url);
+  if (address.hostname !== 'storage.example') return null;
+  if (storageMode === 'once') { storageMode = 'range'; return new Response('expired', { status: 403 }); }
+  const file = stored[decodeURIComponent(address.pathname.slice('/signed/'.length))];
+  const [, from, to] = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init?.headers).get('range')) || [];
+  return storageMode === 'whole' || from === undefined ? new Response(file) : new Response(file.subarray(Number(from), Number(to) + 1), { status: 206 });
+};
+const openSeance = async (code, headers = {}) => { const res = await rawPost('seance', { action: 'open', id: 'objectifs', code }, headers); return { status: res.status, body: await res.json() }; };
+const bytesOf = async res => Buffer.from(await res.arrayBuffer());
+// Requests to the worker: its own fetches reach the function « seance » and the storage.
+const throughWorker = async (path, headers = {}, method = 'GET') => {
+  const before = globalThis.fetch;
+  globalThis.fetch = async (url, init) => await storage(url, init) || (String(url).endsWith('/functions/seance') ? handlers.seance(new Request(String(url), init)) : new Response('?', { status: 500 }));
+  try {
+    const res = await siteWorker.fetch(new Request(site + path, { headers, method, redirect: 'manual' }), { ASSETS: { fetch: async () => new Response('page', { status: 200 }) } }, { waitUntil: p => p });
+    const body = await bytesOf(res); // read while the storage still answers
+    return { status: res.status, headers: res.headers, body };
+  } finally { globalThis.fetch = before; }
+};
+
+await check('a session in video: nothing opens until Rayda has set its code and its video, and only she can', async () => {
+  assert.deepEqual([(await openSeance('essai')).status, (await openSeance('essai')).body.reason], [409, 'soon']);
+  assert.equal((await post('admin', { action: 'saveVideoSession', id: 'objectifs', code: 'Lac 2027' }, { 'x-test-user': '1' })).status, 403);
+  assert.equal((await post('admin', { action: 'videoSessions' })).status, 401);
+  for (const [change, reason] of [[{ code: 'a 1' }, 'sessionCode'], [{ film: Object.assign({}, theFilm, { size: 999 }) }, 'film'], [{ film: Object.assign({}, theFilm, { parts: [{ uri: 'https://evil.example/x.mp4', size: 1000, skip: 0 }] }) }, 'film'], [{ film: { parts: [], size: 0 } }, 'film']]) {
+    const r = await admin(Object.assign({ action: 'saveVideoSession', id: 'objectifs' }, change));
+    assert.deepEqual([r.status, r.body.reason], [409, reason]);
+  }
+  assert.equal((await admin({ action: 'saveVideoSession', id: '../x', code: 'Lac 2027' })).body.reason, 'session');
+  const code = await admin({ action: 'saveVideoSession', id: 'objectifs', code: ' Lac 2027 ' });
+  assert.deepEqual(code.body.session, { id: 'objectifs', code: 'Lac 2027', price: null, ready: false, film: null });
+  assert.equal((await openSeance('Lac 2027')).body.reason, 'soon', 'a code without a video opens nothing');
+  const full = await admin({ action: 'saveVideoSession', id: 'objectifs', film: theFilm });
+  assert.deepEqual([full.body.session.ready, full.body.session.film.size, full.body.session.film.seconds, full.body.session.film.name], [true, 1000, 2086, 'Rayda session.mp4']);
+  assert.equal(JSON.stringify(full.body).includes('private/'), false, 'the admin never sees where the slices are kept');
+  assert.equal(tables.VideoSession.length, 1);
+});
+await check('a session in video: the code reads the way people type it, a wrong one opens nothing, and no public answer holds it', async () => {
+  for (const code of ['Lac 2027', 'lac2027', ' LAC-2027 ', 'lac ٢٠٢٧', '\u200flac 2027\u200f', 'Läc 2027']) assert.equal((await openSeance(code)).status, 200, code);
+  for (const code of ['', '   ', 'lac', 'lac20277', 'l ac 2026', null, { code: 'Lac 2027' }]) assert.deepEqual([(await openSeance(code)).status, (await openSeance(code)).body.reason], [403, 'code'], JSON.stringify(code));
+  const { body } = await openSeance('lac2027');
+  assert.deepEqual(Object.keys(body).sort(), ['id', 'ok', 'pass', 'seconds', 'size', 'until']); assert.equal(body.size, 1000);
+  for (const answer of [body, (await openSeance('non')).body, await (await post('shop', { action: 'state' })).json()]) assert.doesNotMatch(JSON.stringify(answer), /lac|private\/|signed/i);
+  assert.equal((await handlers.seance(new Request(site + '/functions/seance', { method: 'DELETE' }))).status, 405);
+  assert.equal((await rawPost('seance', { action: 'autre' })).status, 400);
+});
+await check('a session in video: a pass lasts twelve hours, can not be made up, and closes when the code or the video changes', async () => {
+  const film = async pass => (await rawPost('seance', { action: 'film', pass })).status;
+  const { pass } = (await openSeance('lac2027')).body;
+  assert.equal(await film(pass), 200);
+  const parts = pass.split('.');
+  for (const forged of ['', 'x', pass + '0', pass.slice(0, -1) + (pass.endsWith('0') ? '1' : '0'), [parts[0], parts[1], parts[2], Number(parts[3]) + 1, parts[4]].join('.'), [parts[0], 'autre', ...parts.slice(2)].join('.')]) assert.equal(await film(forged), 403, forged);
+  const now = Date.now;
+  try { Date.now = () => now() + 11.9 * 3600000; assert.equal(await film(pass), 200); Date.now = () => now() + 12.1 * 3600000; assert.equal(await film(pass), 403); } finally { Date.now = now; }
+  await admin({ action: 'saveVideoSession', id: 'objectifs', code: 'LAC 2027' });
+  assert.equal(await film(pass), 200, 'the same code written another way changes nothing');
+  await admin({ action: 'saveVideoSession', id: 'objectifs', code: 'Rive 2027' });
+  assert.equal(await film(pass), 403); assert.equal((await openSeance('lac2027')).body.reason, 'code');
+  const second = (await openSeance('rive2027')).body.pass; assert.equal(await film(second), 200);
+  await admin({ action: 'saveVideoSession', id: 'objectifs', film: theFilm });
+  assert.equal(await film(second), 403, 'a new video is another film');
+});
+await check('a session in video: the slices’ addresses are signed for an hour and given again for forty minutes', async () => {
+  const { pass } = (await openSeance('rive2027')).body, now = Date.now;
+  const ask = async renew => (await rawPost('seance', { action: 'film', pass, renew })).json();
+  const first = await ask();
+  assert.deepEqual(first.parts.map(p => [p.size, p.skip, p.url]), slices.map(s => [s.size, 32, 'https://storage.example/signed/' + encodeURIComponent(s.uri) + '?exp=3600']));
+  const at = tables.VideoSession[0].signed.at;
+  try {
+    Date.now = () => now() + 39 * 60000; assert.equal((await ask()).until, first.until); assert.equal(tables.VideoSession[0].signed.at, at);
+    assert.ok((await ask(true)).until > first.until, 'asked for new ones, it gives new ones');
+    Date.now = () => now() + 90 * 60000; assert.ok((await ask()).until > first.until + 45 * 60000);
+  } finally { Date.now = now; }
+  delete tables.VideoSession[0].signed;
+});
+await check('a session in video: sixty wrong codes from one address close it for the day, for that address only', async () => {
+  const phone = { 'cf-connecting-ip': '41.226.7.7' };
+  for (let i = 0; i < 60; i++) assert.equal((await openSeance('faux' + i, phone)).body.reason, 'code');
+  assert.deepEqual([(await openSeance('encore', phone)).status, (await openSeance('rive2027', phone)).body.reason], [429, 'busy']);
+  assert.equal((await openSeance('rive2027', { 'cf-connecting-ip': '41.226.7.8' })).status, 200);
+});
+await check('a session in video: the site’s worker reads the film as one file, whatever the bytes asked for', async () => {
+  const { pass } = (await openSeance('rive2027')).body, address = '/seance/objectifs?k=' + pass;
+  for (const mode of ['range', 'whole']) {
+    storageMode = mode;
+    for (const [from, to] of [[0, 1], [0, 999], [399, 400], [350, 850], [400, 799], [799, 800], [999, 999], [0, null], [780, null]]) {
+      const r = await throughWorker(address, { Range: 'bytes=' + from + '-' + (to ?? '') }), end = to ?? 999;
+      assert.deepEqual([r.status, r.headers.get('content-range'), r.body.equals(film.subarray(from, end + 1))], [206, `bytes ${from}-${end}/1000`, true], mode + ' ' + from + '-' + to);
+    }
+  }
+  storageMode = 'range';
+  const tail = await throughWorker(address, { Range: 'bytes=-10' }); assert.ok(tail.status === 206 && tail.body.equals(film.subarray(990)));
+  const past = await throughWorker(address, { Range: 'bytes=1000-' }); assert.deepEqual([past.status, past.headers.get('content-range')], [416, 'bytes */1000']);
+  const several = await throughWorker(address, { Range: 'bytes=0-1,5-6' }); assert.ok(several.status === 200 && several.body.equals(film), 'several ranges at once: the whole film');
+  const whole = await throughWorker(address);
+  assert.ok(whole.status === 200 && whole.body.equals(film));
+  assert.deepEqual(['content-type', 'content-length', 'accept-ranges', 'content-disposition', 'x-robots-tag'].map(h => whole.headers.get(h)), ['video/mp4', '1000', 'bytes', 'inline', 'noindex, nofollow']);
+  assert.match(whole.headers.get('cache-control'), /private, no-store/);
+  const only = await throughWorker(address, {}, 'HEAD'); assert.deepEqual([only.status, only.headers.get('content-length'), only.body.length], [200, '1000', 0]);
+  storageMode = 'once'; const again = await throughWorker(address, { Range: 'bytes=0-9' }); assert.ok(again.status === 206 && again.body.equals(film.subarray(0, 10)), 'an address that no longer answers is asked for again');
+});
+await check('a session in video: it downloads under its name, resumes on the same file only, and a link that is over leads back to the page', async () => {
+  const { pass } = (await openSeance('rive2027')).body, address = '/seance/objectifs?k=' + pass;
+  const got = await throughWorker(address + '&dl=1&n=' + encodeURIComponent('Rayda - Charger vos objectifs.mp4'));
+  assert.equal(got.headers.get('content-disposition'), 'attachment; filename="Rayda - Charger vos objectifs.mp4"'); assert.ok(got.body.equals(film));
+  const odd = await throughWorker(address + '&dl=1&n=' + encodeURIComponent('a"; x=\r\nSet-Cookie: b/../c.mp4')); assert.doesNotMatch(odd.headers.get('content-disposition').slice(22), /["\r\n\/].+["\r\n\/]/); assert.equal(odd.headers.get('set-cookie'), null);
+  const tag = got.headers.get('etag');
+  assert.equal((await throughWorker(address, { Range: 'bytes=500-', 'If-Range': tag })).status, 206);
+  assert.equal((await throughWorker(address, { Range: 'bytes=500-', 'If-Range': '"autre"' })).status, 200);
+  assert.equal((await throughWorker('/seance/ok?k=' + pass)).body.toString(), 'ok'); assert.equal((await throughWorker('/seance/ok?k=faux')).body.toString(), 'non');
+  assert.equal((await throughWorker('/seance/ok')).body.toString(), 'seance');
+  const some = await throughWorker('/seance/ok', { Range: 'bytes=0-1' }); assert.deepEqual([some.status, some.body.toString(), some.headers.get('content-range')], [206, 'se', 'bytes 0-1/6']);
+  assert.equal((await throughWorker('/seance/objectifs?k=faux')).status, 403); assert.equal((await throughWorker('/seance/objectifs')).status, 403);
+  const over = await throughWorker('/seance/objectifs?k=faux&dl=1&l=ar'); assert.deepEqual([over.status, over.headers.get('location')], [302, site + '/ar/formations/#seance']);
+  assert.equal((await throughWorker(address, {}, 'POST')).status, 405);
+  for (const page of ['/', '/formations/', '/seance/', '/seance/objectifs.mp4', '/seance/autre/']) assert.equal((await throughWorker(page)).body.toString(), 'page', page + ' is served from the site');
+});
+await check('a session in video: without the worker, the function gives the same film', async () => {
+  const { pass } = (await openSeance('rive2027')).body, before = globalThis.fetch;
+  globalThis.fetch = async (url, init) => await storage(url, init) || realFetch(url, init);
+  const get = async (query, headers = {}) => { const res = await handlers.seance(new Request(site + '/functions/seance' + query, { headers })); return { status: res.status, headers: res.headers, body: await bytesOf(res) }; };
+  try {
+    const some = await get('?k=' + pass, { Range: 'bytes=390-810' }); assert.ok(some.status === 206 && some.body.equals(film.subarray(390, 811)));
+    const whole = await get('?k=' + pass + '&dl=1&n=Rayda.mp4'); assert.ok(whole.body.equals(film)); assert.equal(whole.headers.get('content-disposition'), 'attachment; filename="Rayda.mp4"');
+    assert.equal((await get('?k=faux')).status, 403);
+    const over = await get('?k=faux&dl=1'); assert.deepEqual([over.status, over.headers.get('location')], [302, site + '/formations/#seance']);
+  } finally { globalThis.fetch = before; }
+});
+await check('a session in video: Rayda sets its price; it is bought by Wafa Cash like the rest, once it can be opened, and one at a time', async () => {
+  const buy = (extra = {}) => post('shop', Object.assign({ action: 'order', items: [{ productId: 'seance-objectifs', quantity: 5, format: 'Vidéo' }], payment: 'cash_on_delivery', client: { name: 'Ines', get phone() { return client.phone; } }, lang: 'fr' }, extra));
+  const shown = async () => (await (await post('shop', { action: 'state' })).json()).sessions;
+  assert.deepEqual(await shown(), [{ id: 'objectifs', ready: true, price: null }]);
+  for (const price of ['x', -5, 1e9]) assert.equal((await admin({ action: 'saveVideoSession', id: 'objectifs', price })).body.reason, 'sessionPrice');
+  // No price yet: the order goes through, its amount to confirm.
+  const unpriced = await (await buy()).json(); assert.deepEqual([unpriced.ok, unpriced.total, unpriced.priceToConfirm], [true, 0, true]);
+  const { pass } = (await openSeance('rive2027')).body;
+  assert.equal((await admin({ action: 'saveVideoSession', id: 'objectifs', price: '45' })).body.session.price, 45);
+  assert.equal((await rawPost('seance', { action: 'film', pass })).status, 200, 'a new price closes no session');
+  assert.deepEqual(await shown(), [{ id: 'objectifs', ready: true, price: 45 }]);
+  const quote = await (await post('shop', { action: 'quote', items: [{ productId: 'seance-objectifs', quantity: 3, format: 'Vidéo' }] })).json();
+  assert.deepEqual([quote.total.min, quote.delivery, quote.ok], [45, 0, true], 'one session, nothing to deliver');
+  const mailsBefore = mails.length, stock = JSON.stringify(tables.StockItem);
+  const res = await buy(); assert.equal(res.status, 200); await settle();
+  const order = tables.Order.at(-1);
+  assert.deepEqual([order.payment, order.total, order.deliveryFee, order.priceToConfirm, order.email, order.address], ['wafacash', 45, 0, false, '', '']);
+  assert.deepEqual([order.items.length, order.items[0].name, order.items[0].format, order.items[0].qty, order.items[0].digital], [1, 'Séance en vidéo « Charger vos objectifs »', 'Vidéo', 1, true]);
+  const told = tables.Notification.at(-1).body;
+  assert.match(told, /• Séance en vidéo « Charger vos objectifs » \(Vidéo\) × 1 : 45 TND/); assert.match(told, /donnez-lui le mot de passe une fois le paiement reçu/);
+  assert.doesNotMatch(told + JSON.stringify(mails.slice(mailsBefore)) + JSON.stringify(order), /rive/i, 'the password goes in no message of its own');
+  assert.equal((await admin({ action: 'orderStatus', id: order.id, status: 'Confirmée' })).status, 200); assert.equal(JSON.stringify(tables.StockItem), stock);
+  assert.equal((await admin({ action: 'pdfMail', id: order.id })).body.reason, 'no_pdf', 'it is no PDF to send');
+  for (const [bad, reason] of [[{ name: '', phone: '20 999 001' }, 'name'], [{ name: 'Ines', phone: '20' }, 'phone'], [{ name: 'Ines', phone: '20 999 001', phoneConfirm: '20 999 002' }, 'phone_mismatch']]) {
+    const r = await buy({ client: bad }); assert.equal(r.status, 409); assert.equal((await r.json()).problems[0].reason, reason);
+  }
+  // A price taken away is « à confirmer » again; a session that can't be opened can't be bought.
+  assert.equal((await admin({ action: 'saveVideoSession', id: 'objectifs', price: '' })).body.session.price, null);
+  const row = tables.VideoSession[0], code = row.code; row.code = '';
+  const closed = await buy(); assert.equal(closed.status, 409); assert.equal((await closed.json()).problems[0].reason, 'sold_out');
+  assert.equal((await shown())[0].ready, false); row.code = code;
+  tables.Order.filter(o => o.name === 'Ines').forEach(o => { o.status = 'Annulée'; });
 });
 
 console.log(`function checks: ${pass} passed, ${fail} failed`);

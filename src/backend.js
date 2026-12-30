@@ -29,11 +29,32 @@ export async function call(name, body, { auth = false, timeout = 25000 } = {}) {
   }
 }
 
+// What every page may know from the shop's server: the pieces that are « épuisé », the delivery fee, who to send a Wafa
+// Cash payment to, the courses and the sessions in video. One call per page, shared by its scripts; null when unreachable.
+let stateAsked = null;
+export function shopState() { return stateAsked ||= call('shop', { action: 'state' }).then(r => (r.ok ? r.data : null)); }
+
 // A file into the app's private storage (Base44's UploadPrivateFile, the route its own SDK posts to), with Rayda's
-// sign-in: a book's PDF, from the admin's settings (20 December 2026). Never throws: { ok, uri } or { ok: false, status }.
-export async function uploadPrivateFile(file, { timeout = 600000 } = {}) {
+// sign-in: a book's PDF, from the admin's settings (20 December 2026), a slice of a session's video (30 December 2026,
+// with `progress(bytes sent)`). Never throws: { ok, uri } or { ok: false, status }.
+export async function uploadPrivateFile(file, { timeout = 600000, progress } = {}) {
   const form = new FormData();
   form.append('file', file, file.name);
+  if (progress) return new Promise(done => {
+    const send = new XMLHttpRequest(); // fetch can't tell how far an upload has gone
+    send.open('POST', base() + '/api/apps/' + encodeURIComponent(appId()) + '/integration-endpoints/Core/UploadPrivateFile');
+    send.setRequestHeader('Authorization', 'Bearer ' + token());
+    send.setRequestHeader('X-App-Id', appId());
+    send.timeout = timeout;
+    send.upload.onprogress = event => progress(event.loaded);
+    send.onload = () => {
+      let data = {};
+      try { data = JSON.parse(send.responseText); } catch { /* not an answer of Base44's */ }
+      done(send.status >= 200 && send.status < 300 && data?.file_uri ? { ok: true, uri: String(data.file_uri) } : { ok: false, status: send.status });
+    };
+    send.onerror = send.ontimeout = send.onabort = () => done({ ok: false, status: 0 });
+    send.send(form);
+  });
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeout) : null;
   try {

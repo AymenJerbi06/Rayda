@@ -1,5 +1,5 @@
 import { escapeHtml as esc, priceLabel, priceLabelAr, priceBounds, selectionTotal, selectionTotalAr, selectionTotalWithDelivery, selectionTotalWithDeliveryAr, normalizeSelection, filterProducts, thumbSrc, needsDelivery, hasDigital, formatLabels } from './commerce-core.js';
-import { call } from './backend.js';
+import { call, shopState } from './backend.js';
 const isAr = document.documentElement.lang === 'ar';
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const priceLabelAuto = isAr ? priceLabelAr : priceLabel;
@@ -13,7 +13,6 @@ let items = [];
 let appliedCode = '';
 let quoteTimer = null;
 let quoteRun = 0;
-let stateRequest = null;
 try { items = normalizeSelection(JSON.parse(localStorage.getItem(key) || '[]'), products); } catch { /* A malformed or blocked store starts empty. */ }
 // One visit per browser session, for Rayda's weekly numbers: whether it is this browser's first visit, and the page
 // that sent it (Instagram, Facebook…). No name and nothing else. With the browser's storage blocked, nothing is counted.
@@ -328,8 +327,6 @@ if (productRoot) {
   });
 }
 
-// What every page may know from the shop's server: the pieces that are « épuisé », the delivery fee and the courses.
-// One call per page, shared.
 // A Wafa Cash payment is due within 48 hours of the order (Aymen, 17 December 2026: « pay within 48 hours before
 // Rayda calls you to confirm the order »). The last moment is shown in Tunis time (UTC+1 all year, no summer time),
 // with the site's own day and month names.
@@ -354,10 +351,6 @@ if (document.querySelector('[data-wafa-name]')) shopState().then(state => {
   document.querySelectorAll('[data-wafa-name]').forEach(el => { el.textContent = w.name; });
   document.querySelectorAll('[data-wafa-city]').forEach(el => { el.textContent = isAr && /^sfax$/i.test(w.city) ? 'صفاقس (Sfax)' : w.city; });
 });
-function shopState() {
-  stateRequest ||= call('shop', { action: 'state' }).then(r => (r.ok ? r.data : null));
-  return stateRequest;
-}
 
 // The checkout's totals come from the server, which prices every piece from the catalog, applies the promo code and
 // knows Rayda's delivery fee: the browser's own sums show first and are replaced as soon as it answers.

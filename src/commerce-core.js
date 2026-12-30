@@ -10,7 +10,9 @@ export const thumbSrc = src => String(src).replace('/assets/products/organized/'
 // Books come as a printed book or a PDF (catalog.js options.format). A PDF is sent by email after payment: an order
 // made only of PDFs has no delivery fee and no address, and asks for an email instead.
 export const DIGITAL_FORMAT = 'PDF';
-export const isDigital = item => item?.format === DIGITAL_FORMAT;
+// A session in video (30 December 2026: src/sessions.mjs) is watched on the site with a password: nothing to deliver.
+export const VIDEO_FORMAT = 'Vidéo';
+export const isDigital = item => item?.format === DIGITAL_FORMAT || item?.format === VIDEO_FORMAT;
 export const needsDelivery = items => items.some(item => !isDigital(item));
 export const hasDigital = items => items.some(isDigital);
 // Labels for the two formats; the values stay the catalogue's French strings.
@@ -83,7 +85,7 @@ export function normalizeSelection(value, products) {
     const palette = p.options?.palettes?.includes(item.palette) ? item.palette : '';
     // A book saved before formats existed (or with a format it doesn't have) is the printed book.
     const format = p.options?.format?.includes(item.format) ? item.format : p.options?.format?.[0] || '';
-    return [{ productId: p.id, quantity: Math.min(20, Math.max(1, Math.floor(Number(item.quantity) || 1))), variant, palette, format }];
+    return [{ productId: p.id, quantity: p.session ? 1 : Math.min(20, Math.max(1, Math.floor(Number(item.quantity) || 1))), variant, palette, format }];
   });
 }
 export function filterProducts(products, { search = '', mode = 'all', sort = 'featured', extraText = () => '' } = {}) {

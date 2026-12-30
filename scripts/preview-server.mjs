@@ -3,6 +3,8 @@
 // - The pages are served from dist/ the way Base44 serves them (each address from its own folder, /x → /x/, 404).
 // - /functions/<name> runs the real generated functions (base44/functions/*/entry.ts) against an in-memory stand-in
 //   for Base44: its entities, its e-mail (kept in a list at /__preview/mails), its secrets and its sign-in.
+// - /seance/… goes through the site's own worker (base44/site-worker/index.js), as on Base44: a session's film, read
+//   from the slices the admin uploaded here.
 // - Sign-in: e-mail rayda@preview.test and the password printed when it starts, new each run (PREVIEW_PASSWORD sets
 //   your own); « Continuer avec Google » signs in as her too. Its admin token is new each run as well: nothing here is
 //   a fixed password, and none of it works anywhere but this preview.
@@ -13,7 +15,9 @@ import { readFile, stat } from 'node:fs/promises';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import siteWorker from '../base44/site-worker/index.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
@@ -59,7 +63,7 @@ globalThis.__b44 = {
 globalThis.Deno = { serve: fn => fn };
 const work = mkdtempSync(path.join(tmpdir(), 'issolatej-preview-'));
 const handlers = {};
-for (const name of ['shop', 'admin', 'assistant', 'coaching', 'weeklyReport', 'agendaReminder', 'notifyWatchdog', 'livre']) {
+for (const name of ['shop', 'admin', 'assistant', 'coaching', 'weeklyReport', 'agendaReminder', 'notifyWatchdog', 'livre', 'seance']) {
   const src = readFileSync(path.join(root, 'base44/functions', name, 'entry.ts'), 'utf8')
     .replace('import { createClientFromRequest } from "npm:@base44/sdk";', 'const { createClientFromRequest } = globalThis.__b44;')
     .replace('import { secrets, waitUntil } from "base44:runtime";', 'const { secrets, waitUntil } = globalThis.__b44;')
@@ -79,6 +83,15 @@ await entity('CoachingSettings').create({ sessions: [{ minutes: 90, price: 110, 
 /* ---------------------------------------------------------------- the pages, the way Base44 serves them */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.ics': 'text/calendar' };
 async function file(p) { try { const s = await stat(p); return s.isFile() ? p : null; } catch { return null; } }
+// An answer made by a function or by the worker, sent as it comes (a film is never held whole in memory).
+function send(answer, res, headers = {}) {
+  res.writeHead(answer.status, Object.assign(headers, Object.fromEntries(answer.headers.entries())));
+  if (!answer.body) { res.end(); return; }
+  const body = Readable.fromWeb(answer.body);
+  body.on('error', () => res.destroy());
+  res.on('close', () => body.destroy());
+  body.pipe(res);
+}
 async function servePage(url, res) {
   const clean = decodeURIComponent(url.pathname).replace(/\.\.+/g, '');
   let target = await file(path.join(dist, clean));
@@ -91,6 +104,7 @@ async function servePage(url, res) {
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://' + (req.headers.host || '127.0.0.1:' + port));
+  res.setHeader('X-Frame-Options', 'DENY'); // as Base44 answers everything
   try {
     if (url.pathname.startsWith('/functions/')) {
       const name = url.pathname.split('/')[2];
@@ -99,9 +113,12 @@ const server = createServer(async (req, res) => {
       const request = new Request(url.href, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) });
       const answer = await handlers[name](request);
       // The answer's own headers (a redirect's Location, a page's type), JSON when it names none.
-      const headers = Object.fromEntries(answer.headers.entries());
-      res.writeHead(answer.status, Object.assign({ 'Content-Type': 'application/json' }, headers));
-      res.end(Buffer.from(await answer.arrayBuffer()));
+      send(answer, res, answer.headers.has('content-type') ? {} : { 'Content-Type': 'application/json' });
+      return;
+    }
+    if (url.pathname.startsWith('/seance/')) {
+      const request = new Request(url.href, { method: req.method, headers: req.headers });
+      send(await siteWorker.fetch(request, { SEANCE_API: 'http://127.0.0.1:' + port + '/functions/seance' }, { waitUntil: p => { p.catch(() => {}); } }), res);
       return;
     }
     // Base44's UploadPrivateFile, as the admin's settings page calls it with Rayda's sign-in.
@@ -119,8 +136,12 @@ const server = createServer(async (req, res) => {
     if (url.pathname.startsWith('/__preview/files/')) {
       const stored = storedFiles.get(decodeURIComponent(url.pathname.slice('/__preview/files/'.length)));
       if (!stored) { res.writeHead(404); res.end(); return; }
-      res.writeHead(200, { 'Content-Type': stored.type, 'Content-Length': stored.bytes.length, 'Content-Disposition': 'inline; filename="' + String(stored.name).replace(/"/g, '') + '"' });
-      res.end(stored.bytes); return;
+      const headers = { 'Content-Type': stored.type, 'Accept-Ranges': 'bytes', 'Content-Disposition': 'inline; filename="' + String(stored.name).replace(/"/g, '') + '"' };
+      const part = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '');
+      const bytes = part ? stored.bytes.subarray(Number(part[1]), Number(part[2]) + 1) : stored.bytes;
+      if (part) headers['Content-Range'] = 'bytes ' + part[1] + '-' + (Number(part[1]) + bytes.length - 1) + '/' + stored.bytes.length;
+      res.writeHead(part ? 206 : 200, Object.assign(headers, { 'Content-Length': bytes.length }));
+      res.end(bytes); return;
     }
     // Base44's sign-in routes, as the admin uses them.
     if (/^\/api\/apps\/[^/]+\/auth\/login$/.test(url.pathname) && req.method === 'POST') {

@@ -51,7 +51,9 @@ export const REASONS = {
   // A book's PDF (20 December 2026).
   no_file: 'Ajoutez d’abord le PDF du livre dans Paramètres (Livres en PDF).', no_pdf: 'Cette commande n’a pas de livre en PDF.',
   email: 'L’adresse e-mail de cette commande n’est pas valide : écrivez à la cliente pour l’avoir.', cancelled: 'Cette commande est annulée : rien n’est envoyé.',
-  send: 'L’e-mail n’est pas parti. Réessayez dans un instant.', product: 'Cette pièce ne se vend pas en PDF.', file: 'Ce fichier n’a pas pu être enregistré.'
+  send: 'L’e-mail n’est pas parti. Réessayez dans un instant.', product: 'Cette pièce ne se vend pas en PDF.', file: 'Ce fichier n’a pas pu être enregistré.',
+  // A session in video (30 December 2026).
+  sessionPrice: 'Indiquez un prix valide, en dinars.', sessionCode: 'Choisissez un mot de passe d’au moins 4 lettres ou chiffres.', film: 'La vidéo n’a pas pu être enregistrée. Réessayez.', session: 'Cette séance n’existe pas sur le site.'
 };
 export const reasonText = r => REASONS[r?.data?.reason] || (r?.status === 0 ? 'Le serveur ne répond pas. Vérifiez la connexion et réessayez.' : 'L’enregistrement n’a pas abouti. Réessayez.');
 

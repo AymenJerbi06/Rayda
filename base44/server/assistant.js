@@ -114,7 +114,8 @@ export const ACTIONS = ['help', 'pending', 'orders', 'confirm', 'cancel', 'deliv
 export async function handle(db, catalog, input, nowMs) {
   const action = String(input.action || '');
   const [orders, custom, stockRows] = await Promise.all([db.list('Order'), db.list('CustomProduct'), db.list('StockItem')]);
-  const products = allProducts(catalog, custom.filter(p => p.active !== false));
+  // The sessions in video have no stock to speak of: the agent's lists are the shop's pieces.
+  const products = allProducts(catalog.filter(p => !p.session), custom.filter(p => p.active !== false));
   const stockMap = Object.fromEntries(stockRows.map(r => [r.productId, r]));
   const say = (ok, text, extra) => Object.assign({ ok, say: text }, extra || {});
   const pending = orders.filter(o => o.status === 'Nouvelle').sort((a, b) => String(a.created_date || '').localeCompare(String(b.created_date || '')));

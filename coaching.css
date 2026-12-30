@@ -184,38 +184,118 @@ button.g-text-link{background:none}
 .c-soon::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--forest);animation:c-pulse 1.8s ease-in-out infinite}
 @keyframes c-pulse{0%,100%{opacity:1}50%{opacity:.25}}
 .c-soon-large{padding:8px 16px;font-size:12px}
+a.c-soon{min-height:44px;padding-inline:18px;text-decoration:none;transition:background-color .2s ease}
+@media(hover:hover) and (pointer:fine){a.c-soon:hover{background:var(--paper)}}
 .c-soon.is-live{background:var(--forest);color:var(--sage)}
 .c-soon.is-live::before{background:var(--sage);animation:none}
 .c-player-section{background:var(--cream);color:var(--ink);padding:70px max(var(--gutter),calc((100vw - 1440px)/2)) 80px;border-top-left-radius:160px}
 [dir="rtl"] .c-player-section{border-radius:0;border-top-right-radius:160px}
 .c-player-head{max-width:760px;margin-bottom:28px}
 .c-player-head .g-eyebrow{color:var(--green)}
-.c-player-head p:last-child{margin:6px 0 0;font-size:15px}
-.c-player{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:start}
-.c-player-screen{position:relative;display:grid;place-items:center;aspect-ratio:16/9;border-radius:22px;overflow:hidden;background:var(--forest);color:var(--sage)}
-.c-player-leaf{position:absolute;width:min(30%,210px);opacity:.38}
-.c-player-leaf .lf-art{width:100%;height:auto}
-.c-player-play{position:relative;display:grid;place-items:center;width:86px;height:86px;border:0;border-radius:50%;background:var(--sage);color:var(--forest);cursor:not-allowed;box-shadow:0 14px 34px -14px #000a}
-.c-player-play:disabled{opacity:1}
-.c-player-play svg{width:38px;height:38px;margin-inline-start:5px}
-[dir="rtl"] .c-player-play svg{margin-inline-start:0;margin-inline-end:5px;transform:scaleX(-1)}
-.c-player-screen>.c-soon{position:absolute;top:18px;inset-inline-start:18px}
-.c-player-bar{position:absolute;inset:auto 18px 16px;height:5px;border-radius:5px;background:#ffffff26;overflow:hidden}
-.c-player-bar span{display:block;width:28%;height:100%;background:var(--sage);animation:c-bar 4.5s var(--lf-ease,ease) infinite}
-@keyframes c-bar{0%{transform:translateX(-110%)}100%{transform:translateX(370%)}}
-[dir="rtl"] .c-player-bar span{animation-name:c-bar-rtl}
-@keyframes c-bar-rtl{0%{transform:translateX(110%)}100%{transform:translateX(-370%)}}
-.c-player-side{padding:24px 26px;border-radius:22px;background:var(--petal)}
-.c-player-side h2{margin:0 0 8px;font:400 32px/1.15 var(--serif);letter-spacing:-.02em;color:var(--forest)}
-.c-player-side>p{margin:0 0 18px;font-size:14px}
-.c-chapters-title{margin:0 0 10px!important;font-size:11px!important;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--green)}
-[dir="rtl"] .c-chapters-title{font-size:14px!important;letter-spacing:0}
-.c-chapters{list-style:none;display:grid;gap:8px;margin:0;padding:0}
-.c-chapters li{display:grid;grid-template-columns:34px 1fr 22px;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--cream);font-size:14px;font-weight:600;color:var(--forest)}
-.c-chapters small{display:block;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
-[dir="rtl"] .c-chapters small{font-size:12px;letter-spacing:0}
-.c-chapter-number{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--petal);border:1px solid #c9c1b4;font-size:13px}
-.c-chapters svg{width:22px;height:22px;opacity:.55}
+.c-player-head h2{margin:6px 0 8px;color:var(--forest)}
+.c-player-head p:last-child{margin:0;font-size:16px}
+.c-player-section{scroll-margin-top:60px}
+.c-player{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:stretch}
+
+/* A session in video (30 December 2026). On this page, its overview: the picture, what it does, then two ways, to buy it
+   or to enter the password; the one chosen unfolds under the buttons. On its own page, the player: the cover waits, a
+   little dimmed, behind the lock; the right password opens the shackle, the picture lights up and the lock becomes the
+   button that plays. */
+.c-player-screen{position:relative;aspect-ratio:16/9;align-self:start;border-radius:22px;border-top-left-radius:60px;overflow:hidden;background:var(--forest);color:var(--forest)}
+[dir="rtl"] .c-player-screen{border-top-left-radius:22px;border-top-right-radius:60px}
+.c-player-cover,.c-player-screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.c-player-screen video{object-fit:contain}
+.c-player-cover{transition:filter .8s ease}
+[data-session]:not([data-state="open"]) .c-player-cover{filter:brightness(.72) saturate(.82)}
+.c-player-play{position:absolute;left:50%;top:74%;display:grid;place-items:center;width:86px;height:86px;margin:-43px 0 0 -43px;padding:0;border:0;border-radius:50%;background:var(--sage);color:var(--forest);cursor:pointer;box-shadow:0 14px 34px -12px #000c;transition:transform .25s cubic-bezier(.3,1.5,.5,1),opacity .25s ease,visibility .25s ease,background-color .2s ease}
+@media(hover:hover) and (pointer:fine){.c-player-play:hover{background:var(--paper)}}
+.c-player-play:active{transform:scale(.93)}
+.c-player-play:focus-visible{outline:3px solid var(--paper);outline-offset:4px}
+.c-player-play::before{content:"";position:absolute;inset:-9px;border-radius:50%;border:3px solid #a7ce9a40;border-top-color:var(--sage);opacity:0;transition:opacity .2s ease}
+[data-state="opening"] .c-player-play::before{opacity:1;animation:c-turn .9s linear infinite}
+@keyframes c-turn{to{transform:rotate(1turn)}}
+.c-player-play svg{grid-area:1/1;transition:opacity .25s ease .3s,transform .35s cubic-bezier(.3,1.5,.5,1) .3s}
+.c-lock{width:44px;height:44px;margin-bottom:4px}
+.c-lock-shackle{transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+.c-play-mark{width:40px;height:40px;margin-inline-start:6px;opacity:0;transform:scale(.4)}
+[data-state="open"] .c-lock{opacity:0;transform:scale(.6)}
+[data-state="open"] .c-lock-shackle{transform:translateY(-9px)}
+[data-state="open"] .c-play-mark{opacity:1;transform:none}
+[dir="rtl"] .c-play-mark{margin-inline:6px 0}
+.is-playing .c-player-play{opacity:0;visibility:hidden;transform:scale(.7)}
+.c-player-side{display:grid;align-content:center;padding:28px clamp(22px,2.4vw,36px);border-radius:22px;background:var(--petal)}
+.c-player-side h2{margin:0 0 10px;font:400 32px/1.15 var(--serif);letter-spacing:-.02em;color:var(--forest)}
+.c-player-side p{margin:0;font-size:15px;line-height:1.6}
+/* The overview */
+.c-session-picture{display:grid;align-content:start;gap:16px}
+.c-session-know{margin:0;font-size:14px;line-height:1.6}
+.c-session-know b{color:var(--forest)}
+.c-player-side .c-session-about{font-size:16px}
+.c-session-points{list-style:none;display:grid;gap:9px;margin:18px 0 0;padding:0;font-size:15px;font-weight:600;line-height:1.5;color:var(--forest)}
+.c-session-points li{position:relative;padding-inline-start:26px}
+.c-session-points li::before{content:"";position:absolute;inset-inline-start:2px;top:.38em;width:14px;height:11px;border-radius:100% 0 100% 0;background:var(--green);transform:rotate(-14deg)}
+[dir="rtl"] .c-session-points li::before{border-radius:0 100% 0 100%;transform:rotate(14deg)}
+.c-session-buy{margin-top:22px;padding-top:20px;border-top:1px solid #ddd5c8}
+.c-player-side .c-session-price{display:flex;align-items:baseline;gap:12px;margin-bottom:14px;font-size:14px;font-weight:600}
+.c-session-price[hidden],.c-session-soon[hidden],.c-session-ways[hidden],.c-session-panel[hidden],.c-bought[hidden],.c-buy-form[hidden]{display:none!important}
+.c-session-price b{font:400 34px/1 var(--serif);color:var(--forest)}
+.c-player-side .c-session-soon{font-weight:700;color:var(--green)}
+.c-session-ways{display:grid;gap:10px}
+.c-way{min-height:52px;padding:12px 22px;border:1.5px solid var(--forest);border-radius:12px;background:transparent;color:var(--forest);font:700 14px/1.3 var(--sans);text-align:start;cursor:pointer;transition:background-color .2s ease,color .2s ease}
+@media(hover:hover) and (pointer:fine){.c-way:hover{background:#21362f12}}
+.c-way:active{transform:scale(.98)}
+.c-way:focus-visible{outline:3px solid var(--sage);outline-offset:3px}
+.c-way[aria-expanded="true"]{background:var(--forest);color:var(--cream)}
+.c-session-ways .g-button[aria-expanded="true"]>span[aria-hidden]:last-child::before{rotate:135deg}
+[dir="rtl"] .c-session-ways .g-button[aria-expanded="true"]>span[aria-hidden]:last-child::before{rotate:-135deg}
+/* The way not chosen steps back */
+.c-session-ways[data-open="code"] .g-button.g-button{--btn-bg:transparent;--btn-ink:var(--forest);--chip:#21362f14;--chip-ink:var(--forest);background:transparent;color:var(--forest);box-shadow:inset 0 0 0 1.5px var(--forest)}
+.c-session-panel{margin-top:14px;padding:18px;border-radius:16px;background:var(--paper);scroll-margin:80px;animation:c-unfold .35s cubic-bezier(.2,.8,.3,1)}
+@keyframes c-unfold{from{opacity:0;transform:translateY(-8px)}}
+.c-session-panel .g-form-row{gap:12px}
+.c-session-panel label{margin-bottom:14px}
+.c-session-panel .c-error{margin:0 0 14px}
+.c-accept{position:relative;flex-direction:row!important;align-items:flex-start;gap:12px!important;padding:14px;border:1.5px solid #c9c1b4;border-radius:14px;background:var(--petal);cursor:pointer;transition:border-color .2s ease,background-color .2s ease}
+.c-accept:has(input:checked){border-color:var(--forest);background:#a7ce9a33}
+.g-contact-form .c-accept input{flex:none;width:22px;height:22px;margin:0;padding:0;accent-color:var(--forest);cursor:pointer}
+.c-accept b{display:block;font-size:15px;color:var(--forest)}
+.c-accept i{font-style:normal}
+.c-accept small{display:block;margin-top:3px;font-size:13px;font-weight:500;line-height:1.45}
+.c-bought{outline:none}
+.c-player-side .c-bought-title{font:400 24px/1.25 var(--serif);color:var(--forest)}
+.c-bought-title b{font:700 17px/1.2 var(--sans);white-space:nowrap}
+.c-bought ol{list-style:none;counter-reset:pas;display:grid;gap:12px;margin:14px 0 0;padding:0;font-size:15px;line-height:1.55}
+.c-bought li{counter-increment:pas;position:relative;padding-inline-start:40px}
+.c-bought li::before{content:counter(pas);position:absolute;inset-inline-start:0;top:0;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--sage);color:var(--forest);font:700 14px/1 var(--sans)}
+.c-bought .lf-bloom{color:var(--green)}
+/* The password, and the session once open */
+.c-session-form{margin:20px 0 0}
+.c-session-panel .c-session-form{margin-top:12px}
+.c-session-form label{margin-bottom:12px}
+.g-contact-form.c-session-form input{padding:13px 16px;border-radius:12px;background:var(--paper);font-size:20px;font-weight:600;letter-spacing:.03em}
+.g-contact-form :is(.c-session-form,.c-buy-form) input[aria-invalid],.c-session-form input[aria-invalid],.c-buy-form input[aria-invalid]{border-color:#a24c38}
+.c-player-side .c-error{margin:0 0 14px;font-size:13px;line-height:1.5}
+.c-player-side .g-button{justify-content:space-between;width:100%}
+.c-session-form.is-wrong label{animation:c-wrong .4s ease}
+@keyframes c-wrong{20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
+.c-player-side .c-session-ask{margin-top:16px;font-size:14px}
+.c-session-ask a{color:var(--forest);font-weight:700;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.c-player-side [data-session-stopped]{margin:16px 0 0}
+.c-session-download{margin-top:20px}
+.c-session-download small{margin-inline:auto 12px;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;opacity:.75;white-space:nowrap}
+.c-session-download>span[aria-hidden]:last-child::before{rotate:135deg}
+[dir="rtl"] .c-session-download>span[aria-hidden]:last-child::before{rotate:-135deg}
+.c-player-side .c-session-note{margin-top:14px;font-size:13px;opacity:.8}
+@media(max-width:359px){.c-session-download{gap:6px;padding-inline-start:14px;letter-spacing:.02em}.c-session-download small{margin-inline-end:4px}}
+[dir="rtl"] .c-player-side p,[dir="rtl"] .c-session-points,[dir="rtl"] .c-bought ol{font-size:17px}
+[dir="rtl"] .c-player-side :is(.c-session-ask,.c-session-note,.c-error),[dir="rtl"] .c-session-know,[dir="rtl"] .c-accept small{font-size:15px}
+[dir="rtl"] .c-way{font-size:17px}
+[dir="rtl"] .c-player-side .c-bought-title{font-size:25px}
+[dir="rtl"] .c-bought-title b{font-size:18px}
+/* What to know before starting, under the player */
+.c-before h2{margin:0 0 26px;font:400 clamp(30px,3.4vw,44px)/1.12 var(--serif);letter-spacing:-.025em}
+.c-before .c-how-steps{grid-template-columns:repeat(4,minmax(0,1fr))}
+.c-before>p{margin:34px 0 0}
 .c-courses-section{background:var(--cream-deep);color:var(--ink);padding:70px max(var(--gutter),calc((100vw - 1440px)/2)) 80px}
 .c-courses-head{max-width:760px;margin-bottom:30px}
 .c-courses-head .g-eyebrow{color:var(--green)}
@@ -301,9 +381,9 @@ button.g-text-link{background:none}
   body.g-tabbed .c-panel-actions.is-low{position:static}
 }
 @media(max-width:1024px){
-  .c-player{grid-template-columns:1fr}
+  .c-player{grid-template-columns:minmax(0,1fr)}
   .c-courses{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .c-how-steps{grid-template-columns:1fr}
+  .c-how-steps,.c-before .c-how-steps{grid-template-columns:1fr}
   .c-booking,.c-pay,.c-player-section{border-top-right-radius:110px}
   [dir="rtl"] .c-booking,[dir="rtl"] .c-pay{border-top-right-radius:0;border-top-left-radius:110px}
 }
@@ -335,6 +415,16 @@ button.g-text-link{background:none}
   .c-player-section,.c-courses-section,.c-notify{padding:46px 22px 56px}
   .c-player-section{border-top-left-radius:70px}
   [dir="rtl"] .c-player-section{border-top-right-radius:70px}
+  .c-player{gap:16px}
+  .c-player-screen{border-radius:18px;border-top-left-radius:44px}
+  [dir="rtl"] .c-player-screen{border-top-left-radius:18px;border-top-right-radius:44px}
+  .c-player-play{width:64px;height:64px;margin:-32px 0 0 -32px}
+  .c-lock{width:34px;height:34px}
+  .c-play-mark{width:30px;height:30px;margin-inline-start:4px}
+  .c-player-side{padding:24px 18px}
+  .c-player-side h2{font-size:28px}
+  .c-session-panel{padding:16px 14px}
+  .c-session-panel .g-form-row{grid-template-columns:1fr;gap:0}
   .c-courses{grid-template-columns:1fr}
   .c-course-thumb{aspect-ratio:16/9}
   .c-offers{padding:54px 22px 64px;border-bottom-right-radius:70px}
@@ -345,7 +435,7 @@ button.g-text-link{background:none}
   .c-banner{padding:0 22px 50px}
   .c-banner>div{padding:22px 20px}
 }
-@media(prefers-reduced-motion:reduce){.c-soon::before,.c-player-bar span{animation:none}}
+@media(prefers-reduced-motion:reduce){.c-soon::before,.c-session-form.is-wrong label{animation:none}.c-player-play,.c-player-play svg,.c-lock-shackle,.c-player-cover{transition:none}.c-session-panel{animation:none}}
 
 /* ---------- A request waiting for its Wafa Cash payment (15 December 2026) ---------- */
 .c-wafa{margin:0 0 22px;padding:22px 22px 20px;border-radius:18px;background:var(--forest);color:var(--paper)}
