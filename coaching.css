@@ -228,8 +228,6 @@ a.c-soon{min-height:44px;padding-inline:18px;text-decoration:none;transition:bac
 .c-player-side p{margin:0;font-size:15px;line-height:1.6}
 /* The overview */
 .c-session-picture{display:grid;align-content:start;gap:16px}
-.c-session-know{margin:0;font-size:14px;line-height:1.6}
-.c-session-know b{color:var(--forest)}
 .c-player-side .c-session-about{font-size:16px}
 .c-session-points{list-style:none;display:grid;gap:9px;margin:18px 0 0;padding:0;font-size:15px;font-weight:600;line-height:1.5;color:var(--forest)}
 .c-session-points li{position:relative;padding-inline-start:26px}
@@ -290,7 +288,7 @@ a.c-soon{min-height:44px;padding-inline:18px;text-decoration:none;transition:bac
 .c-player-side .c-session-note{margin-top:14px;font-size:13px;opacity:.8}
 @media(max-width:359px){.c-session-download{gap:6px;padding-inline-start:14px;letter-spacing:.02em}.c-session-download small{margin-inline-end:4px}}
 [dir="rtl"] .c-player-side p,[dir="rtl"] .c-session-points,[dir="rtl"] .c-bought ol{font-size:17px}
-[dir="rtl"] .c-player-side :is(.c-session-ask,.c-session-note,.c-error),[dir="rtl"] .c-session-know,[dir="rtl"] .c-accept small{font-size:15px}
+[dir="rtl"] .c-player-side :is(.c-session-ask,.c-session-note,.c-error),[dir="rtl"] .c-accept small{font-size:15px}
 [dir="rtl"] .c-way{font-size:17px}
 [dir="rtl"] .c-player-side .c-bought-title{font-size:25px}
 [dir="rtl"] .c-bought-title b{font-size:18px}

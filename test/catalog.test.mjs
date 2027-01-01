@@ -1041,10 +1041,13 @@ test("a session in video: overview and purchase on the Formations page, the film
   for (const session of sessions) {
     for (const width of [720, 1280]) await access(path.join(root, session.cover.slice(1) + '-' + width + '.webp'));
     assert.match(session.file, /^[\w .()-]+\.mp4$/, 'a file name every phone and computer takes');
-    // Whoever buys it reads first who should not listen to it, in both languages.
-    assert.ok(session.fr.know.includes('<b>À ne pas écouter pendant la grossesse.</b>') && session.ar.know.includes('<b>المرأة الحامل لا تسمع هذه الجلسة.</b>'));
+    // Who should not listen to it: said on the session's own page, before it plays, in both languages.
     assert.ok(session.fr.before.some((line) => line.includes('enceinte')) && session.ar.before.some((line) => line.includes('الحامل')));
+    assert.equal(session.fr.points.length, session.ar.points.length);
   }
+  // Rayda's own text, word for word, and nothing else about the session on its presentation (1 January 2027).
+  const hers = ['هذه الجلسة تهدف إلى:', 'تنظيف ذاكرة المال و جزء هام من كارما المال لديك', 'تنظيف طاقتك و جزء من البلوكات التي تمنع تجلي أهدافك', 'تساعدك على رفع ذبذباتك و جعلها تتناسب مع طاقة أهدافك', 'تشحن أهدافك بالطاقة و هذا يساعد على تسريع تجليها بإذن الله'];
+  assert.deepEqual([sessions[0].ar.about, ...sessions[0].ar.points], hers); assert.equal(sessions[0].ar.card, hers[4], 'the homepage says one of her lines');
   const js = await readFile(path.join(root, 'src/session.js'), 'utf8');
   // A download link starts with https:// (motion.js fetches « /… » links ahead when a pointer comes near).
   assert.match(js, /const address = \(n, more = ''\) => location\.origin \+ ways\[n\]/);
@@ -1070,6 +1073,12 @@ test("a session in video: overview and purchase on the Formations page, the film
     assert.match(html, /<input name="code"[^>]* disabled \/>/); assert.match(html, /<button class="g-button" type="submit" disabled>/);
     assert.match(html, /<script type="module" src="\/src\/session\.js"><\/script>/); assert.match(html, /<meta name="robots" content="noindex, nofollow" \/>/);
     assert.ok(html.includes('href="/' + prefix + 'formations/#seance"'), 'whoever has not bought it is led to the overview');
+  }
+  for (const [file, lang] of [['formations', 'fr'], ['ar/formations', 'ar']]) {
+    const html = await readFile(path.join(root, 'dist', file, 'index.html'), 'utf8'), offer = html.match(/<section class="c-player-section" id="seance"[\s\S]*?<\/section>/)[0], s = sessions[0][lang];
+    const said = offer.replace(/<form[\s\S]*?<\/form>/g, '').replace(/<div class="c-session-buy">[\s\S]*$/, '').match(/<(?:p|li|h2)\b[^>]*>[^<]+/g).map((text) => text.replace(/^<[^>]*>/, '').replace(/[\u00a0\u202f]/g, ' '));
+    assert.deepEqual(said.slice(2), [s.about, ...s.points], file + ': after « available » and the title, only her text');
+    assert.doesNotMatch(html.slice(html.indexOf('<main'), html.indexOf('</main>')), /الدارجة|arabe tunisien|35 دقيقة|35 minutes|grossesse|الحامل/, file);
   }
   const files = [];
   const walk = async (dir) => { for (const entry of await readdir(dir, { withFileTypes: true })) entry.isDirectory() ? await walk(path.join(dir, entry.name)) : files.push(entry.name); };

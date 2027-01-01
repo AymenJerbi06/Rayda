@@ -4,10 +4,12 @@ Aymen: « she has created a video for the people that paid for the video, and th
 
 **It is a « séance », « جلسة », not a course** (Aymen, the same day: « it's not a course, it's just Jalsa »). « Formations » / « الدورات » became « Séance vidéo » / « جلسة بالفيديو » in the menus and the homepage's set of four; the page, its steps, the ones to come (« Les prochaines séances ») and Rayda's admin (« Séances vidéo ») follow. The address stays `/formations/`, so that links already sent keep working. A check keeps the old words off these pages.
 
+**Rayda's own text only** (1 January 2027: « هذا نحيه تو », then her four lines, then « ما تكتب حتى شيء بخلاف هذا », write nothing but this). On the session's presentation, after « available » and its title, the site says her text word for word, translated on the French page, and nothing else. Gone: the sentence under the page's title, « 35 minutes avec Rayda, en arabe tunisien », the description, the three points, and the note under the picture (not during pregnancy; three times only). The homepage's card says the last of her four lines. Still there, on the session's own page, once it is bought: « Avant de commencer », with those two rules. A check compares her text letter by letter. The sentence that Google and WhatsApp show did not change: it stays neutral for Meta (`src/page-descriptions.mjs`).
+
 **The password is never written here, in the code or in a commit:** this repository is public. It is typed in the admin.
 
 ## What a visitor sees
-- **Séance vidéo** (`/formations/`, `/ar/formations/`): the session « Charger vos objectifs » / « جلسة شحن الأهداف » takes the place of the old mock player: its picture, what it is, three points, who should not listen to it, its price. Then two choices, both folded:
+- **Séance vidéo** (`/formations/`, `/ar/formations/`): the session « Charger vos objectifs » / « جلسة شحن الأهداف » takes the place of the old mock player: its picture, Rayda's text, its price. Then two choices, both folded:
   - **Acheter la séance:** first name, phone twice, « Je paie par Wafa Cash ». The confirmation says how much, to whom, by when (48 hours), and stays on the page until then.
   - **J’ai le mot de passe:** the right one leads to the session's own page.
 - **The session's page** (`/formations/charger-vos-objectifs/`, `/ar/…`): asks for the password if it doesn't have it, then the video, « Télécharger » (415 Mo) and what to know before starting. Search engines are told to leave it out, and Meta's Pixel is not on it.
@@ -15,7 +17,7 @@ Aymen: « she has created a video for the people that paid for the video, and th
 - **On sale as soon as the site shows it** (Aymen, once the page was live: « change the status of the course to be available instead of disponible très bientôt »). Before the admin has the video and its password, it can already be bought, and a password answers « La vidéo n’est pas encore en ligne ». Rayda is told what is still to add: in the order's message, in Séances vidéo and in Commandes.
 - **The homepage** shows it too: its picture, « Disponible », its title and « Voir la séance » in the card beside the coaching (it said « Bientôt »), and « Séance vidéo · Disponible maintenant » in the set of four.
 
-The overview is drawn from what Rayda says in the video (breathing, cleaning by light and forgiveness, charging the goals; three times only, alone, with time between; not during pregnancy). The French title and sentences are ours: **Rayda has to read them** (`src/sessions.mjs`).
+The Arabic text is Rayda's. The French title and the translation of her lines are ours: **Rayda has to read them** (`src/sessions.mjs`).
 
 ## What Rayda does
 1. **Admin › Séances vidéo › « Séance en vidéo »:** the price (empty: « à confirmer »), the password, « Choisir la vidéo », Enregistrer. The page stays open while the video goes up; if it stops, choosing the same file again goes on where it was. At the end the admin reads passages of the video through the site and compares them with the file.

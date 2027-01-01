@@ -62,7 +62,6 @@ const W = {
     doneEyebrow: 'VOTRE SÉANCE',
     formations: {
       eyebrow: 'SÉANCE EN VIDÉO', title: 'À votre rythme, <br /><em>avec Rayda.</em>',
-      lede: 'Une séance guidée par Rayda, à suivre chez vous, au moment que vous choisissez. D’autres séances sont en préparation.',
       now: 'Séance disponible', soonShort: 'Bientôt',
       gridEyebrow: 'LES PROCHAINES SÉANCES', gridTitle: 'Ce que Rayda prépare.', changeNote: 'Les titres peuvent encore changer.',
       how: [['video', 'Commandez la séance.'], ['card', 'Payez par Wafa Cash.'], ['play', 'Avec le mot de passe, regardez-la ou téléchargez-la.']],
@@ -120,7 +119,6 @@ const W = {
     doneEyebrow: 'جلستكم',
     formations: {
       eyebrow: 'جلسة بالفيديو', title: 'على إيقاعكم، <br /><em>مع رايدا.</em>',
-      lede: 'جلسة توجّهكم فيها رايدا، تتابعونها من بيوتكم في الوقت الذي يناسبكم. وجلسات أخرى قيد التحضير.',
       now: 'جلسة متاحة الآن', soonShort: 'قريبًا',
       gridEyebrow: 'الجلسات القادمة', gridTitle: 'ما تحضّره رايدا.', changeNote: 'قد تتغيّر العناوين.',
       how: [['video', 'اطلبوا الجلسة.'], ['card', 'ادفعوا عبر وفا كاش.'], ['play', 'بكلمة السر، شاهدوها أو حمّلوها.']],
@@ -184,7 +182,7 @@ export function formationsPage(lang, art) {
   const cards = courses.map((course, i) => `<article class="c-course" data-reveal="up" style="--delay:${i * 90}ms"><div class="c-course-thumb" aria-hidden="true"><div class="c-course-leaf">${art('lf-art')}</div><span class="c-course-play">${icon('play')}</span></div><div class="c-course-text"><span class="c-soon">${f.soonShort}</span><h3>${esc(course[lang].title)}</h3><p>${esc(course[lang].text)}</p></div></article>`).join('');
   // No WhatsApp number on the site (15 December 2026): the contact page, with the message already written.
   const notify = w.root + '/contact/?formations=1';
-  return `<section class="g-page-heading c-heading"><p class="g-eyebrow" data-reveal>${f.eyebrow}</p><h1 data-reveal>${f.title}</h1><p data-reveal>${f.lede}</p><p data-reveal><a class="c-soon c-soon-large" href="#seance">${f.now}</a></p></section>
+  return `<section class="g-page-heading c-heading"><p class="g-eyebrow" data-reveal>${f.eyebrow}</p><h1 data-reveal>${f.title}</h1><p data-reveal><a class="c-soon c-soon-large" href="#seance">${f.now}</a></p></section>
 ${sessions.map((session, i) => sessionOffer(session, lang, i === 0)).join('\n')}
 <section class="c-courses-section" id="prochaines"><div class="c-courses-head" data-reveal><p class="g-eyebrow">${f.gridEyebrow}</p><h2 class="g-display">${f.gridTitle}</h2><p>${f.changeNote}</p></div><div class="c-courses" data-courses>${cards}</div></section>
 <section class="c-how"><p class="g-eyebrow" data-reveal>${w.howEyebrow}</p>${steps(f.how)}</section>

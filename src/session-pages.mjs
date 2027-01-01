@@ -5,7 +5,8 @@
 //   password Rayda gives once it is paid.
 // - Its own page (sessionPage): the player and the download, behind the same password. Not listed by search engines, and
 //   without Meta's Pixel (src/pixel.mjs).
-// The overview says what Rayda says at the start of the session, no more. src/session.js runs both.
+// The overview is Rayda's own text and nothing else (1 January 2027): no line of ours about the session, its length, its
+// language or how to listen to it. src/session.js runs both.
 import { escapeHtml as esc } from './commerce-core.js';
 
 const arrow = '<span aria-hidden="true">↗</span>';
@@ -14,7 +15,7 @@ export const sessionRoute = session => 'formations/' + session.slug;
 const W = {
   fr: {
     root: '',
-    eyebrow: 'DISPONIBLE MAINTENANT', facts: minutes => minutes + ' minutes avec Rayda, en arabe tunisien.', length: minutes => minutes + ' min',
+    eyebrow: 'DISPONIBLE MAINTENANT',
     price: 'Prix',
     buy: 'Acheter la séance', have: 'J’ai le mot de passe', mine: 'Ouvrir ma séance',
     name: 'Votre prénom', namePh: 'Prénom', phone: 'Numéro de téléphone', phoneConfirm: 'Confirmez votre numéro', phoneConfirmPh: 'Le même numéro',
@@ -36,7 +37,7 @@ const W = {
   },
   ar: {
     root: '/ar',
-    eyebrow: 'متاحة الآن', facts: minutes => minutes + ' دقيقة مع رايدا، بالدارجة التونسية.', length: minutes => minutes + ' دقيقة',
+    eyebrow: 'متاحة الآن',
     price: 'السعر',
     buy: 'شراء الجلسة', have: 'لديّ كلمة السر', mine: 'افتحوا جلستي',
     name: 'اسمكم', namePh: 'الاسم', phone: 'رقم الهاتف', phoneConfirm: 'أكّدوا رقمكم', phoneConfirmPh: 'الرقم نفسه',
@@ -66,7 +67,7 @@ const passwordForm = w => `<form class="g-contact-form c-session-form" data-sess
 export function sessionOffer(session, lang, first) {
   const w = W[lang], s = session[lang], id = first ? 'seance' : 'seance-' + session.id, page = w.root + '/' + sessionRoute(session) + '/';
   const buyForm = `<form class="g-contact-form c-buy-form" data-session-buy novalidate><label>${w.name}<input name="name" autocomplete="given-name" maxlength="80" required placeholder="${w.namePh}" /></label><div class="g-form-row"><label>${w.phone}<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" required placeholder="+216 •• ••• •••" /></label><label>${w.phoneConfirm}<input name="phoneConfirm" type="tel" inputmode="tel" autocomplete="off" maxlength="30" required placeholder="${w.phoneConfirmPh}" /></label></div><label class="c-accept"><input name="wafa" type="checkbox" required /><span><b>${w.accept}<i data-session-price-of></i></b><small>${w.acceptText}</small></span></label><p class="c-error" data-session-buy-error role="alert" hidden></p><button class="g-button" type="submit" disabled><span data-session-order>${w.order}</span> ${arrow}</button><p class="c-session-note">${w.orderNote}</p></form><div class="c-bought" data-session-bought tabindex="-1" hidden><p class="c-bought-title">${w.bought}</p><ol>${w.boughtSteps.map(step => `<li>${step}</li>`).join('')}</ol></div>`;
-  return `<section class="c-player-section" id="${id}" data-session-offer="${session.id}" data-page="${page}"><div class="c-player-head" data-reveal><p class="g-eyebrow">${w.eyebrow}</p><h2 class="g-display">${esc(s.title)}${w.end}</h2><p>${w.facts(session.minutes)}</p></div><div class="c-player" data-reveal="up"><div class="c-session-picture"><div class="c-player-screen">${cover(session, lang, '(max-width: 700px) calc(100vw - 44px), (max-width: 1024px) 92vw, 860px')}</div><p class="c-session-know">${s.know}</p></div><div class="c-player-side"><p class="c-session-about">${s.about}</p><ul class="c-session-points">${s.points.map(point => `<li>${point}</li>`).join('')}</ul><div class="c-session-buy"><p class="c-session-price" data-session-price hidden><span>${w.price}</span><b></b></p><div class="c-session-ways" data-session-ways><button class="g-button" type="button" data-session-way="buy" aria-expanded="false" aria-controls="${id}-acheter">${w.buy} ${arrow}</button><button class="c-way" type="button" data-session-way="code" data-mine="${w.mine}" aria-expanded="false" aria-controls="${id}-mot-de-passe">${w.have}</button></div><div class="c-session-panel" id="${id}-acheter" data-session-panel="buy" hidden>${buyForm}</div><div class="c-session-panel" id="${id}-mot-de-passe" data-session-panel="code" hidden><p>${w.passwordText}</p>${passwordForm(w)}</div></div></div></div></section>`;
+  return `<section class="c-player-section" id="${id}" data-session-offer="${session.id}" data-page="${page}"><div class="c-player-head" data-reveal><p class="g-eyebrow">${w.eyebrow}</p><h2 class="g-display">${esc(s.title)}${w.end}</h2></div><div class="c-player" data-reveal="up"><div class="c-session-picture"><div class="c-player-screen">${cover(session, lang, '(max-width: 700px) calc(100vw - 44px), (max-width: 1024px) 92vw, 860px')}</div></div><div class="c-player-side"><p class="c-session-about">${s.about}</p><ul class="c-session-points">${s.points.map(point => `<li>${point}</li>`).join('')}</ul><div class="c-session-buy"><p class="c-session-price" data-session-price hidden><span>${w.price}</span><b></b></p><div class="c-session-ways" data-session-ways><button class="g-button" type="button" data-session-way="buy" aria-expanded="false" aria-controls="${id}-acheter">${w.buy} ${arrow}</button><button class="c-way" type="button" data-session-way="code" data-mine="${w.mine}" aria-expanded="false" aria-controls="${id}-mot-de-passe">${w.have}</button></div><div class="c-session-panel" id="${id}-acheter" data-session-panel="buy" hidden>${buyForm}</div><div class="c-session-panel" id="${id}-mot-de-passe" data-session-panel="code" hidden><p>${w.passwordText}</p>${passwordForm(w)}</div></div></div></div></section>`;
 }
 
 // The session's own page: closed, the password; open, the film and its download. The lock drawn on the cover opens, then
